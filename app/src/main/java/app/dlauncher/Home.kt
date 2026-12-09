@@ -150,7 +150,10 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     var insetTop = 0; private set
     var insetBottom = 0; private set
 
-    private enum class Mode { NONE, DRAWER, ROW, NOTIFY, ROW_CLOSE_TAP, IGNORE, PAGES }
+    private enum class Mode { NONE, DRAWER, ROW, NOTIFY, ROW_CLOSE_TAP, IGNORE, PAGES, PINCH }
+    private var pinchStart = 0f
+    private var pinchP = 0f
+    private fun span(e: MotionEvent) = kotlin.math.hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1))
     private var mode = Mode.NONE
 
     init {
@@ -497,8 +500,13 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
                 if (s.busy()) mode = Mode.IGNORE
                 return mode == Mode.ROW_CLOSE_TAP
             }
+            MotionEvent.ACTION_POINTER_DOWN -> if (e.pointerCount == 2 && (mode == Mode.NONE || mode == Mode.PAGES) && !s.rowOpen && drag == null) {
+                if (mode == Mode.PAGES) s.releasePages(0f, 0f)
+                mode = Mode.PINCH; pinchStart = span(e); pinchP = 0f
+                return true
+            }
             MotionEvent.ACTION_MOVE -> {
-                if (mode == Mode.IGNORE) return false
+                if (mode == Mode.IGNORE || mode == Mode.PINCH) return false
                 if (swipe.move(e)) {
                     mode = when {
                         swipe.axis == Swipe.HORIZONTAL -> if (s.rowOpen) Mode.ROW else Mode.PAGES
@@ -527,6 +535,11 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { swipe.down(e); return true }
             MotionEvent.ACTION_MOVE -> {
+                if (mode == Mode.PINCH) {
+                    // Closing the fingers to 60 % of where they started is all the way.
+                    if (e.pointerCount >= 2 && pinchStart > 0f) { pinchP = ((1f - span(e) / pinchStart) / 0.4f).coerceIn(0f, 1f); s.pinch(pinchP) }
+                    return true
+                }
                 swipe.move(e)
                 when (mode) {
                     Mode.DRAWER -> drawer.translationY = (height + swipe.dy).coerceIn(0f, height.toFloat())
@@ -535,7 +548,9 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
                     else -> {}
                 }
             }
+            MotionEvent.ACTION_POINTER_UP -> if (mode == Mode.PINCH) { s.pinchEnd(pinchP > 0.5f); mode = Mode.IGNORE }
             MotionEvent.ACTION_UP -> {
+                if (mode == Mode.PINCH || mode == Mode.IGNORE) { if (mode == Mode.PINCH) s.pinchEnd(pinchP > 0.5f); swipe.end(); mode = Mode.NONE; return true }
                 val vy = swipe.velocityY(e)
                 when (mode) {
                     Mode.DRAWER -> settleDrawer(-swipe.dy > height * Swipe.DRAWER_COMMIT || -vy > Swipe.DRAWER_FLING_DP, vy)
@@ -549,6 +564,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
             }
             MotionEvent.ACTION_CANCEL -> {
                 when (mode) {
+                    Mode.PINCH -> s.pinchEnd(pinchP > 0.5f)
                     Mode.DRAWER -> settleDrawer(false, 0f)
                     Mode.ROW -> s.releaseRow(0f, 0f)
                     Mode.PAGES -> s.releasePages(0f, 0f)
@@ -596,6 +612,9 @@ interface Surface {
     fun preview(toC: String, toIndex: Int, key: String, fromC: String?, fromIndex: Int) {}
     fun clearPreview() {}
     fun markOrigin(fromC: String?, fromIndex: Int) {}
+    /** A two-finger pinch in, as a fraction of the way to the pages view. */
+    fun pinch(p: Float) {}
+    fun pinchEnd(open: Boolean) {}
     fun dragging(on: Boolean) {}
     fun refresh()
     fun home() {}

@@ -324,6 +324,23 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
 
     private fun openPages() {
         if (ovOpen) return
+        showOv()
+        animateOv(1f, 250, android.view.animation.PathInterpolator(0.05f, 0.7f, 0.1f, 1f)) {}
+    }
+
+    // A pinch follows the fingers, and opens the view once past half way.
+    override fun pinch(p: Float) {
+        if (!ovOpen) { if (rowProgress > 0f) return; showOv() }
+        anim?.cancel(); setOv(p.coerceIn(0f, 1f))
+    }
+
+    override fun pinchEnd(open: Boolean) {
+        if (!ovOpen) return
+        if (open) animateOv(1f, 200, android.view.animation.PathInterpolator(0.05f, 0.7f, 0.1f, 1f)) {}
+        else animateOv(0f, 150, android.view.animation.PathInterpolator(0.3f, 0f, 0.8f, 0.15f)) { closePagesNow() }
+    }
+
+    private fun showOv() {
         ovSetup()
         ovOpen = true
         catcher.visibility = VISIBLE; headers.visibility = VISIBLE; ovBar.visibility = VISIBLE; addThumb.visibility = VISIBLE
@@ -334,7 +351,6 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         addThumb.background = dashed
         frames(true)
         buildHeaders()
-        animateOv(1f, 250, android.view.animation.PathInterpolator(0.05f, 0.7f, 0.1f, 1f)) {}
     }
 
     /** Zooms in to page [i] and closes the view. */
