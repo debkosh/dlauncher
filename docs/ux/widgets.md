@@ -143,8 +143,8 @@ replaces the older picker text in `app-actions.md` ("Widgets"); its binding step
 1. The first time for each provider, Android asks "Allow dlauncher to create widgets and access
    their data?" (`ACTION_APPWIDGET_BIND`), with "Always allow". Deny places nothing.
 2. If the widget has a configure screen, it opens next. Cancel places nothing and frees the id.
-3. While the widget loads, its cells show the preview, dimmed to 50 %. It is then selected, as ours
-   are.
+3. It is then selected, as ours are. (No loading preview: widgets fill in within a frame or two,
+   so a dimmed preview only flashed.)
 
 ### Size
 
@@ -172,7 +172,8 @@ replaces the older picker text in `app-actions.md` ("Widgets"); its binding step
 - **App uninstalled:** the widget is removed, with "Removed the Gmail widget" and no Undo (the app
   is gone).
 - **App disabled or on unmounted storage:** the same card, reading "Not available", greyed; it
-  comes back on its own when the app does.
+  comes back on its own when the app does. Android deletes the old widget id when an app is
+  disabled, so it comes back under a new id in the same cells.
 
 ### Touch
 
