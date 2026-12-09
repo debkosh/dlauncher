@@ -1,4 +1,9 @@
-# dlauncher
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lockup-dark.svg">
+    <img src="docs/brand/lockup.svg" alt="dlauncher" height="56">
+  </picture>
+</h1>
 
 A fast, minimal Android launcher whose layout and settings move to a new phone in minutes.
 
