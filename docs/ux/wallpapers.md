@@ -31,6 +31,8 @@ sketches; the real ones are scene files, drawn by code.
 |---|---|---|
 | Ranges | Mountain ranges fading into haze, a sun by day, the moon and stars by night | Ranges 3 to 6; Stars none, a few, many |
 | Hills | Soft rolling hills under a wide sky, sun or moon | Hills 2 to 5 |
+| Forest | Pine woods on ridges, one behind another, in mist; greens by default | Ridges 3 to 6 |
+| Meadow | Green rolling meadows with a few round trees; greens by default | Hills 2 to 4 |
 | Dunes | Long dunes, one behind another, sun or moon | Dunes 3 to 6 |
 | Sea | A far horizon and swells coming in, sun or moon | Swells 3 to 8 |
 | Aura | Soft glows of the palette drifting into each other, with film grain | none |
@@ -55,20 +57,25 @@ Every scene is drawn three screens wide, so pages can slide over it.
 - **Place:** `x` in percent of the picture's width (three screens), `y` in percent of its height,
   sizes in u, one percent of the height.
 - **Colour:**
-  - `c0` to `c4` are the palette's five colours (gulal `fluent(5)` over a 110° arc).
+  - `c0` to `c4` are the palette's five colours: gulal's `scene(5, picks)` from his picks or the
+    scene's own (`<scene picks="#3f6b4a #a7c48a">`), else `fluent(5)` over a 110° arc.
+  - `#rrggbb` is a fixed colour: its own hue and chroma, shaded the same way, for things that keep
+    their colour whatever the palette.
   - `c0 -2` is two steps darker than the page, `c1 +3` three steps lighter.
   - `from sky` steps from another element instead (`sky` is the sky's horizon, `sky.top` its top).
   - `c2 away 3` is three steps away from the page: darker on light, lighter on dark.
   - `mix(a, b, t)` mixes two colours.
 - **Numbers:** a value, an option's id, `a .. b` across an element's repeats, or `rand(a, b)` from
   the seed.
-- **When:** `when="day"`, `night`, `light`, `dark` or several together (`night dark`).
+- **When:** `when="day"`, `night`, `light`, `dark`, a switch option's id, or several together
+  (`night dark`). Not every scene has a sun or moon.
 - **Elements:**
   - `sky`: a vertical gradient;
   - `glow`: a soft light;
   - `sun` and `moon`: on an arc by the time, the moon shaped by its phase;
   - `stars`;
-  - `ridge`: land or water under a noise line, with haze and swell;
+  - `ridge`: land or water under a noise line, with haze and swell, and `trees="pine"` or `"round"`
+    on its crest;
   - `circle`, `half`, `ellipse`, `rect`;
   - `mesh` with `blob`s: a soft mesh gradient;
   - `contours`.
@@ -82,29 +89,38 @@ Every scene is drawn three screens wide, so pages can slide over it.
 - **Moon:** its phase counts synodic months (29.53 days) from a known new moon. It crosses the
   sky about phase × 24.8 hours after the sun, so a full moon is up at midnight and a thin crescent
   near sunset. The lit part is cut by the terminator: waxing is lit on the right, waning on the left.
-- **Day and night:** `when="day"` while the sun is up. The scheme **Sun** is light by day and dark
-  by night.
+- **Day and night:** `when="day"` while the sun is up. The scheme **By the sun** is light by day
+  and dark by night.
 
 ## Where it lives
 
 Settings, Wallpaper section (`settings.md`), top to bottom:
-1. **Now:** the wallpaper strip, captioned "Now: Ranges", or "Now: your own picture".
+1. **Now:** the wallpaper strip, captioned "Now: Ranges", or "Now: your own picture". With our scene,
+   the strip draws the whole picture, three screens wide, with home's window over it.
 2. **Moves with pages**, as before.
-3. **Your photos or the phone's:** opens the system picker.
-4. **Made for you:** every scene as a tile showing home as it would look now, in his colours, three
+3. **Made for you:** every scene as a tile showing home as it would look now, in his colours, three
    to a row; the current one outlined. A tap opens Customise.
+4. **Your photos or the phone's:** opens the system picker. Exits go last.
+
+Home's Wallpaper button opens this page.
 
 ## Customise
 
 At the top, his home on the scene, with faint icons; under it, the whole picture with home's window
-outlined. Below, a sheet built from what the scene declares:
+outlined. Below, a sheet built from what the scene declares. The first view is short:
 
-- **Colours:** five chips of the palette, and **Shuffle** (a new seed: new colours and new shapes).
-- **Hue:** a slider that leans the palette towards a hue (gulal's `accent`).
+- **Colours:** five chips of the palette, and **Shuffle** (a new seed: new shapes, and new colours
+  unless he kept some).
+  - Tapping a chip keeps it: up to two kept colours, ringed and first, and gulal makes the rest in
+    harmony with them. Tapping a kept one lets it go.
+  - Shuffle goes back to the scene's own picks, if it has them.
+- **Hue:** a slider that moves the first kept colour around the wheel.
 - **Light or dark:**
   - **Auto** (the default) follows the phone's dark theme;
   - **Light** and **Dark** stay put;
-  - **Sun** is light while the sun is up.
+  - **By the sun** is light while the sun is up.
+
+**More**, closed by default, opens in place:
 - **Sun and moon** (scenes that have them): **Follows the time of day**, on by default. Off, a slider
   holds the sun and moon at one hour.
 - The scene's own options.
@@ -123,7 +139,10 @@ Not offered:
 `SceneWallpaper` is a live wallpaper that is never animated:
 - It draws the picture once, into a bitmap, in the background. Drawing three screens wide at about
   3.5 million pixels takes a fraction of a second.
-- It slides the bitmap as pages turn: home at **Where home sits**, half a screen per page.
+- It slides the bitmap as pages turn: home at **Where home sits**, half a screen per page, or less
+  when many pages share the picture's travel: step = min(half a screen, travel ÷ (pages − 1)).
+- A change between light and dark (sunset, or the phone's theme) waits until home isn't showing, so
+  it never cuts in view.
 - It draws again only when something shown changes:
   - his look;
   - the scheme;
@@ -131,13 +150,14 @@ Not offered:
   - the sun or moon moving a visible amount. While it shows, it checks every five minutes; while
     hidden, never.
 - It reports its colours. From Android 12 it also sets its own hint:
-  - "supports dark text" on the light scheme, so home's labels turn dark as home-quick.md says;
+  - "supports dark text" on the light scheme, so home's labels turn dark as home-quick.md says,
+    unless Dim is a quarter or more;
   - "dark theme" on the dark one.
 - An app update keeps it as the wallpaper.
 
 The look is one pref, `wallpaperLook`: a JSON object with
 - the scene;
-- seed, hue, scheme and hour;
+- seed, picks, scheme and hour;
 - the option values;
 - start, zoom, dim and blur.
 
@@ -145,17 +165,17 @@ It syncs with his other settings.
 
 ## Built from gulal
 
-- `Gulal.kt` ports what dlauncher needs of gulal v0.4.0:
+- `Gulal.kt` ports what dlauncher needs of gulal v0.5.0:
   - the `env`;
-  - `fromText`, `fluent(n)` and `hue(h)`;
+  - `fromText`, `fluent(n)`, `scene(n, picks)` and `hue(h)`;
   - a colour's `shade(steps, from, up)`;
   - `mix(a, b, t)`;
   - the seeded stream;
   - the OKLCH maths.
 - `GulalTest` holds it to gulal's shared vectors (`app/src/test/resources/gulal-vectors.json`,
-  trimmed from gulal's), about 2,200 calls, hex for hex.
-- `shade` and `mix` were added to gulal for these scenes (spec §5.12, §5.13). Steps ease into a
-  floor and a ceiling, so dark ridges never crush to black.
+  trimmed from gulal's), about 2,400 calls, hex for hex.
+- `shade`, `mix` and `scene` were added to gulal for these scenes (spec §3.9, §5.12, §5.13).
+  Steps ease into a floor and a ceiling, so dark ridges never crush to black.
 
 ## Building notes
 
