@@ -11,6 +11,7 @@ import org.json.JSONObject
  * - "frequent", guid "order": {"apps": [...]} — the Frequent order last shown, so a new phone
  *   knows what belonged there
  * - "prefs", guid "prefs": the settings
+ * - "widget", guid = its id: {"kind", "page", "col", "row", "w", "h", "full", "was", "state"}
  * Every change is one named command and is saved at once.
  */
 class Layout(private val store: Store) {
@@ -78,6 +79,26 @@ class Layout(private val store: Store) {
         store.put(C, "frequent", "order", JSONObject().put("apps", JSONArray(keys)))
     }
 
+    // Widgets (docs/ux/widgets.md): our own, placed on his pages by span, each with a small
+    // JSON of its own state (cities, or photos and their order).
+
+    fun widgets(): List<Placed> = store.all(C, "widget").mapNotNull { i -> i.private?.let { Placed.from(i.guid, it) } }
+
+    fun widget(id: String): Placed? = store.get(C, id)?.private?.let { Placed.from(id, it) }
+
+    fun putWidget(w: Placed) {
+        store.put(C, "widget", w.id, w.toJson())
+        changed()
+    }
+
+    /** Saved without telling listeners: a widget's own running state (which photo is next). */
+    fun saveWidgetQuietly(w: Placed) = store.put(C, "widget", w.id, w.toJson())
+
+    fun removeWidget(id: String) {
+        store.delete(C, "widget", id)
+        changed()
+    }
+
     // Settings
 
     private fun prefsObj(): JSONObject = store.get(C, "prefs")?.private ?: JSONObject()
@@ -108,7 +129,8 @@ class Layout(private val store: Store) {
     /** Drops his pages that are empty, so no blank page lingers; home and a last page stay. */
     fun compactPages(cells: Int) {
         val order = pageOrder()
-        val drop = order.filter { isPage(it) && it != homePage() && slots(it, cells).all { k -> k == null } }
+        val withWidgets = widgets().map { it.page }.toSet()
+        val drop = order.filter { isPage(it) && it != homePage() && it !in withWidgets && slots(it, cells).all { k -> k == null } }
         val kept = order - drop.toSet()
         if (drop.isNotEmpty() && kept.isNotEmpty()) setPageOrder(kept)
     }

@@ -55,5 +55,15 @@
             android:screenOrientation="portrait"
             android:theme="@style/SettingsPage"
             tools:ignore="LockedOrientationActivity" />
+
+        <!-- Our own widgets' choices: the clock's cities. -->
+        <activity
+            android:name=".CitiesActivity"
+            android:exported="false"
+            android:label="Cities"
+            android:taskAffinity="app.dlauncher.settings"
+            android:screenOrientation="portrait"
+            android:theme="@style/SettingsPage"
+            tools:ignore="LockedOrientationActivity" />
     </application>
 </manifest>
