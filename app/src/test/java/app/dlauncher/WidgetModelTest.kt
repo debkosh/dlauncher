@@ -1,0 +1,79 @@
+package app.dlauncher
+
+import app.dlauncher.WidgetGeometry.Corner
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class WidgetModelTest {
+    private val cols = 5
+    private val rows = 6
+
+    @Test fun firstFitIsTopLeft() = assertEquals(Span(0, 0, 5, 2), WidgetGeometry.firstFit(emptySet(), cols, rows, 5, 2))
+
+    @Test fun firstFitSkipsTaken() =
+        // An app at cell 2 (row 0) blocks a 5-wide area on row 0.
+        assertEquals(Span(0, 1, 5, 2), WidgetGeometry.firstFit(setOf(2), cols, rows, 5, 2))
+
+    @Test fun firstFitFindsAGapInARow() = assertEquals(Span(3, 0, 2, 1), WidgetGeometry.firstFit(setOf(0, 1, 2), cols, rows, 2, 1))
+
+    @Test fun firstFitNoneWhenFull() = assertNull(WidgetGeometry.firstFit((0 until 30).toSet() - 29, cols, rows, 2, 1))
+
+    @Test fun firstFitTooBig() = assertNull(WidgetGeometry.firstFit(emptySet(), cols, rows, 6, 1))
+
+    private val start = Span(1, 1, 2, 2)
+    private val min = Size(2, 1)
+
+    @Test fun growsByWholeCells() =
+        assertEquals(Span(1, 1, 4, 3), WidgetGeometry.resize(start, Corner.BOTTOM_RIGHT, 2, 1, min, cols, rows, emptySet()))
+
+    @Test fun stopsAtThePageEdge() =
+        assertEquals(Span(1, 1, 4, 2), WidgetGeometry.resize(start, Corner.BOTTOM_RIGHT, 9, 0, min, cols, rows, emptySet()))
+
+    @Test fun stopsAtTheMinimum() =
+        assertEquals(Span(1, 1, 2, 1), WidgetGeometry.resize(start, Corner.BOTTOM_RIGHT, -3, -3, min, cols, rows, emptySet()))
+
+    @Test fun stopsBeforeATakenCell() =
+        // Cell 9 is row 1, column 4: the frame grows to column 3 and stops.
+        assertEquals(Span(1, 1, 3, 2), WidgetGeometry.resize(start, Corner.BOTTOM_RIGHT, 3, 0, min, cols, rows, setOf(9)))
+
+    @Test fun topLeftMovesTheOrigin() =
+        assertEquals(Span(0, 0, 3, 3), WidgetGeometry.resize(start, Corner.TOP_LEFT, -1, -1, min, cols, rows, emptySet()))
+
+    @Test fun topLeftStopsAtTheEdge() =
+        assertEquals(Span(0, 0, 3, 3), WidgetGeometry.resize(start, Corner.TOP_LEFT, -5, -5, min, cols, rows, emptySet()))
+
+    @Test fun displacedInReadingOrder() {
+        val slots = listOf(null, "b", null, null, null, "a")
+        val ws = listOf("self" to Span(0, 0, 1, 1), "w2" to Span(2, 0, 2, 1))
+        assertEquals(listOf(1 to "b", "w2" to Span(2, 0, 2, 1), 5 to "a"), WidgetGeometry.displaced(slots, ws, "self", cols))
+    }
+
+    @Test fun inOrderGoesRound() {
+        var r = Rotation(emptyList(), 0)
+        val seen = (0 until 7).map { r = r.next(3, false, java.util.Random(1)); r.current }
+        assertEquals(listOf(0, 1, 2, 0, 1, 2, 0), seen)
+    }
+
+    @Test fun shuffleShowsAllBeforeRepeatingAndNeverTwiceInARow() {
+        for (seed in 0L until 200L) {
+            val random = java.util.Random(seed)
+            var r = Rotation(emptyList(), 0)
+            val seen = (0 until 40).map { r = r.next(4, true, random); r.current }
+            seen.chunked(4).forEach { deal -> assertEquals(setOf(0, 1, 2, 3), deal.toSet()) }
+            seen.zipWithNext().forEach { (a, b) -> assertNotEquals("seed $seed: $seen", a, b) }
+        }
+    }
+
+    @Test fun shuffleOfOne() {
+        var r = Rotation(emptyList(), 0)
+        repeat(3) { r = r.next(1, true, java.util.Random(3)); assertEquals(0, r.current) }
+    }
+
+    @Test fun shuffleAfterTheAlbumChangesStartsAFreshDeal() {
+        var r = Rotation(listOf(2, 0, 1), 1)
+        r = r.next(5, true, java.util.Random(9))
+        assertEquals(setOf(0, 1, 2, 3, 4), r.order.toSet())
+    }
+}
