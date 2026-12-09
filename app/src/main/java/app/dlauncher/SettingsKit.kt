@@ -234,6 +234,7 @@ class Backdrop(c: Context, private val color: Int) : FrameLayout(c) {
     private val loc = IntArray(2)
     private val base = IntArray(2)
     private val rect = RectF()
+    private val coverPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
 
     init { setWillNotDraw(false) }
 
@@ -251,6 +252,17 @@ class Backdrop(c: Context, private val color: Int) : FrameLayout(c) {
         if (!path.isEmpty) canvas.clipOutPath(path)
         canvas.drawColor(color)
         canvas.restore()
+        // A hole fades with its page: while the page is see-through, the backdrop covers the hole
+        // as much, so the wallpaper never shows ahead of the page around it.
+        for (h in holes) {
+            var a = 1f; var v: View? = h.view
+            while (v != null && v !== this) { a *= v.alpha; v = v.parent as? View }
+            if (a >= 1f || !h.view.isShown || h.view.width == 0) continue
+            h.view.getLocationInWindow(loc)
+            rect.set((loc[0] - base[0]).toFloat(), (loc[1] - base[1]).toFloat(), (loc[0] - base[0] + h.view.width).toFloat(), (loc[1] - base[1] + h.view.height).toFloat())
+            coverPaint.color = color; coverPaint.alpha = ((1f - a) * android.graphics.Color.alpha(color)).toInt()
+            canvas.drawRoundRect(rect, h.radius, h.radius, coverPaint)
+        }
         super.dispatchDraw(canvas)
     }
 }

@@ -97,18 +97,28 @@ class SettingsActivity : Activity() {
             host.invalidate()
             return
         }
-        val w = host.width * 0.3f
-        if (forward) host.addView(next, host.indexOfChild(old) + 1) else host.addView(next, host.indexOfChild(old))
+        // Shared axis: the old page slides 30 % away and is gone in the first third; the new one
+        // slides in from the other side and fades in after, so the two pages never show at once.
+        val w = host.width * 0.3f * if (forward) 1 else -1
+        host.addView(next)
         host.holes.clear(); host.holes.addAll(holesOf[next].orEmpty()); host.holes.addAll(holesOf[old].orEmpty())
-        val moving = if (forward) next else old
-        if (forward) { next.translationX = w; next.alpha = 0f }
-        moving.animate().translationX(if (forward) 0f else w).alpha(if (forward) 1f else 0f)
-            .setDuration(if (forward) 250 else 200).setInterpolator(standard)
-            .setUpdateListener { host.invalidate() }
-            .withEndAction {
-                host.removeView(old); holesOf.remove(old)
-                host.holes.clear(); host.holes.addAll(holesOf[next].orEmpty()); host.invalidate()
-            }.start()
+        next.alpha = 0f; next.translationX = w
+        fun frame(f: Float) {
+            old.translationX = -w * f; old.alpha = (1f - f / 0.35f).coerceIn(0f, 1f)
+            next.translationX = w * (1f - f); next.alpha = ((f - 0.35f) / 0.65f).coerceIn(0f, 1f)
+            host.invalidate()
+        }
+        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = if (forward) 250 else 200; interpolator = standard
+            addUpdateListener { frame(it.animatedValue as Float) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: android.animation.Animator) {
+                    host.removeView(old); holesOf.remove(old)
+                    host.holes.clear(); host.holes.addAll(holesOf[next].orEmpty()); host.invalidate()
+                }
+            })
+            start()
+        }
     }
 
     private fun page(name: String): View = when (name) {
