@@ -67,6 +67,13 @@ class SettingsActivity : Activity() {
         }
         row("Columns", "${layout.columns}") { layout.setPref("columns", if (layout.columns >= 6) 4 else layout.columns + 1); build() }
         toggle("Letter strip in the drawer", layout.pref("strip", true)) { layout.setPref("strip", it) }
+        val hidden = layout.hiddenKeys().toList()
+        if (hidden.isNotEmpty()) row("Hidden apps", "${hidden.size}, tap to unhide") {
+            val l = Launcher.instance
+            val names = hidden.map { l.catalog.byKey[it]?.label ?: it.substringBefore('/') }.toTypedArray()
+            android.app.AlertDialog.Builder(this).setTitle("Unhide").setItems(names) { _, i -> layout.setFlag(hidden[i], "hidden", null); build() }
+                .setNegativeButton("Done", null).show()
+        }
         toggle("Keyboard up when the drawer opens", layout.pref("keyboardOnOpen", false)) { layout.setPref("keyboardOnOpen", it) }
         row("Names on Calm", "${layout.pref("calmCount", 6)}") {
             val n = layout.pref("calmCount", 6); layout.setPref("calmCount", if (n >= 8) 4 else n + 1); build()

@@ -55,7 +55,17 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
     private val bar = LinearLayout(home)
     private val query = EditText(home)
     private val clear = TextView(home)
-    private val menu = TextView(home)
+    // Phone settings (the system's gear) and ours (sliders), so the two never get mixed up.
+    private fun barIcon(res: Int, what: String, open: () -> Unit) = android.widget.ImageView(home).apply {
+        setImageResource(res); setColorFilter(fg, android.graphics.PorterDuff.Mode.SRC_IN)
+        scaleType = android.widget.ImageView.ScaleType.CENTER; contentDescription = what; tooltipText = what
+        background = with(android.util.TypedValue()) { home.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, this, true); home.getDrawable(resourceId) }
+        setOnClickListener { open() }
+    }
+    private val phoneSettings = barIcon(R.drawable.ic_gear, "Phone settings") {
+        try { home.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
+    }
+    private val launcherSettings = barIcon(R.drawable.ic_tune, "Launcher settings") { home.openSettings() }
     private val listWrap = FrameLayout(home)
     private val navBand = View(home)
     private val list = ListView(home)
@@ -78,17 +88,25 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
 
         bar.orientation = HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
-        bar.background = roundRect(if (dark) 0x22FFFFFF else 0x14000000, 24 * d)
+        bar.background = roundRect(if (dark) 0xFF2B2C30.toInt() else 0xFFE9EBF0.toInt(), 24 * d)
+        bar.gravity = Gravity.CENTER_VERTICAL
         query.apply {
             hint = "Search apps"; setHintTextColor(dim); setTextColor(fg); textSize = 16f
             background = null; isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            setPadding((16 * d).toInt(), 0, 0, 0)
+            setPadding((12 * d).toInt(), 0, 0, 0)
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun afterTextChanged(s: Editable?) { clear.visibility = if (s.isNullOrEmpty()) GONE else VISIBLE; rebuild() }
+                override fun afterTextChanged(s: Editable?) {
+                    // While typing, the two settings buttons give way to one clear button.
+                    val typing = !s.isNullOrEmpty()
+                    clear.visibility = if (typing) VISIBLE else GONE
+                    phoneSettings.visibility = if (typing) GONE else VISIBLE
+                    launcherSettings.visibility = phoneSettings.visibility
+                    rebuild()
+                }
             })
             setOnEditorActionListener { v, action, ev ->
                 val enter = action == EditorInfo.IME_ACTION_GO || (ev?.keyCode == KeyEvent.KEYCODE_ENTER && ev.action == KeyEvent.ACTION_DOWN)
@@ -97,23 +115,14 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
             }
         }
         clear.apply { text = "✕"; setTextColor(dim); textSize = 16f; gravity = Gravity.CENTER; visibility = GONE
-            contentDescription = "Clear"; setOnClickListener { query.setText("") } }
-        menu.apply { text = "⋮"; setTextColor(fg); textSize = 20f; gravity = Gravity.CENTER
-            contentDescription = "Drawer menu"; setOnClickListener { drawerMenu(it) } }
+            contentDescription = "Clear"; tooltipText = "Clear"; setOnClickListener { query.setText("") } }
+        bar.addView(android.widget.ImageView(home).apply {
+            setImageResource(R.drawable.ic_search); setColorFilter(dim, android.graphics.PorterDuff.Mode.SRC_IN)
+        }, LayoutParams((24 * d).toInt(), (24 * d).toInt()).apply { marginStart = (12 * d).toInt() })
         bar.addView(query, LayoutParams(0, (48 * d).toInt(), 1f))
-        bar.addView(clear, LayoutParams((48 * d).toInt(), (48 * d).toInt()))
-        // Phone settings and launcher settings, one tap from the drawer.
-        fun barIcon(res: Int, what: String, open: () -> Unit) = android.widget.ImageView(home).apply {
-            setImageResource(res); setColorFilter(fg, android.graphics.PorterDuff.Mode.SRC_IN)
-            scaleType = android.widget.ImageView.ScaleType.CENTER; contentDescription = what
-            background = with(android.util.TypedValue()) { home.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, this, true); home.getDrawable(resourceId) }
-            setOnClickListener { open() }
-        }
-        bar.addView(barIcon(R.drawable.ic_phone, "Phone settings") {
-            try { home.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
-        }, LayoutParams((44 * d).toInt(), (48 * d).toInt()))
-        bar.addView(barIcon(R.drawable.ic_gear, "Launcher settings") { home.openSettings() }, LayoutParams((44 * d).toInt(), (48 * d).toInt()))
-        bar.addView(menu, LayoutParams((48 * d).toInt(), (48 * d).toInt()))
+        bar.addView(clear, LayoutParams((40 * d).toInt(), (40 * d).toInt()))
+        bar.addView(phoneSettings, LayoutParams((40 * d).toInt(), (40 * d).toInt()))
+        bar.addView(launcherSettings, LayoutParams((40 * d).toInt(), (40 * d).toInt()).apply { marginEnd = (4 * d).toInt() })
         addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, (48 * d).toInt()).apply {
             val m = (16 * d).toInt(); setMargins(m, (12 * d).toInt(), m, (8 * d).toInt())
         })
@@ -238,22 +247,6 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
         if (r >= 0) list.setSelectionFromTop(r, 0)
     }
 
-    private fun drawerMenu(anchor: View) {
-        val items = ArrayList<Menu.Item>()
-        val hidden = l.layout.hiddenKeys()
-        if (hidden.isNotEmpty()) items += Menu.Item("Hidden apps (${hidden.size})") { hiddenList(anchor) }
-        items += Menu.Item(if (l.layout.pref("keyboardOnOpen", false)) "Keyboard on open: on" else "Keyboard on open: off") {
-            l.layout.setPref("keyboardOnOpen", !l.layout.pref("keyboardOnOpen", false))
-        }
-        Menu.show(anchor, 0f, anchor.height.toFloat(), items)
-    }
-
-    private fun hiddenList(anchor: View) {
-        Menu.show(anchor, 0f, anchor.height.toFloat(), l.layout.hiddenKeys().map { k ->
-            val name = l.catalog.byKey[k]?.label ?: k.substringBefore('/')
-            Menu.Item("Unhide $name") { l.layout.setFlag(k, "hidden", null) }
-        })
-    }
 
     // Closing: a swipe down that starts with the list at its top drags the drawer down.
 
