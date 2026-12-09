@@ -330,9 +330,13 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     fun startDrag(key: String, from: Place, fromC: String?, fromIndex: Int, bitmap: android.graphics.Bitmap?, sizePx: Int, rawX: Float, rawY: Float) {
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         if (drawer.visibility == VISIBLE) {
-            drawer.animate().alpha(0f).setDuration(150).withEndAction {
-                drawer.visibility = INVISIBLE; drawer.alpha = 1f; drawer.translationY = height.toFloat()
-            }.start()
+            // The drawer and its keyboard go at once. While the keyboard is up the window is
+            // squeezed above it, and the pages and dock would be laid out in that short space.
+            // The drawer goes out of layout (GONE), because the window growing back would lay its
+            // list out again and recycle the cell under the finger, which cancels the drag.
+            drawer.animate().cancel()
+            drawer.visibility = GONE; drawer.alpha = 1f; drawer.translationY = height.toFloat()
+            drawer.hideKeyboard()
         }
         val size = (sizePx * 1.1f).toInt()
         val ghost = android.widget.ImageView(home).apply {
@@ -450,7 +454,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         surface?.clearPreview()
         surface?.dragging(false)
         removeView(dr.ghost); removeView(dr.bar)
-        if (drawer.visibility != VISIBLE) drawer.reset()
+        if (drawer.visibility != VISIBLE) { drawer.reset(); drawer.visibility = INVISIBLE }
         l.prepare { l.apply(); refresh() }
         refresh()
     }

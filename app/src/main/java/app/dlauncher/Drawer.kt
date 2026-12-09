@@ -186,7 +186,7 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
         context.getSystemService(InputMethodManager::class.java).showSoftInput(query, 0)
     }
 
-    private fun hideKeyboard() {
+    fun hideKeyboard() {
         context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(query.windowToken, 0)
     }
 
