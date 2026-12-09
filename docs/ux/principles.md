@@ -66,6 +66,7 @@ Use the system's values where they exist, so his accessibility settings still ap
 | Drawer closes | a 72 dp pull or a 300 dp/s flick down, from the list top | Sudipta |
 | Edge page-flip while dragging | the finger within 24 dp of a side edge for 500 ms; then every 800 ms | Launcher3 |
 | Drag hover reflow | the finger held 150 ms over a filled slot | ours |
+| Drop bar (Remove, App info, Uninstall) | 56 dp tall, directly under the status bar; a target only takes the item once the finger is inside it, and it highlights first | Launcher3 |
 | Undo snackbar | 4 s | M3 |
 
 **Response time** (Nielsen): within 100 ms feels instant, so all feedback lands within 100 ms. Within
@@ -87,9 +88,9 @@ fixed rows; it does not stretch rows to fill the screen.
   press. The Frequent page fills at most `rows − 1` rows, so its bottom row is always empty
   space too.
 - **Edge to edge.** The wallpaper runs under the status bar and the navigation bar. Content is
-  inset by `systemBars` and `displayCutout`. Scrolling lists add the navigation bar's height as
-  bottom padding with `clipToPadding = false`, so the last row scrolls clear of the three buttons
-  and never sits under them.
+  inset by `systemBars` and `displayCutout`. On home, the wallpaper shows behind the three
+  buttons. In the drawer and settings, the three buttons sit on a solid band in the page's colour
+  (Sudipta wants them clearly visible); lists end above it, and no row ever sits under the buttons.
 - **Spacing scale:** 4, 8, 12, 16, 24, 32 dp. No other values.
 - **Type scale** (sp): 11 label small, 13 icon label, 14 body and subtitle, 16 row title and
   shortcut, 22 page title. Sentence case everywhere. No all-caps except a 12 sp section header.
@@ -103,7 +104,7 @@ Every touch gets an answer within 100 ms, sized to what the touch means.
 | Touch down on an app | The icon scales to 0.92 in 80 ms (standard decelerate). On release it springs back to 1.0 in 120 ms. |
 | Tap an app | Press feedback, then the launch animation from the icon (`ActivityOptions.makeClipRevealAnimation` from the icon's bounds). |
 | Long press recognised | `HapticFeedbackConstants.LONG_PRESS`. The icon lifts to 1.06. The popup opens. |
-| Drag starts | No second haptic. The icon follows the finger at 1.06 with a soft shadow, and its slot shows an empty outline. |
+| Drag starts | No second haptic. The icon follows the finger at 1.06 with a soft shadow. Its old slot, and the slot under the finger, show a 2 dp rounded outline (white, 40 %) so the landing spot is always visible. |
 | Drag crosses a target (slot, drop bar, page edge) | `CLOCK_TICK` once on entry. The target highlights. |
 | Drop | No haptic. The icon settles into its slot in 150 ms. |
 | Tap a row or button | An M3 ripple at 10 % of the content colour (pressed state layer). |
