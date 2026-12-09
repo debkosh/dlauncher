@@ -114,6 +114,7 @@ class SettingsActivity : Activity() {
     private fun page(name: String): View = when (name) {
         "home" -> homePage()
         "icons" -> iconsPage()
+        "wallpaper" -> wallpaperPage()
         "drawer" -> drawerPage()
         "hidden" -> hiddenPage()
         "style" -> stylePage()
@@ -169,6 +170,9 @@ class SettingsActivity : Activity() {
         val sections = listOf(
             Section("home", "Home screen", R.drawable.ic_home, 0xFF7FADFA.toInt(), 0xFF1F63D6.toInt()) { homeSummary() },
             Section("icons", "Icons", R.drawable.ic_squircle, 0xFF66D9E8.toInt(), 0xFF0B7285.toInt()) { iconsSummary() },
+            Section("wallpaper", "Wallpaper", R.drawable.ic_image, 0xFFF48A8A.toInt(), 0xFFC93B3B.toInt()) {
+                if (pref("wallpaperScroll", true)) "Moves with pages" else "Stays still"
+            },
             Section("drawer", "App drawer", R.drawable.ic_apps, 0xFFF7B955.toInt(), 0xFFB86E00.toInt()) { drawerSummary() },
             Section("style", "Style", R.drawable.ic_palette, 0xFFBB97F5.toInt(), 0xFF7240D6.toInt()) {
                 if (l.layout.surface == "calm") "Calm: names only" else "Quick: icons, dock and Frequent"
@@ -296,6 +300,78 @@ class SettingsActivity : Activity() {
             liveRow(R.drawable.ic_squircle, "Shape", null, shape),
             liveRow(R.drawable.ic_title, "Names under icons", null, names),
         )
+    }
+
+    // Wallpaper
+
+    /**
+     * His wallpaper as a 180 dp strip (the window shows it through), a phone-shaped window over the
+     * part his home page shows, the rest darkened; then Change wallpaper; then Moves with pages.
+     */
+    private fun wallpaperPage(): View {
+        val pages = l.layout.pageOrder()
+        val n = pages.size
+        val at = pages.indexOf(l.layout.homePage()).coerceAtLeast(0)
+        val strip = WallStrip(n, at)
+        val caption = k.text("", 13f, p.variant).apply { gravity = Gravity.CENTER; setPadding(0, k.px(8), 0, k.px(12)) }
+        live += {
+            val moves = pref("wallpaperScroll", true) && n > 1
+            strip.moves = moves; strip.invalidate()
+            caption.text = if (moves) "Page ${at + 1} of $n: the picture slides a little with each page" else "The picture stays still"
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundRect(p.card, 20 * d)
+            setPadding(k.px(12), k.px(12), k.px(12), k.px(12))
+            addView(strip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(180)))
+            addView(caption)
+            addView(k.filledButton("Change wallpaper", R.drawable.ic_image) { wallpaperPicker(this@SettingsActivity) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(48)))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                val m = k.px(16); setMargins(m, k.px(8), m, k.px(8))
+            }
+        }
+        hole(strip, 12f)
+        val moves = k.switch(pref("wallpaperScroll", true)) { set("wallpaperScroll", it) }
+        changed()
+        return frame("Wallpaper", card,
+            liveRow(R.drawable.ic_swap, "Moves with pages", { "Slides as you turn pages" }, moves),
+        )
+    }
+
+    /** The phone window over the strip: where page [at] of [n] sits on the picture, the rest darkened. */
+    private inner class WallStrip(private val n: Int, private val at: Int) : View(this@SettingsActivity) {
+        var moves = true
+        private val dim = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0x8C000000.toInt() }
+        private val frame = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE; style = android.graphics.Paint.Style.STROKE; strokeWidth = 2 * d
+        }
+        private val dot = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        private val path = android.graphics.Path()
+        private val win = android.graphics.RectF()
+
+        override fun onDraw(c: android.graphics.Canvas) {
+            val m = 8 * d
+            val h = height - 2 * m
+            val dm = resources.displayMetrics
+            val w = h * dm.widthPixels / dm.heightPixels.toFloat()
+            val frac = if (moves && n > 1) at / (n - 1f) else 0.5f
+            val x = m + frac * (width - 2 * m - w)
+            win.set(x, m, x + w, m + h)
+            path.reset()
+            path.addRect(0f, 0f, width.toFloat(), height.toFloat(), android.graphics.Path.Direction.CW)
+            path.addRoundRect(win, 12 * d, 12 * d, android.graphics.Path.Direction.CCW)
+            c.drawPath(path, dim)
+            c.drawRoundRect(win, 12 * d, 12 * d, frame)
+            if (n > 1) {
+                val gap = 8 * d
+                val start = win.centerX() - gap * (n - 1) / 2
+                for (i in 0 until n) {
+                    dot.alpha = if (i == at) 255 else 110
+                    c.drawCircle(start + i * gap, win.bottom - 10 * d, 2.5f * d, dot)
+                }
+            }
+        }
     }
 
     // App drawer

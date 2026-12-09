@@ -205,7 +205,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     /** Every pref that changes how home is drawn, as one string. */
     private fun lookKey() = LOOK.joinToString("|") { l.layout.pref(it, "") }
     private var look = ""
-    private companion object { val LOOK = listOf("surface", "iconSize", "rows", "columns", "iconShape", "iconNames", "pageDots") }
+    private companion object { val LOOK = listOf("surface", "iconSize", "rows", "columns", "iconShape", "iconNames", "pageDots", "wallpaperScroll") }
 
     fun switchSurface() = l.layout.setPref("surface", if (l.layout.surface == "calm") "quick" else "calm")
 
@@ -678,8 +678,8 @@ fun homeBar(c: android.content.Context, items: List<Triple<Int, String, () -> Un
     }
 }
 
-fun wallpaperPicker(home: HomeActivity) {
-    try { home.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")) } catch (_: Exception) {}
+fun wallpaperPicker(a: android.app.Activity) {
+    try { a.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")) } catch (_: Exception) {}
 }
 
 fun roundRect(color: Int, radiusPx: Float, topOnly: Boolean = false) = GradientDrawable().apply {

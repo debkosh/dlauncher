@@ -26,6 +26,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private val dotsH = (24 * d).toInt()
     private val showDots = l.layout.pref("pageDots", true)
     private val names = l.layout.pref("iconNames", true)
+    private val wallpaperScroll = l.layout.pref("wallpaperScroll", true)
+    private var wallpaperX = -1f
     private val gearH = (40 * d).toInt()
     private var insetTop = 0
     private var insetBottom = 0
@@ -229,6 +231,29 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         // the pages view still shows them under the thumbnails.
         dots.alpha = if (showDots) 1f else ov
         if (ovOpen) placeHeaders(all)
+        slideWallpaper(ps.size, w, step)
+    }
+
+    /**
+     * Moves with pages (settings.md, Wallpaper): the wallpaper slides by one step a page as the
+     * pages move, the Frequent page counted. Off, or with one page, it stays in the middle.
+     */
+    private fun slideWallpaper(n: Int, w: Float, step: Float) {
+        val token = windowToken ?: return
+        val unit = if (ov > 0f) step else w
+        val pos = if (unit > 0f) current - pageOffset / unit else current.toFloat()
+        val x = if (!wallpaperScroll || n <= 1) 0.5f else (pos / (n - 1)).coerceIn(0f, 1f)
+        if (x == wallpaperX) return
+        wallpaperX = x
+        val wm = android.app.WallpaperManager.getInstance(home)
+        wm.setWallpaperOffsetSteps(if (n > 1) 1f / (n - 1) else 1f, 1f)
+        wm.setWallpaperOffsets(token, x, 0.5f)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        wallpaperX = -1f
+        post { placePages() }
     }
 
     override fun dragPages(dx: Float) {
