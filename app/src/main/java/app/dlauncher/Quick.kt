@@ -38,6 +38,9 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private var current = 0
     private var firstRefresh = true
     private var pageOffset = 0f
+    private var pageAnim: android.animation.ValueAnimator? = null
+    /** Where the pages stood when this swipe began; a swipe that catches a settle carries on from there. */
+    private var dragBase: Float? = null
     /** The pages in order; the first is home. Frequent is a page he can turn off. */
     private fun pages(): List<View> = buildList {
         for (n in l.layout.pageOrder()) (if (n == Layout.FREQUENT) frequent else own[n])?.let { add(it) }
@@ -215,27 +218,29 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     }
 
     override fun dragPages(dx: Float) {
-        val last = pages().size - 1
-        // Past the first or last page the pages resist, so the edge is felt, not hit.
-        pageOffset = if ((current == 0 && dx > 0) || (current == last && dx < 0)) dx * 0.25f else dx
+        pullPages(dx, pages().size - 1)
+    }
+
+    /** The pages follow the finger from where they stood; past the first or last page they resist, so the edge is felt, not hit. */
+    private fun pullPages(dx: Float, last: Int) {
+        val base = dragBase ?: pageOffset.also { pageAnim?.cancel(); dragBase = it }
+        val o = base + dx
+        pageOffset = if ((current == 0 && o > 0) || (current == last && o < 0)) o * 0.25f else o
         placePages()
     }
 
     override fun releasePages(dx: Float, vDp: Float) {
-        val last = pages().size - 1
-        val target = when {
-            (vDp < -Swipe.PANEL_FLING_DP || dx < -width / 3f) && current < last -> current + 1
-            (vDp > Swipe.PANEL_FLING_DP || dx > width / 3f) && current > 0 -> current - 1
-            else -> current
-        }
-        goTo(target)
+        dragBase = null
+        goTo(PageTurn.target(current, pages().size - 1, pageOffset, width / 3f, vDp, Swipe.PANEL_FLING_DP))
     }
 
     private fun goTo(target: Int) {
         val unit = if (ovOpen) width * THUMB + 12 * d else width.toFloat()
-        val from = pageOffset + (current - target) * unit
+        pageAnim?.cancel()
+        val from = PageTurn.carry(pageOffset, current, target, unit)
         current = target
         val a = android.animation.ValueAnimator.ofFloat(from, 0f)
+        pageAnim = a
         a.duration = 220
         a.interpolator = DecelerateInterpolator()
         a.addUpdateListener { pageOffset = it.animatedValue as Float; placePages() }
@@ -346,13 +351,15 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private fun zoomIn(i: Int) {
         if (!ovOpen) return
         val step = width * THUMB + 12 * d
-        pageOffset += (i - current) * step; current = i
+        pageAnim?.cancel()
+        pageOffset = PageTurn.carry(pageOffset, current, i, step); current = i
         val startOffset = pageOffset
         animateOv(0f, 200, android.view.animation.PathInterpolator(0.3f, 0f, 0.8f, 0.15f), { f -> pageOffset = startOffset * (1 - f) }) { closePagesNow() }
     }
 
     private fun closePagesNow() {
         anim?.cancel()
+        pageAnim?.cancel(); dragBase = null
         ovOpen = false; pageOffset = 0f
         if (current > pages().size - 1) current = pages().size - 1
         catcher.visibility = GONE; headers.visibility = GONE; ovBar.visibility = GONE; addThumb.visibility = GONE
@@ -581,21 +588,14 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
                     if (kotlin.math.hypot(swipe.dx, swipe.dy) > swipe.slop) removeCallbacks(longPress)
                     if (swipe.axis == Swipe.HORIZONTAL) {
                         moving = true
-                        val last = pages().size
-                        pageOffset = if ((current == 0 && swipe.dx > 0) || (current == last && swipe.dx < 0)) swipe.dx * 0.25f else swipe.dx
-                        placePages()
+                        pullPages(swipe.dx, pages().size)
                     }
                 }
                 MotionEvent.ACTION_UP -> {
                     removeCallbacks(longPress)
                     if (moving) {
-                        val v = swipe.velocityX(e); val last = pages().size
-                        val target = when {
-                            (v < -1000 || swipe.dx < -step / 2) && current < last -> current + 1
-                            (v > 1000 || swipe.dx > step / 2) && current > 0 -> current - 1
-                            else -> current
-                        }
-                        goTo(target); frames(true)
+                        dragBase = null
+                        goTo(PageTurn.target(current, pages().size, pageOffset, step / 2, swipe.velocityX(e), 1000f)); frames(true)
                     } else {
                         // A tap on a page zooms in to it; on the add page, makes one; elsewhere, the centred page.
                         val top = 96 * d; val bottom = top + pageH * THUMB
@@ -609,7 +609,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
                     }
                     swipe.end()
                 }
-                MotionEvent.ACTION_CANCEL -> { removeCallbacks(longPress); if (moving) goTo(current); swipe.end() }
+                MotionEvent.ACTION_CANCEL -> { removeCallbacks(longPress); if (moving) { dragBase = null; goTo(current) }; swipe.end() }
             }
             return true
         }
@@ -756,7 +756,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     override fun back() { if (ovOpen) zoomIn(current.coerceAtMost(pages().size - 1)) else if (rowProgress > 0f) closeRow() }
     override fun busy(): Boolean = ovOpen
     override val rowOpen get() = rowProgress == 1f || ovOpen
-    override fun reset() { setRow(0f); current = homeIndex(); pageOffset = 0f; placePages() }
+    override fun reset() { setRow(0f); pageAnim?.cancel(); dragBase = null; current = homeIndex(); pageOffset = 0f; placePages() }
 }
 
 /** Where an app sits; decides what its actions offer (docs/ux/app-actions.md). */

@@ -100,3 +100,23 @@ class FlingCarry {
 
     companion object { const val IDLE = 0; const val FLING = 2 }
 }
+
+/**
+ * Turning pages. Page i sits at (i - current) * unit + offset, so offset is how far the pages
+ * have been pulled: negative to the left, toward the next page. Pure, so it is tested on the JVM.
+ */
+object PageTurn {
+    /** Where a released swipe lands. A flick wins over distance: a pull past the commit line that
+     *  is flicked back stays on the page it left, never skips the other way; without a flick,
+     *  the distance decides. */
+    fun target(current: Int, last: Int, offset: Float, commit: Float, vDp: Float, flingDp: Float): Int = when {
+        vDp < -flingDp -> if (offset > commit) current else (current + 1).coerceAtMost(last)
+        vDp > flingDp -> if (offset < -commit) current else (current - 1).coerceAtLeast(0)
+        offset < -commit -> (current + 1).coerceAtMost(last)
+        offset > commit -> (current - 1).coerceAtLeast(0)
+        else -> current
+    }
+
+    /** The offset that keeps every page where it is on screen when current becomes [to]. */
+    fun carry(offset: Float, from: Int, to: Int, unit: Float): Float = offset + (to - from) * unit
+}
