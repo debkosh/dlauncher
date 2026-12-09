@@ -261,7 +261,7 @@ class SettingsActivity : Activity() {
         }) { UsageAccess.open(this) }
         live += { usage.visibility = if (frequentOn()) View.VISIBLE else View.GONE }
         changed()
-        return frame("Home screen", null,
+        return frame("Home screen", homePreview(),
             k.header("Layout"),
             liveRow(R.drawable.ic_grid, "Columns", null, cols),
             liveRow(R.drawable.ic_grid, "Rows", { "Auto fits your screen" }, rows),
@@ -270,6 +270,100 @@ class SettingsActivity : Activity() {
             liveRow(R.drawable.ic_trending, "Frequent page", { "Your most used apps, after home" }, freq),
             usage,
         )
+    }
+
+    // Previews: the real Cell and Grid that home uses, so they can't drift from it.
+
+    /** A card that takes every touch, so nothing in a preview opens or drags. */
+    private inner class Still : FrameLayout(this@SettingsActivity) {
+        override fun onInterceptTouchEvent(ev: android.view.MotionEvent) = true
+        @android.annotation.SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(ev: android.view.MotionEvent) = true
+    }
+
+    /** Lays [child] out at [vw] × [vh] and shows it scaled down to fit, centred. */
+    private inner class Scaled(private val child: View, private val vw: Int, private val vh: Int) : ViewGroup(this@SettingsActivity) {
+        init { addView(child) }
+        override fun onMeasure(w: Int, h: Int) {
+            child.measure(MeasureSpec.makeMeasureSpec(vw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(vh, MeasureSpec.EXACTLY))
+            setMeasuredDimension(MeasureSpec.getSize(w), MeasureSpec.getSize(h))
+        }
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            val s = minOf((r - l).toFloat() / vw, (b - t).toFloat() / vh)
+            val left = ((r - l) - vw * s) / 2; val top = ((b - t) - vh * s) / 2
+            child.pivotX = 0f; child.pivotY = 0f; child.scaleX = s; child.scaleY = s
+            child.layout(left.toInt(), top.toInt(), left.toInt() + vw, top.toInt() + vh)
+        }
+    }
+
+    private fun previewCell(key: String?, labels: Boolean) = Cell(this, labels, Color.WHITE).apply {
+        bind(key?.let { l.catalog.byKey[it] }, key, key?.let { l.layout.label(it) })
+        isClickable = false
+    }
+
+    /**
+     * Home screen preview (pinned, 240 dp): his home page drawn small at its real proportions, with
+     * his grid, names, page dots and dock, on his wallpaper. Redrawn on any change here or on Icons.
+     */
+    private fun homePreview(): View {
+        val card = Still()
+        card.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(240)).apply {
+            val m = k.px(16); setMargins(m, k.px(4), m, k.px(8))
+        }
+        card.background = GradientDrawable().apply { cornerRadius = 20 * d; setStroke(k.px(1), p.outlineVariant) }
+        hole(card, 20f)
+        val draw = { card.removeAllViews(); card.addView(Scaled(miniHome(), resources.displayMetrics.widthPixels, screenH()), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+        live += draw; draw()
+        return card
+    }
+
+    private fun screenH() = maxOf(resources.displayMetrics.heightPixels, host.height)
+
+    /** His home page as home lays it out (QuickView): grid, dot strip, dock. */
+    private fun miniHome(): View {
+        val w = resources.displayMetrics.widthPixels; val h = screenH()
+        val cols = l.layout.columns; val rows = rowsNow()
+        val side = k.px(12)
+        val dockH = maxOf(k.px(96), k.px(Cell.iconDp() + 24))
+        val dotsH = k.px(24)
+        val gridBottom = h - insetBottom - dockH - dotsH
+        val names = pref("iconNames", true)
+        val frame = FrameLayout(this)
+        // A thin outline, so the small screen reads as a phone.
+        frame.foreground = GradientDrawable().apply { cornerRadius = 36 * d; setStroke(k.px(3), 0x66FFFFFF) }
+        val grid = Grid(this, cols, rows = rows).apply { setPadding(side, insetTop + k.px(8), side, 0) }
+        l.layout.slots(l.layout.homePage(), rows * cols).forEach { grid.addView(previewCell(it, names)) }
+        frame.addView(grid, FrameLayout.LayoutParams(w, gridBottom))
+        if (pref("pageDots", true)) {
+            val n = l.layout.pageOrder().size
+            val at = l.layout.pageOrder().indexOf(l.layout.homePage())
+            frame.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+                if (n > 1) for (i in 0 until n) addView(View(context).apply { background = roundRect(Color.WHITE, 3 * d); alpha = if (i == at) 1f else 0.4f },
+                    LinearLayout.LayoutParams(k.px(6), k.px(6)).apply { val m = k.px(4); setMargins(m, 0, m, 0) })
+            }, FrameLayout.LayoutParams(w, dotsH).apply { topMargin = gridBottom })
+        }
+        val dock = Grid(this, Layout.DOCK_SLOTS).apply { setPadding(side, 0, side, 0) }
+        l.layout.slots(Layout.DOCK, Layout.DOCK_SLOTS).forEach { dock.addView(previewCell(it, false)) }
+        frame.addView(dock, FrameLayout.LayoutParams(w, dockH).apply { topMargin = h - insetBottom - dockH })
+        return frame
+    }
+
+    /** Icons preview (pinned, 128 dp): five of his own apps at the chosen size, shape and names, on his wallpaper. */
+    private fun iconsPreview(): View {
+        val card = Still()
+        card.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(128)).apply {
+            val m = k.px(16); setMargins(m, k.px(4), m, k.px(8))
+        }
+        hole(card, 20f)
+        val draw = {
+            card.removeAllViews()
+            val g = Grid(this, 5).apply { setPadding(k.px(4), 0, k.px(4), 0) }
+            homeKeys().take(5).forEach { g.addView(previewCell(it, pref("iconNames", true))) }
+            card.addView(g, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+        }
+        live += draw; draw()
+        return card
     }
 
     // Icons
@@ -295,7 +389,7 @@ class SettingsActivity : Activity() {
                 }
             }, label = { if (it == IconShape.AUTO) "Auto, the phone's shape" else it.replaceFirstChar { ch -> ch.uppercase() } }) { set("iconShape", it) }
         val names = k.switch(pref("iconNames", true)) { set("iconNames", it) }
-        return frame("Icons", null,
+        return frame("Icons", iconsPreview(),
             liveRow(R.drawable.ic_size, "Size", null, size),
             liveRow(R.drawable.ic_squircle, "Shape", null, shape),
             liveRow(R.drawable.ic_title, "Names under icons", null, names),
