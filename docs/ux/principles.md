@@ -79,8 +79,8 @@ show its progress in place.
 fixed rows; it does not stretch rows to fill the screen.
 
 - **Home grid on the reference phone:** 5 columns × 6 rows, 12 dp side margins. That gives a
-  77 × 113 dp cell: a 56 dp icon, a 4 dp gap, and a 13 sp label on one line, so about 76 dp of
-  content and about 37 dp of air in every row. Launcher3's large-phone grid, 5 × 5 at 56 dp, is
+  77 × 113 dp cell: a 52 dp icon, a 4 dp gap, and a 13 sp label on one line, so about 72 dp of
+  content and about 41 dp of air in every row. Launcher3's large-phone grid, 5 × 5 at 56 dp, is
   the same idea.
 - **Rows:** the usable height (between the status bar plus 8 dp and the page indicator) divided by
   the smallest row pitch, 104 dp, rounded down, at most 7. Columns are a setting: 4, 5 or 6.
@@ -167,7 +167,15 @@ Microsoft Launcher's pattern, tightened with Android's settings guidelines:
   short values (a number or one short word) is a segmented control on the row (one tap); more
   values, or long ones, open a bottom sheet of radio rows. On/off is a switch at the row's end, and tapping the row flips it.
 - **Never cycle a value on tap.** Tapping "Columns 5" must not quietly turn it into 6.
-- Changes apply at once and show live; there is no Save and no Apply.
+- Changes apply at once and show live; there is no Save and no Apply. A page whose settings change
+  how home looks keeps a live preview pinned at its top, so the result is visible while the finger
+  is still on the control.
+- **Show, don't name.** Where a value is visual (icon size, shape, name size), the segments show it
+  (three squares of growing size, the five shapes, "Aa" at three sizes) rather than words like
+  "Medium".
+- A change that moves his apps (fewer columns or rows) is not confirmed first; it applies and
+  offers Undo for 4 seconds.
+- A row that leaves the launcher (Phone settings) carries an "open in new" glyph at its end.
 - About 10 to 15 rows on a page at most. Section headers only where a page has two or more groups.
 - No search until there are more than 30 settings.
 - The page follows the system's dark or light theme, and the navigation and status bars match it.

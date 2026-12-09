@@ -56,6 +56,38 @@ body{margin:0;background:#888;display:flex;gap:24px;padding:24px;flex-wrap:wrap}
 .radio.on{border-color:var(--accent);background:radial-gradient(var(--accent) 45%,transparent 50%)}
 .appi{width:40px;height:40px;border-radius:50%;flex:none}
 .textbtn{color:var(--accent);font-size:14px;font-weight:500;padding:0 8px;flex:none}
+
+.list.pinned{display:flex;flex-direction:column}
+.pin{flex:none;padding:0 16px 4px;background:var(--bg)}
+.mini{height:240px;border-radius:20px;overflow:hidden;position:relative;background:linear-gradient(160deg,#5a4b8a,#2b2f5e 55%,#14172e)}
+.mini .sb{height:14px;font-size:8px;color:#fff;padding:3px 12px;display:flex;justify-content:space-between;opacity:.9}
+.mini .g{display:grid;gap:6px 0;padding:8px 8px 0}
+.c{display:flex;flex-direction:column;align-items:center;gap:3px}
+.c b{display:block}
+.mini .c i{font-style:normal;font-size:7px;color:#fff;line-height:8px;white-space:nowrap}
+.mini .dots{position:absolute;left:0;right:0;bottom:44px;display:flex;justify-content:center;gap:5px}
+.mini .dots s{width:5px;height:5px;border-radius:50%;background:#fff;opacity:.45}
+.mini .dots s.on{opacity:1}
+.mini .dock{position:absolute;left:8px;right:8px;bottom:10px;display:flex;justify-content:space-around}
+.mini .dock b{width:24px;height:24px;border-radius:30%;display:block}
+.iconrow{height:128px;border-radius:20px;background:linear-gradient(160deg,#5a4b8a,#2b2f5e 55%,#14172e);display:flex;justify-content:space-around;align-items:center;padding:0 6px}
+.iconrow .c i{font-style:normal;color:#fff;white-space:nowrap}
+.cap2{font-size:12px;color:var(--sub);text-align:center;margin-top:6px}
+.seg span .dot{display:block;background:currentColor}
+.ext{color:var(--sub);flex:none}
+.wpcard{margin:0 16px;border-radius:20px;background:var(--card);padding:16px}
+.strip{height:180px;border-radius:12px;position:relative;overflow:hidden;background:linear-gradient(90deg,#1b3a5c,#3f6f8f 30%,#d59a6a 62%,#7a3d4f 85%,#2c1a33)}
+.strip .hill{position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(90deg,#0f2233,#1f3b2f 40%,#3a2a22 70%,#160f1c);clip-path:polygon(0 60%,15% 30%,30% 55%,48% 20%,62% 50%,80% 25%,100% 55%,100% 100%,0 100%)}
+.strip .view{position:absolute;top:8px;bottom:8px;width:84px;border:2px solid #fff;border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.45)}
+.strip .pg{position:absolute;bottom:14px;display:flex;gap:4px}
+.strip .pg s{width:5px;height:5px;border-radius:50%;background:#fff;opacity:.5}
+.strip .pg s.on{opacity:1}
+.bigbtn{height:48px;border-radius:24px;background:var(--accent);color:var(--accentOn);display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:500;margin:14px 0 0}
+.bigbtn svg{width:20px;height:20px}
+.snack{position:absolute;left:16px;right:16px;bottom:64px;height:48px;border-radius:8px;background:#E3E3E8;color:#1A1C20;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 16px;font-size:14px}
+.snack b{color:#1B5FD1;font-weight:500;padding:0 8px}
+.shape{display:block;background:currentColor;width:18px;height:18px}
+.sheet h2{font-size:22px}
 </style></head><body>
 
 <!-- ICONS (Material Symbols, Apache 2.0) -->
@@ -79,52 +111,75 @@ body{margin:0;background:#888;display:flex;gap:24px;padding:24px;flex-wrap:wrap}
  <symbol id="branch" viewBox="0 0 24 24"><path fill="currentColor" d="M14 4l2.29 2.29-2.88 2.88 1.42 1.42 2.88-2.88L20 10V4h-6zm-4 0H4v6l2.29-2.29 4.71 4.7V20h2v-8.41l-5.29-5.3L10 4z"/></symbol>
  <symbol id="chev" viewBox="0 0 24 24"><path fill="currentColor" d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></symbol>
  <symbol id="code" viewBox="0 0 24 24"><path fill="currentColor" d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/></symbol>
+
+ <symbol id="open" viewBox="0 0 24 24"><path fill="currentColor" d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></symbol>
+ <symbol id="label" viewBox="0 0 24 24"><path fill="currentColor" d="M5 4v3h5.5v12h3V7H19V4z"/></symbol>
+ <symbol id="dots" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><circle cx="18" cy="12" r="2" fill="currentColor"/></symbol>
+ <symbol id="bar" viewBox="0 0 24 24"><path fill="currentColor" d="M3 10h18v10H3z" opacity=".35"/><path fill="currentColor" d="M3 4h18v4H3z"/></symbol>
+ <symbol id="lock" viewBox="0 0 24 24"><path fill="currentColor" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1s3.1 1.39 3.1 3.1v2z"/></symbol>
+ <symbol id="down" viewBox="0 0 24 24"><path fill="currentColor" d="M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z"/></symbol>
+ <symbol id="tap" viewBox="0 0 24 24"><circle cx="12" cy="9" r="3" fill="currentColor"/><circle cx="12" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="currentColor" d="M11 13h2v9h-2z"/></symbol>
+ <symbol id="pan" viewBox="0 0 24 24"><path fill="currentColor" d="M2 12l4-4v3h12V8l4 4-4 4v-3H6v3z"/></symbol>
+ <symbol id="dim" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3a9 9 0 1 0 0 18V3z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M12 4a8 8 0 0 1 0 16"/></symbol>
+ <symbol id="shape" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3c6 0 9 3 9 9s-3 9-9 9-9-3-9-9 3-9 9-9z"/></symbol>
+ <symbol id="theme" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18V4a8 8 0 0 1 0 16z"/></symbol>
+ <symbol id="recent" viewBox="0 0 24 24"><path fill="currentColor" d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></symbol>
+ <symbol id="gest" viewBox="0 0 24 24"><path fill="currentColor" d="M9 11.24V7.5a2.5 2.5 0 0 1 5 0v3.74c1.21-.81 2-2.18 2-3.74C16 5.01 13.99 3 11.5 3S7 5.01 7 7.5c0 1.56.79 2.93 2 3.74zm9.84 4.63l-4.54-2.26c-.17-.07-.35-.11-.54-.11H13v-6c0-.83-.67-1.5-1.5-1.5S10 6.67 10 7.5v10.74l-3.43-.72c-.08-.01-.15-.03-.24-.03-.31 0-.59.13-.79.33l-.79.8 4.94 4.94c.27.27.65.44 1.06.44h6.79c.75 0 1.33-.55 1.44-1.28l.75-5.27c.01-.07.02-.14.02-.2 0-.62-.38-1.16-.91-1.38z"/></symbol>
 </svg>
 
-<!-- 1. MAIN, dark -->
-<div class="phone dark" id="main-dark">
- <div class="status"><span>17:37</span><span>5G ▪ 33</span></div>
- <div class="bar big"><h1>Launcher settings</h1></div>
- <div class="list">
-  <div class="banner"><div class="txt"><div class="t">dlauncher isn't your home yet</div><div class="s">The home button still opens the old launcher</div></div><div class="btn">Set</div></div>
-  <div class="row"><div class="ic" style="background:#4C8DF629;color:#7FADFA"><svg><use href="#home"/></svg></div><div class="txt"><div class="t">Home screen</div><div class="s">Grid, icon size, Frequent page</div></div></div>
-  <div class="row"><div class="ic" style="background:#F5A62329;color:#F7B955"><svg><use href="#apps"/></svg></div><div class="txt"><div class="t">App drawer</div><div class="s">Letter strip, keyboard, hidden apps</div></div></div>
-  <div class="row"><div class="ic" style="background:#A274F229;color:#BB97F5"><svg><use href="#palette"/></svg></div><div class="txt"><div class="t">Style</div><div class="s">Quick: icons, dock and Frequent</div></div></div>
-  <div class="row"><div class="ic" style="background:#F06A6A29;color:#F48A8A"><svg><use href="#image"/></svg></div><div class="txt"><div class="t">Wallpaper</div><div class="s">Pick a photo or a system wallpaper</div></div></div>
-  <div class="row"><div class="ic" style="background:#8E929C29;color:#B4B7BF"><svg><use href="#gear"/></svg></div><div class="txt"><div class="t">Phone settings</div><div class="s">Opens Android settings</div></div></div>
-  <div class="row"><div class="ic" style="background:#3DB66E29;color:#5FCB8B"><svg><use href="#info"/></svg></div><div class="txt"><div class="t">About and updates</div><div class="s">0.0.14 dev, updates automatically</div></div></div>
- </div>
- <div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div>
+<div class="phone dark" id="main-dark"><div class="status"><span>17:37</span><span>5G ▪ 33</span></div><div class="bar big"><h1>Launcher settings</h1></div><div class="list"><div class="banner"><div class="txt"><div class="t">dlauncher isn't your home yet</div><div class="s">The home button still opens the old launcher</div></div><div class="btn">Set</div></div><div class="row"><div class="ic" style="background:#4C8DF629;color:#7FADFA"><svg><use href="#home"/></svg></div><div class="txt"><div class="t">Home screen</div><div class="s">5 × 6 grid, page dots, Frequent page</div></div></div><div class="row"><div class="ic" style="background:#22B8CF29;color:#66D9E8"><svg><use href="#shape"/></svg></div><div class="txt"><div class="t">Icons</div><div class="s">Medium, squircle, names shown</div></div></div><div class="row"><div class="ic" style="background:#F06A6A29;color:#F48A8A"><svg><use href="#image"/></svg></div><div class="txt"><div class="t">Wallpaper</div><div class="s">Moves with pages, not dimmed</div></div></div><div class="row"><div class="ic" style="background:#F5A62329;color:#F7B955"><svg><use href="#apps"/></svg></div><div class="txt"><div class="t">App drawer</div><div class="s">Recent row, letter strip, 3 hidden</div></div></div><div class="row"><div class="ic" style="background:#E8590C29;color:#FF9F66"><svg><use href="#gest"/></svg></div><div class="txt"><div class="t">Gestures</div><div class="s">Swipe down: notifications</div></div></div><div class="row"><div class="ic" style="background:#A274F229;color:#BB97F5"><svg><use href="#palette"/></svg></div><div class="txt"><div class="t">Style</div><div class="s">Quick: icons, dock and Frequent</div></div></div><div class="row"><div class="ic" style="background:#8E929C29;color:#B4B7BF"><svg><use href="#gear"/></svg></div><div class="txt"><div class="t">Phone settings</div><div class="s">Opens Android settings</div></div><svg class="ext" width="20" height="20"><use href="#open"/></svg></div><div class="row"><div class="ic" style="background:#3DB66E29;color:#5FCB8B"><svg><use href="#info"/></svg></div><div class="txt"><div class="t">About and updates</div><div class="s">0.0.14 dev, updates automatically</div></div></div></div><div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div></div>
+<div class="phone dark" id="home-dark"><div class="status"><span>17:37</span><span>5G ▪ 33</span></div><div class="bar"><div class="back"><svg width="24" height="24"><use href="#back"/></svg></div><h1>Home screen</h1></div><div class="list pinned"><div class="pin"><div class="mini"><div class="sb"><span>17:37</span><span>5G</span></div><div class="g" style="grid-template-columns:repeat(5,1fr)"><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#4C8DF6"></b><i>Phone</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#F5A623"></b><i>Chrome</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#3DB66E"></b><i>Maps</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#F06A6A"></b><i>Photos</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#A274F2"></b><i>Camera</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#22B8CF"></b><i>Gmail</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#E8590C"></b><i>Clock</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#5C7CFA"></b><i>Files</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#94D82D"></b><i>Play</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#FF6B9A"></b><i>Notes</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#4C8DF6"></b><i>Slack</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#F5A623"></b><i>Drive</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#3DB66E"></b><i>Music</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#F06A6A"></b><i>Keep</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#A274F2"></b><i>Meet</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#22B8CF"></b><i>Docs</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#E8590C"></b><i>Bank</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#5C7CFA"></b><i>Uber</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#94D82D"></b><i>Zomato</i></div><div class="c"><b style="width:24px;height:24px;border-radius:38%;background:#FF6B9A"></b><i>Pay</i></div></div><div class="dots"><s class="on"></s><s></s><s></s></div><div class="dock"><b style="background:#4C8DF6;border-radius:38%"></b><b style="background:#F06A6A;border-radius:38%"></b><b style="background:#E8590C;border-radius:38%"></b><b style="background:#FF6B9A;border-radius:38%"></b><b style="background:#3DB66E;border-radius:38%"></b></div></div></div><div style="overflow:hidden">
+<div class="head">LAYOUT</div>
+<div class="row one"><svg class="glyph"><use href="#grid"/></svg><div class="txt"><div class="t">Columns</div></div><div class="seg"><span class="">4</span><span class="on">5</span><span class="">6</span></div></div>
+<div class="row"><svg class="glyph"><use href="#grid"/></svg><div class="txt"><div class="t">Rows</div><div class="s">Auto fits your screen</div></div><div class="seg"><span class="on">Auto</span><span class="">5</span><span class="">6</span><span class="">7</span></div></div>
+<div class="row"><svg class="glyph"><use href="#lock"/></svg><div class="txt"><div class="t">Lock layout</div><div class="s">Stops icons moving by accident</div></div><div class="sw"></div></div>
+<div class="head">SHOW</div>
+<div class="row one"><svg class="glyph"><use href="#dots"/></svg><div class="txt"><div class="t">Page dots</div></div><div class="sw on"></div></div>
+<div class="row"><svg class="glyph"><use href="#bar"/></svg><div class="txt"><div class="t">Status bar</div><div class="s">Time and battery at the top</div></div><div class="sw on"></div></div>
+<div class="head">FREQUENT</div>
+<div class="row"><svg class="glyph"><use href="#trend"/></svg><div class="txt"><div class="t">Frequent page</div><div class="s">Your most used apps, after home</div></div><div class="sw on"></div></div>
+</div></div><div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div></div>
+<div class="phone dark" id="home-undo"><div class="status"><span>17:37</span><span>5G ▪ 33</span></div><div class="bar"><div class="back"><svg width="24" height="24"><use href="#back"/></svg></div><h1>Home screen</h1></div><div class="list pinned"><div class="pin"><div class="mini"><div class="sb"><span>17:37</span><span>5G</span></div><div class="g" style="grid-template-columns:repeat(4,1fr)"><div class="c"><b style="width:28px;height:28px;border-radius:38%;background:#4C8DF6"></b><i>Phone</i></div><div class="c"><b style="width:28px;height:28px;border-radius:38%;background:#F5A623"></b><i>Chrome</i></div><div class="c"><b style="width:28px;height:28px;border-radius:38%;background:#3DB66E"></b><i>Maps</i></div><div class="c"><b style="width:28px;height:28px;border-radius:38%;background:#F06A6A"></b><i>Photos</i></div><div class="c"><b style="width:28px;height:28px;border-radius:38%;background:#A274F2"></b><i>Camera</i></div><div class="c"><b style="width:28px;height:28px;border-radius:38%;background:#22B8CF"></b><i>Gmail</i></div><div class="c"><b style="width:28px;height:28px;border-radius:38%;background:#E8590C"></b><i>Clock</i></div><div class="c"><b style="width:28px;height:28px;border-radius:38%;background:#5C7CFA"></b><i>Files</i></div><div class="c"><b style="width:28px;height:28px;border-radius:38%;background:#94D82D"></b><i>Play</i></div><div class="c"><b style="width:28px;height:28px;border-radius:38%;background:#FF6B9A"></b><i>Notes</i></div><div class="c"><b style="width:28px;height:28px;border-radius:38%;background:#4C8DF6"></b><i>Slack</i></div><div class="c"><b style="width:28px;height:28px;border-radius:38%;background:#F5A623"></b><i>Drive</i></div><div class="c"><b style="width:28px;height:28px;border-radius:38%;background:#3DB66E"></b><i>Music</i></div><div class="c"><b style="width:28px;height:28px;border-radius:38%;background:#F06A6A"></b><i>Keep</i></div><div class="c"><b style="width:28px;height:28px;border-radius:38%;background:#A274F2"></b><i>Meet</i></div><div class="c"><b style="width:28px;height:28px;border-radius:38%;background:#22B8CF"></b><i>Docs</i></div></div><div class="dots"><s class="on"></s><s></s><s></s></div><div class="dock"><b style="background:#4C8DF6;border-radius:38%"></b><b style="background:#F06A6A;border-radius:38%"></b><b style="background:#E8590C;border-radius:38%"></b><b style="background:#FF6B9A;border-radius:38%"></b><b style="background:#3DB66E;border-radius:38%"></b></div></div></div><div style="overflow:hidden">
+<div class="head">LAYOUT</div>
+<div class="row one"><svg class="glyph"><use href="#grid"/></svg><div class="txt"><div class="t">Columns</div></div><div class="seg"><span class="on">4</span><span class="">5</span><span class="">6</span></div></div>
+<div class="row"><svg class="glyph"><use href="#grid"/></svg><div class="txt"><div class="t">Rows</div><div class="s">Auto fits your screen</div></div><div class="seg"><span class="on">Auto</span><span class="">5</span><span class="">6</span><span class="">7</span></div></div>
+</div></div><div class="snack"><span>4 apps moved to a new page</span><b>Undo</b></div><div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div></div>
+<div class="phone dark" id="icons-dark"><div class="status"><span>17:37</span><span>5G ▪ 33</span></div><div class="bar"><div class="back"><svg width="24" height="24"><use href="#back"/></svg></div><h1>Icons</h1></div><div class="list pinned"><div class="pin"><div class="iconrow"><div class="c"><b style="width:44px;height:44px;border-radius:38%;background:#4C8DF6;"></b><i style=font-size:12px>Phone</i></div><div class="c"><b style="width:44px;height:44px;border-radius:38%;background:#3DB66E;"></b><i style=font-size:12px>Chrome</i></div><div class="c"><b style="width:44px;height:44px;border-radius:38%;background:#A274F2;"></b><i style=font-size:12px>Maps</i></div><div class="c"><b style="width:44px;height:44px;border-radius:38%;background:#E8590C;"></b><i style=font-size:12px>Photos</i></div><div class="c"><b style="width:44px;height:44px;border-radius:38%;background:#94D82D;"></b><i style=font-size:12px>Camera</i></div></div></div><div style="overflow:hidden">
+<div class="row one"><svg class="glyph"><use href="#size"/></svg><div class="txt"><div class="t">Size</div></div><div class="seg"><span class="" style="width:48px"><b class="dot" style="width:12px;height:12px;border-radius:30%"></b></span><span class="on" style="width:48px"><b class="dot" style="width:16px;height:16px;border-radius:30%"></b></span><span class="" style="width:48px"><b class="dot" style="width:20px;height:20px;border-radius:30%"></b></span></div></div>
+<div class="row"><svg class="glyph"><use href="#shape"/></svg><div class="txt"><div class="t">Shape</div></div><div class="seg"><span class="" style="width:44px"><span style="font-size:12px;border:none;min-width:0;padding:0">Auto</span></span><span class="" style="width:44px"><b class="shape" style="border-radius:50%"></b></span><span class="on" style="width:44px"><b class="shape" style="border-radius:38%"></b></span><span class="" style="width:44px"><b class="shape" style="border-radius:22%"></b></span><span class="" style="width:44px"><b class="shape" style="border-radius:6%"></b></span></div></div>
+<div class="row one"><svg class="glyph"><use href="#label"/></svg><div class="txt"><div class="t">Names under icons</div></div><div class="sw on"></div></div>
+<div class="row one"><svg class="glyph"><use href="#label"/></svg><div class="txt"><div class="t">Name size</div></div><div class="seg"><span class="" style="width:48px"><span style="font-size:11px;border:none;min-width:0;padding:0">Aa</span></span><span class="on" style="width:48px"><span style="font-size:14px;border:none;min-width:0;padding:0">Aa</span></span><span class="" style="width:48px"><span style="font-size:17px;border:none;min-width:0;padding:0">Aa</span></span></div></div>
+<div class="row"><svg class="glyph"><use href="#theme"/></svg><div class="txt"><div class="t">Themed icons</div><div class="s">One colour, from your wallpaper</div></div><div class="sw"></div></div>
+</div></div><div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div></div>
+<div class="phone dark" id="icons-themed"><div class="status"><span>17:37</span><span>5G ▪ 33</span></div><div class="bar"><div class="back"><svg width="24" height="24"><use href="#back"/></svg></div><h1>Icons</h1></div><div class="list pinned"><div class="pin"><div class="iconrow"><div class="c"><b style="width:51px;height:51px;border-radius:50%;background:#2E3550;box-shadow:inset 0 0 0 9px #2E3550,inset 0 0 0 30px #A8C7FA"></b></div><div class="c"><b style="width:51px;height:51px;border-radius:50%;background:#2E3550;box-shadow:inset 0 0 0 9px #2E3550,inset 0 0 0 30px #A8C7FA"></b></div><div class="c"><b style="width:51px;height:51px;border-radius:50%;background:#2E3550;box-shadow:inset 0 0 0 9px #2E3550,inset 0 0 0 30px #A8C7FA"></b></div><div class="c"><b style="width:51px;height:51px;border-radius:50%;background:#2E3550;box-shadow:inset 0 0 0 9px #2E3550,inset 0 0 0 30px #A8C7FA"></b></div><div class="c"><b style="width:51px;height:51px;border-radius:50%;background:#2E3550;box-shadow:inset 0 0 0 9px #2E3550,inset 0 0 0 30px #A8C7FA"></b></div></div></div><div style="overflow:hidden">
+<div class="row one"><svg class="glyph"><use href="#size"/></svg><div class="txt"><div class="t">Size</div></div><div class="seg"><span class="" style="width:48px"><b class="dot" style="width:12px;height:12px;border-radius:30%"></b></span><span  style="width:48px"><b class="dot" style="width:16px;height:16px;border-radius:30%"></b></span><span class="on" style="width:48px"><b class="dot" style="width:20px;height:20px;border-radius:30%"></b></span></div></div>
+<div class="row"><svg class="glyph"><use href="#shape"/></svg><div class="txt"><div class="t">Shape</div></div><div class="seg"><span class="" style="width:44px"><span style="font-size:12px;border:none;min-width:0;padding:0">Auto</span></span><span class="on" style="width:44px"><b class="shape" style="border-radius:50%"></b></span><span  style="width:44px"><b class="shape" style="border-radius:38%"></b></span><span class="" style="width:44px"><b class="shape" style="border-radius:22%"></b></span><span class="" style="width:44px"><b class="shape" style="border-radius:6%"></b></span></div></div>
+<div class="row one"><svg class="glyph"><use href="#label"/></svg><div class="txt"><div class="t">Names under icons</div></div><div class="sw"></div></div>
+<div class="row"><svg class="glyph"><use href="#theme"/></svg><div class="txt"><div class="t">Themed icons</div><div class="s">One colour, from your wallpaper</div></div><div class="sw on"></div></div>
+</div></div><div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div></div>
+<div class="phone dark" id="wallpaper-dark"><div class="status"><span>17:37</span><span>5G ▪ 33</span></div><div class="bar"><div class="back"><svg width="24" height="24"><use href="#back"/></svg></div><h1>Wallpaper</h1></div><div class="list">
+<div class="wpcard"><div class="strip"><div class="hill"></div><div class="view" style="left:118px"></div><div class="pg" style="left:139px"><s></s><s class="on"></s><s></s><s></s></div></div>
+<div class="cap2">Page 2 of 4: the picture slides a little with each page</div>
+<div class="bigbtn"><svg><use href="#image"/></svg>Change wallpaper</div></div>
+<div style="height:8px"></div>
+<div class="row"><svg class="glyph"><use href="#pan"/></svg><div class="txt"><div class="t">Moves with pages</div><div class="s">Slides as you turn pages</div></div><div class="sw on"></div></div>
+<div class="row"><svg class="glyph"><use href="#dim"/></svg><div class="txt"><div class="t">Dim</div><div class="s">Makes names easier to read</div></div><div class="seg"><span class="on">Off</span><span class="">Low</span><span class="">High</span></div></div>
+</div><div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div></div>
+<div class="phone dark" id="drawer-dark"><div class="status"><span>17:37</span><span>5G ▪ 33</span></div><div class="bar"><div class="back"><svg width="24" height="24"><use href="#back"/></svg></div><h1>App drawer</h1></div><div class="list">
+<div class="row"><svg class="glyph"><use href="#recent"/></svg><div class="txt"><div class="t">Recent row</div><div class="s">Your last apps, above A to Z</div></div><div class="sw on"></div></div>
+<div class="row"><svg class="glyph"><use href="#az"/></svg><div class="txt"><div class="t">Letter strip</div><div class="s">Jump to a letter from the right edge</div></div><div class="sw on"></div></div>
+<div class="row"><svg class="glyph"><use href="#kbd"/></svg><div class="txt"><div class="t">Keyboard on open</div><div class="s">Off: tap search to type</div></div><div class="sw"></div></div>
+<div class="row"><svg class="glyph"><use href="#eye"/></svg><div class="txt"><div class="t">Hidden apps</div><div class="s">3: Bixby, Galaxy Store, Samsung Free</div></div><svg class="chev" width="24" height="24"><use href="#chev"/></svg></div>
+</div><div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div></div>
+<div class="phone dark" id="gestures-dark"><div class="status"><span>17:37</span><span>5G ▪ 33</span></div><div class="bar"><div class="back"><svg width="24" height="24"><use href="#back"/></svg></div><h1>Gestures</h1></div><div class="list">
+<div class="row one"><svg class="glyph"><use href="#down"/></svg><div class="txt"><div class="t">Swipe down</div></div><div class="seg"><span class="on">Notifications</span><span class="">Search</span></div></div>
+<div class="row one"><svg class="glyph"><use href="#tap"/></svg><div class="txt"><div class="t">Double tap</div></div><div class="seg"><span class="on">Nothing</span><span class="">Lock</span></div></div>
+<div class="s" style="padding:12px 16px 0 56px">Swipe up always opens the drawer, and a long press on empty space opens the pages view.</div>
 </div>
-
-<!-- 2. HOME SCREEN sub-page, dark -->
-<div class="phone dark" id="home-dark">
- <div class="status"><span>17:37</span><span>5G ▪ 33</span></div>
- <div class="bar"><div class="back"><svg width="24" height="24"><use href="#back"/></svg></div><h1>Home screen</h1></div>
- <div class="list">
-  <div class="preview"><div class="g"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div><div class="cap">Your home page, live</div></div>
-  <div class="row"><svg class="glyph"><use href="#grid"/></svg><div class="txt"><div class="t">Columns</div></div><div class="seg"><span>4</span><span class="on">5</span><span>6</span></div></div>
-  <div class="row"><svg class="glyph"><use href="#grid"/></svg><div class="txt"><div class="t">Rows</div><div class="s">Fewer rows, more room</div></div><div class="seg"><span>5</span><span class="on">6</span><span>7</span></div></div>
-  <div class="row"><svg class="glyph"><use href="#size"/></svg><div class="txt"><div class="t">Icon size</div></div><div class="seg"><span>S</span><span class="on">M</span><span>L</span></div></div>
-  <div class="head">FREQUENT</div>
-  <div class="row"><svg class="glyph"><use href="#trend"/></svg><div class="txt"><div class="t">Frequent page</div><div class="s">Your most used apps, after home</div></div><div class="sw on"></div></div>
-  <div class="row"><svg class="glyph"><use href="#chart"/></svg><div class="txt"><div class="t">Usage access</div><div class="s">On: counts every app you open</div></div></div>
- </div>
- <div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div>
-</div>
-
-<!-- 3. APP DRAWER sub-page, dark -->
-<div class="phone dark" id="drawer-dark">
- <div class="status"><span>17:37</span><span>5G ▪ 33</span></div>
- <div class="bar"><div class="back"><svg width="24" height="24"><use href="#back"/></svg></div><h1>App drawer</h1></div>
- <div class="list">
-  <div class="row"><svg class="glyph"><use href="#az"/></svg><div class="txt"><div class="t">Letter strip</div><div class="s">Jump to a letter from the right edge</div></div><div class="sw on"></div></div>
-  <div class="row"><svg class="glyph"><use href="#kbd"/></svg><div class="txt"><div class="t">Keyboard on open</div><div class="s">Off: tap search to type</div></div><div class="sw"></div></div>
-  <div class="row"><svg class="glyph"><use href="#eye"/></svg><div class="txt"><div class="t">Hidden apps</div><div class="s">3 apps: Bixby, Galaxy Store, Samsung Free</div></div><svg class="chev" width="24" height="24"><use href="#chev"/></svg></div>
- </div>
- <div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div>
-</div>
-
+<div class="sheet-scrim"></div><div class="sheet"><div class="grab"></div><h2>Lock with a double tap</h2>
+<div class="s" style="padding:0 24px 16px;font-size:15px;line-height:22px">Android only lets an accessibility service lock the screen. Turn on dlauncher in Accessibility; it does nothing else with it.</div>
+<div style="display:flex;justify-content:flex-end;gap:8px;padding:0 24px"><div class="textbtn" style="height:40px;display:flex;align-items:center">Cancel</div><div class="btn">Open Accessibility</div></div></div>
+<div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div></div>
 <!-- 4. STYLE sub-page, dark -->
 <div class="phone dark" id="style-dark">
  <div class="status"><span>17:37</span><span>5G ▪ 33</span></div>
@@ -146,6 +201,7 @@ body{margin:0;background:#888;display:flex;gap:24px;padding:24px;flex-wrap:wrap}
  <div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div>
 </div>
 
+
 <!-- 5. ABOUT AND UPDATES, dark -->
 <div class="phone dark" id="about-dark">
  <div class="status"><span>17:37</span><span>5G ▪ 33</span></div>
@@ -159,19 +215,6 @@ body{margin:0;background:#888;display:flex;gap:24px;padding:24px;flex-wrap:wrap}
  <div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div>
 </div>
 
-<!-- 6. MAIN, light -->
-<div class="phone light" id="main-light">
- <div class="status"><span>17:37</span><span>5G ▪ 33</span></div>
- <div class="bar big"><h1>Launcher settings</h1></div>
- <div class="list">
-  <div class="row"><div class="ic" style="background:#4C8DF622;color:#1F63D6"><svg><use href="#home"/></svg></div><div class="txt"><div class="t">Home screen</div><div class="s">Grid, icon size, Frequent page</div></div></div>
-  <div class="row"><div class="ic" style="background:#F5A62326;color:#B86E00"><svg><use href="#apps"/></svg></div><div class="txt"><div class="t">App drawer</div><div class="s">Letter strip, keyboard, hidden apps</div></div></div>
-  <div class="row"><div class="ic" style="background:#A274F222;color:#7240D6"><svg><use href="#palette"/></svg></div><div class="txt"><div class="t">Style</div><div class="s">Quick: icons, dock and Frequent</div></div></div>
-  <div class="row"><div class="ic" style="background:#F06A6A22;color:#C93B3B"><svg><use href="#image"/></svg></div><div class="txt"><div class="t">Wallpaper</div><div class="s">Pick a photo or a system wallpaper</div></div></div>
-  <div class="row"><div class="ic" style="background:#8E929C26;color:#5D6069"><svg><use href="#gear"/></svg></div><div class="txt"><div class="t">Phone settings</div><div class="s">Opens Android settings</div></div></div>
-  <div class="row"><div class="ic" style="background:#3DB66E22;color:#1E8A4A"><svg><use href="#info"/></svg></div><div class="txt"><div class="t">About and updates</div><div class="s">0.0.14 dev, updates automatically</div></div></div>
- </div>
- <div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div>
-</div>
 
+<div class="phone light" id="main-light"><div class="status"><span>17:37</span><span>5G ▪ 33</span></div><div class="bar big"><h1>Launcher settings</h1></div><div class="list"><div class="row"><div class="ic" style="background:#4C8DF622;color:#1F63D6"><svg><use href="#home"/></svg></div><div class="txt"><div class="t">Home screen</div><div class="s">5 × 6 grid, page dots, Frequent page</div></div></div><div class="row"><div class="ic" style="background:#22B8CF22;color:#0B7285"><svg><use href="#shape"/></svg></div><div class="txt"><div class="t">Icons</div><div class="s">Medium, squircle, names shown</div></div></div><div class="row"><div class="ic" style="background:#F06A6A22;color:#C93B3B"><svg><use href="#image"/></svg></div><div class="txt"><div class="t">Wallpaper</div><div class="s">Moves with pages, not dimmed</div></div></div><div class="row"><div class="ic" style="background:#F5A62322;color:#B86E00"><svg><use href="#apps"/></svg></div><div class="txt"><div class="t">App drawer</div><div class="s">Recent row, letter strip, 3 hidden</div></div></div><div class="row"><div class="ic" style="background:#E8590C22;color:#C2410C"><svg><use href="#gest"/></svg></div><div class="txt"><div class="t">Gestures</div><div class="s">Swipe down: notifications</div></div></div><div class="row"><div class="ic" style="background:#A274F222;color:#7240D6"><svg><use href="#palette"/></svg></div><div class="txt"><div class="t">Style</div><div class="s">Quick: icons, dock and Frequent</div></div></div><div class="row"><div class="ic" style="background:#8E929C22;color:#5D6069"><svg><use href="#gear"/></svg></div><div class="txt"><div class="t">Phone settings</div><div class="s">Opens Android settings</div></div><svg class="ext" width="20" height="20"><use href="#open"/></svg></div><div class="row"><div class="ic" style="background:#3DB66E22;color:#1E8A4A"><svg><use href="#info"/></svg></div><div class="txt"><div class="t">About and updates</div><div class="s">0.0.14 dev, updates automatically</div></div></div></div><div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div></div>
 </body></html>
