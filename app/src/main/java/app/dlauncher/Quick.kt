@@ -679,6 +679,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         rowProgress = p.coerceIn(0f, 1f)
         panel.translationY = rowSpan() * (1 - rowProgress) + ov * (gearH + 2 * dockH + insetBottom)
         panelBg.alpha = (rowProgress * 255).toInt()
+        rowHint.alpha = rowProgress // only with the row's panel: closed, it would sit over the navigation bar
         dots.alpha = dotsAlpha()
         row.alpha = rowProgress; gear.alpha = rowProgress
         row.visibility = if (rowProgress == 0f) INVISIBLE else VISIBLE
