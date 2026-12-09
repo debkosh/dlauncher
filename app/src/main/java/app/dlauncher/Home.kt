@@ -56,11 +56,16 @@ class HomeActivity : Activity() {
         super.onStart()
         // Opened as an app while another launcher is home: a quiet offer, once per start.
         if (!DefaultHome.held(this)) root.offerHome() else root.hideHomeOffer()
+        // App widgets: updates flow while home is started; ids no widget holds are freed.
+        l.widgetHost.onProvidersChanged = { root.refresh() }
+        l.widgetHost.startListening()
+        AppWidget.prune(l)
     }
 
-    @Deprecated("RoleManager answers through the activity result")
+    @Deprecated("RoleManager and the app widget screens answer through the activity result")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (Results.deliver(requestCode, resultCode, data)) return
         if (requestCode == DefaultHome.REQUEST && DefaultHome.held(this)) root.hideHomeOffer()
     }
 
@@ -74,6 +79,7 @@ class HomeActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
+        l.widgetHost.stopListening()
         // Home has left the front: rank now, show it at the next return (never under his eyes).
         root.resetForReturn()
         l.prepare()

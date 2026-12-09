@@ -23,6 +23,17 @@ interface Widget {
     fun onHidden() {}
     /** Its own choice: the clock's cities, or Photos' pictures. */
     fun settings(activity: Activity)
+    /** The bar's settings button, or null for none ("Cities", "Photos", an app widget's "Settings"). */
+    val settingsLabel: String?
+    /** Whether Fill page is offered; an app widget may stop short of the page. */
+    val canFill: Boolean get() = true
+    /** Which ways its handles resize it. */
+    val resizeW: Boolean get() = true
+    val resizeH: Boolean get() = true
+    /** Its drawn size changed, in dp (app widgets pass it on to their provider). */
+    fun sized(widthDp: Int, heightDp: Int) {}
+    /** Its record or its provider may have changed: show what is true now. */
+    fun changed() {}
 }
 
 /**
@@ -86,6 +97,7 @@ object Widgets {
     fun make(p: Placed, layout: Layout): Widget? = when (p.kind) {
         WorldClock.KIND -> WorldClock(p.id, layout)
         Photos.KIND -> Photos(p.id, layout)
+        AppWidget.KIND -> AppWidget(p.id, layout, Launcher.instance)
         else -> null
     }
 }

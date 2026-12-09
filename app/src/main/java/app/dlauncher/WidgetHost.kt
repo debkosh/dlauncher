@@ -52,6 +52,7 @@ class WidgetLayer(context: Context, val grid: Grid) : ViewGroup(context) {
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec))
+        if (grid.measuredWidth > 0) CellPitch.apply { wDp = cellW() / d; hDp = cellH() / d; columns = grid.columns; rows = grid.rows }
         for (i in 0 until childCount) {
             val c = getChildAt(i) as WidgetFrame
             val r = rectOf(c.placed)
@@ -100,6 +101,11 @@ class WidgetFrame(context: Context, private val host: WidgetHost, var placed: Pl
         val v = widget.view(context)
         (v.parent as? ViewGroup)?.removeView(v)
         addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w > 0 && h > 0) widget.sized((w / d).toInt(), (h / d).toInt())
     }
 
     /** A full-page widget is drawn under the dots and the dock, but leaves their touches to home:
@@ -164,9 +170,18 @@ class WidgetHost(private val q: QuickView, private val home: HomeActivity) {
         for (p in placed) {
             val f = live[p.id] ?: (Widgets.make(p, l.layout)?.let { WidgetFrame(home, this, p, it) } ?: continue).also { live[p.id] = it }
             f.placed = p
+            // An app widget whose app is gone goes too, with a notice and no Undo (the app is gone).
+            val w = f.widget
+            if (w is AppWidget && w.uninstalled()) {
+                val name = p.state.optString("app").ifEmpty { p.state.optString("label") }
+                l.layout.removeWidget(p.id); l.widgetHost.deleteAppWidgetId(w.appWidgetId)
+                q.post { q.snack("Removed the $name widget", null) }
+                return
+            }
             val layer = q.layerOf(q.gridOfPage(p.page)!!) ?: continue
             if (f.parent !== layer) { (f.parent as? ViewGroup)?.removeView(f); layer.addView(f) }
             f.requestLayout()
+            w.changed()
             f.getChildAt(0)?.invalidate()
         }
         selection?.let { s -> if (l.layout.widget(s.id) == null) deselect() else s.update() }
@@ -295,7 +310,6 @@ class WidgetHost(private val q: QuickView, private val home: HomeActivity) {
         s.animate().alpha(0f).setDuration(100).withEndAction { q.removeView(s) }.start()
     }
 
-    private fun label(kind: String) = if (kind == WorldClock.KIND) "Cities" else "Photos"
 
     /**
      * Fill page: the widget takes the whole page. Apps and widgets in the way go, in order, to a new
@@ -357,6 +371,10 @@ class WidgetHost(private val q: QuickView, private val home: HomeActivity) {
         deselect()
         l.layout.removeWidget(p.id)
         q.snack("Widget removed") { l.layout.putWidget(p) }
+        // An app widget's id is freed once Undo has passed and it is still gone.
+        if (p.kind == AppWidget.KIND) q.postDelayed({
+            if (l.layout.widget(p.id) == null) l.widgetHost.deleteAppWidgetId(p.state.optInt("appWidgetId", -1))
+        }, 6000)
     }
 
     /** The frame, its four handles and the bar of a selected widget. Takes every touch while shown. */
@@ -400,8 +418,9 @@ class WidgetHost(private val q: QuickView, private val home: HomeActivity) {
         fun update() {
             val p = placed() ?: return
             bar.removeAllViews()
-            bar.addView(button(if (p.full) "Shrink" else "Fill page", true) { placed()?.let { if (it.full) shrink(it) else fill(it) } }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (40 * d).toInt()))
-            bar.addView(button(label(p.kind), false) { frame.widget.settings(home) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (40 * d).toInt()))
+            val w = frame.widget
+            if (p.full || w.canFill) bar.addView(button(if (p.full) "Shrink" else "Fill page", true) { placed()?.let { if (it.full) shrink(it) else fill(it) } }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (40 * d).toInt()))
+            w.settingsLabel?.let { bar.addView(button(it, false) { w.settings(home) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (40 * d).toInt())) }
             bar.addView(button("Remove", false) { placed()?.let { remove(it) } }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (40 * d).toInt()))
             post { place(p, p.span, animate = false) }
         }
@@ -446,7 +465,7 @@ class WidgetHost(private val q: QuickView, private val home: HomeActivity) {
         private fun keepHandles() {
             if (android.os.Build.VERSION.SDK_INT < 29) return
             val r = (24 * d).toInt()
-            systemGestureExclusionRects = if (placed()?.full != false) emptyList()
+            systemGestureExclusionRects = if (placed()?.let { handles(it) } != true) emptyList()
                 else corners().map { Rect(it.x.toInt() - r, it.y.toInt() - r, it.x.toInt() + r, it.y.toInt() + r) }
         }
 
@@ -454,16 +473,19 @@ class WidgetHost(private val q: QuickView, private val home: HomeActivity) {
             keepHandles()
             val p = placed() ?: return
             c.drawRoundRect(box, 26 * d, 26 * d, stroke)
-            if (p.full) return
+            if (!handles(p)) return
             for (pt in corners()) c.drawCircle(pt.x, pt.y, 9 * d, knob)
         }
+
+        /** Handles only where it can be resized: not full page, and resizable at least one way. */
+        private fun handles(p: Placed) = !p.full && (frame.widget.resizeW || frame.widget.resizeH)
 
         private fun corners() = listOf(
             android.graphics.PointF(box.left, box.top), android.graphics.PointF(box.right, box.top),
             android.graphics.PointF(box.left, box.bottom), android.graphics.PointF(box.right, box.bottom))
 
         private fun cornerAt(x: Float, y: Float): WidgetGeometry.Corner? {
-            if (placed()?.full != false) return null
+            if (placed()?.let { handles(it) } != true) return null
             val i = corners().indexOfFirst { hypot(it.x - x, it.y - y) < 28 * d }
             return if (i < 0) null else WidgetGeometry.Corner.entries[i]
         }
@@ -480,7 +502,10 @@ class WidgetHost(private val q: QuickView, private val home: HomeActivity) {
                 MotionEvent.ACTION_MOVE -> {
                     val k = corner ?: return true
                     val layer = layer() ?: return true
-                    val s = WidgetGeometry.resize(start!!, k, ((e.x - startX) / layer.cellW()).roundToInt(), ((e.y - startY) / layer.cellH()).roundToInt(),
+                    // Only along the ways it resizes (an app widget's resizeMode).
+                    val dc = if (frame.widget.resizeW) ((e.x - startX) / layer.cellW()).roundToInt() else 0
+                    val dr = if (frame.widget.resizeH) ((e.y - startY) / layer.cellH()).roundToInt() else 0
+                    val s = WidgetGeometry.resize(start!!, k, dc, dr,
                         frame.widget.minSize, cols(), rows(p.page), taken(p.page, p.id))
                     if (s != showing) { showing = s; performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); place(p, s, animate = true) }
                 }

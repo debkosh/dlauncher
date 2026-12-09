@@ -26,6 +26,8 @@ class Launcher : Application() {
     lateinit var usage: Usage; private set
     var updater: Updater? = null; private set
     var cadence: UpdateCadence? = null; private set
+    /** Home's one AppWidgetHost, for Android app widgets on his pages (AppWidgets.kt). */
+    val widgetHost by lazy { Host(this) }
     /** Home ink: dark labels on a wallpaper that asks for dark text (Ink). */
     var darkInk = false
 

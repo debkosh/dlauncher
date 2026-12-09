@@ -29,6 +29,7 @@ class WorldClock(private val wid: String, private val model: Layout) : Widget {
     override val minSize = Size(2, 1)
     override val defaultSize = Size(5, 2)
     override val sizes = listOf(Size(2, 1), Size(4, 1), Size(5, 2), Size.PAGE)
+    override val settingsLabel = "Cities"
 
     private var view: ClockView? = null
 

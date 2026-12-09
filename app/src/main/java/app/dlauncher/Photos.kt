@@ -37,6 +37,7 @@ class Photos(private val wid: String, private val model: Layout) : Widget {
     override val minSize = Size(1, 1)
     override val defaultSize = Size(2, 2)
     override val sizes = listOf(Size(2, 2), Size(5, 3), Size.PAGE)
+    override val settingsLabel = "Photos"
 
     private var view: PhotoView? = null
     /** Shown since the last change: the next time the page leaves the view, it moves on. */

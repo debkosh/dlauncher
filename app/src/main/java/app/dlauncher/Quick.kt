@@ -74,7 +74,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     internal fun allGrids(): List<Grid> = own.values.toList()
     internal val insetTopPx get() = insetTop
     internal val insetBottomPx get() = insetBottom
-    internal fun snack(text: String, undo: () -> Unit) = snackbar(text, undo)
+    internal fun snack(text: String, undo: (() -> Unit)?) = snackbar(text, undo)
     internal fun showPageNamed(n: String) {
         val i = pages().indexOf(own[n] ?: return)
         if (ovOpen) zoomIn(i) else goTo(i)
@@ -555,7 +555,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         zoomIn(pages().size - 1)
     }
 
-    private fun snackbar(text: String, undo: () -> Unit) {
+    /** The Undo bar; with no [undo], a plain notice ("Removed the Gmail widget"). */
+    private fun snackbar(text: String, undo: (() -> Unit)?) {
         val bar = LinearLayout(home).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             background = roundRect(0xFF323236.toInt(), 8 * d); elevation = 6 * d
@@ -564,7 +565,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         }
         var done = false
         val remove = { if (!done) { done = true; bar.animate().alpha(0f).setDuration(150).withEndAction { removeView(bar) }.start() } }
-        bar.addView(TextView(home).apply {
+        if (undo != null) bar.addView(TextView(home).apply {
             this.text = "Undo"; setTextColor(0xFFA8C7FA.toInt()); textSize = 14f; gravity = Gravity.CENTER
             typeface = android.graphics.Typeface.DEFAULT_BOLD; minWidth = (64 * d).toInt(); minHeight = (48 * d).toInt()
             setOnClickListener { remove(); undo() }
