@@ -86,16 +86,31 @@ class Layout(private val store: Store) {
     fun pref(name: String, default: Int): Int = prefsObj().optInt(name, default)
     fun pref(name: String, default: Boolean): Boolean = prefsObj().optBoolean(name, default)
 
-    /** How many own pages there are. */
-    fun ownPages(): Int = pref("ownPages", 1).coerceAtLeast(1)
+    // Pages (docs/ux/pages-view.md): an ordered list of "frequent" and his own pages ("page1",
+    // "page2", ...), one of which is home. Any page can come first; Frequent can be left out.
 
-    /** Drops empty own pages after the first, moving later ones down, so no blank page lingers. */
+    fun pageOrder(): List<String> {
+        val saved = pref("pageOrder", "").split(',').filter { it.isNotEmpty() }
+        if (saved.isNotEmpty()) return saved
+        // Before the order was saved: his first page, then Frequent unless he turned it off.
+        return if (pref("frequentPage", true)) listOf(PAGE, FREQUENT) else listOf(PAGE)
+    }
+
+    fun setPageOrder(order: List<String>) = setPref("pageOrder", order.joinToString(","))
+
+    fun ownPageNames(): List<String> = pageOrder().filter { isPage(it) }
+
+    /** A name no page has yet. */
+    fun newPageName(): String = generateSequence(1) { it + 1 }.map { page(it) }.first { it !in pageOrder() }
+
+    fun homePage(): String = pref("homePage", PAGE).takeIf { it in pageOrder() } ?: pageOrder().first()
+
+    /** Drops his pages that are empty, so no blank page lingers; home and a last page stay. */
     fun compactPages(cells: Int) {
-        val n = ownPages()
-        val kept = (2..n).map { slots(page(it), cells) }.filter { p -> p.any { it != null } }
-        kept.forEachIndexed { i, p -> p.forEachIndexed { j, k -> if (slot(page(i + 2), j) != k) setSlot(page(i + 2), j, k) } }
-        for (pg in kept.size + 2..n) for (j in 0 until cells) if (slot(page(pg), j) != null) setSlot(page(pg), j, null)
-        if (kept.size + 1 != n) setPref("ownPages", kept.size + 1)
+        val order = pageOrder()
+        val drop = order.filter { isPage(it) && it != homePage() && slots(it, cells).all { k -> k == null } }
+        val kept = order - drop.toSet()
+        if (drop.isNotEmpty() && kept.isNotEmpty()) setPageOrder(kept)
     }
 
     fun setPref(name: String, value: Any) {

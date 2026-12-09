@@ -461,7 +461,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         if (fromC != null && !same) lay.setSlot(fromC, fromIndex, null)
         after.forEachIndexed { i, k -> if (lay.slot(toC, i) != k) lay.setSlot(toC, i, k) }
         // A drop on the waiting blank page makes it a page.
-        if (Layout.isPage(toC)) toC.removePrefix("page").toInt().let { n -> if (n > lay.ownPages()) lay.setPref("ownPages", n) }
+        if (Layout.isPage(toC) && toC !in lay.pageOrder()) lay.setPageOrder(lay.pageOrder() + toC)
         // A docked app is one tap away already: it leaves Frequent's pins.
         if (toC == Layout.DOCK || toC == Layout.ROW) lay.removeFrom(Layout.FREQUENT, l.cells(), key)
         if (Shortcuts.isKey(key)) Shortcuts.syncPins(home, key, placed())
@@ -469,7 +469,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
 
     /** Everything placed by hand: the dock, its row and his page. */
     private fun placed(): List<String?> = l.layout.slots(Layout.DOCK, Layout.DOCK_SLOTS) +
-        l.layout.slots(Layout.ROW, Layout.DOCK_SLOTS) + (1..l.layout.ownPages()).flatMap { l.layout.slots(Layout.page(it), l.pageCells()) }
+        l.layout.slots(Layout.ROW, Layout.DOCK_SLOTS) + l.layout.ownPageNames().flatMap { l.layout.slots(it, l.pageCells()) }
 
     /** Takes [key] off slot [i] of [container]; a shortcut no longer anywhere is unpinned. */
     fun clearSlot(container: String, i: Int, key: String) {
