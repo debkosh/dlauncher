@@ -189,8 +189,10 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
     }
 
     companion object {
-        fun iconDp(): Int = when (Launcher.instance.layout.pref("iconSize", "medium")) {
-            "small" -> 44; "large" -> 60; else -> 52
-        }
+        /** The five icon sizes in dp (home-spacing.md); 52 is the default. */
+        val SIZES = listOf(40, 46, 52, 58, 64)
+
+        /** His icon size; anything else stored, the old "small", "medium" and "large" included, means 52. */
+        fun iconDp(): Int = Launcher.instance.layout.pref("iconSize", 52).takeIf { it in SIZES } ?: 52
     }
 }

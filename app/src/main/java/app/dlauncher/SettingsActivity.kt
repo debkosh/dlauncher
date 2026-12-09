@@ -230,7 +230,7 @@ class SettingsActivity : Activity() {
     private fun homeSummary() = listOfNotNull("${l.layout.columns} × ${rowsNow()} grid", if (pref("pageDots", true)) "page dots" else null,
         if (frequentOn()) "Frequent page" else null).joinToString(", ")
 
-    private fun sizeWord() = when (pref("iconSize", "medium")) { "small" -> "Small"; "large" -> "Large"; else -> "Medium" }
+    private fun sizeWord() = when (Cell.iconDp()) { 40 -> "Smallest"; 46 -> "Small"; 58 -> "Large"; 64 -> "Largest"; else -> "Medium" }
     private fun shapeWord(sh: String = IconShape.current()) = when (sh) { "circle" -> "circle"; "squircle" -> "squircle"; "rounded" -> "rounded"; "square" -> "square"; else -> "phone's shape" }
     private fun iconsSummary() = "${sizeWord()}, ${shapeWord()}, " + if (pref("iconNames", true)) "names shown" else "no names"
 
@@ -252,11 +252,12 @@ class SettingsActivity : Activity() {
      * count on each page move, in order, to new pages at the end, never dropped; Undo for 4 s puts
      * the setting, the pages and every slot back as they were.
      */
-    private fun resize(name: String, value: Int) {
+    private fun resize(name: String, value: Any) {
         val lay = l.layout
-        val oldCols = lay.columns
+        val oldCols = pref("columns", 0)
         val oldRows = pref("rows", 0)
-        val before = rowsNow() * oldCols
+        val oldSpacing = lay.spacing.key
+        val before = rowsNow() * lay.columns
         set(name, value)
         val after = rowsNow() * lay.columns
         if (after >= before) return
@@ -280,13 +281,14 @@ class SettingsActivity : Activity() {
             added.forEach { n -> (0 until after).forEach { i -> if (lay.slot(n, i) != null) lay.setSlot(n, i, null) } }
             saved.forEach { (n, keys) -> keys.forEachIndexed { i, key -> if (lay.slot(n, i) != key) lay.setSlot(n, i, key) } }
             lay.setPageOrder(order)
-            lay.setPref("columns", oldCols); lay.setPref("rows", oldRows)
+            lay.setPref("columns", oldCols); lay.setPref("rows", oldRows); lay.setPref("spacing", oldSpacing)
             show(null)
         }
     }
 
     private fun homePage(): View {
-        val cols = Segmented(k, listOf(4, 5, 6), l.layout.columns) { resize("columns", it) }
+        val cols = Segmented(k, listOf(0, 4, 5, 6), pref("columns", 0).takeIf { it in 4..6 } ?: 0, label = { if (it == 0) "Auto" else "$it" }) { resize("columns", it) }
+        val spacing = Segmented(k, Layout.Spacing.values().toList(), l.layout.spacing, widthDp = 80, label = { it.label }) { resize("spacing", it.key) }
         val rows = Segmented(k, listOf(0, 5, 6, 7), pref("rows", 0).takeIf { it in 5..7 } ?: 0, label = { if (it == 0) "Auto" else "$it" }) { resize("rows", it) }
         val order = l.layout.pageOrder()
         val freq = k.switch(Layout.FREQUENT in order) { on ->
@@ -301,8 +303,9 @@ class SettingsActivity : Activity() {
         changed()
         return frame("Home screen", homePreview(),
             k.header("Layout"),
-            liveRow(R.drawable.ic_grid, "Columns", null, cols),
-            liveRow(R.drawable.ic_grid, "Rows", { "Auto fits your screen" }, rows),
+            liveRow(R.drawable.ic_grid, "Columns", { "Auto fits your screen" }, cols),
+            liveRow(R.drawable.ic_grid, "Rows", null, rows),
+            liveRow(R.drawable.ic_size, "Spacing", null, spacing),
             liveRow(R.drawable.ic_dots, "Page dots", null, k.switch(pref("pageDots", true)) { set("pageDots", it) }),
             k.header("Frequent"),
             liveRow(R.drawable.ic_trending, "Frequent page", { "Your most used apps, after home" }, freq),
@@ -361,9 +364,9 @@ class SettingsActivity : Activity() {
     private fun miniHome(): View {
         val w = resources.displayMetrics.widthPixels; val h = screenH()
         val cols = l.layout.columns; val rows = rowsNow()
-        val side = k.px(12)
-        val dockH = maxOf(k.px(96), k.px(Cell.iconDp() + 24))
-        val dotsH = k.px(24)
+        val side = k.px(l.layout.spacing.margin)
+        val dockH = QuickView.dockBand(d)
+        val dotsH = k.px(QuickView.DOTS_DP)
         val gridBottom = h - insetBottom - dockH - dotsH
         val names = pref("iconNames", true)
         val frame = FrameLayout(this)
@@ -407,10 +410,10 @@ class SettingsActivity : Activity() {
     // Icons
 
     private fun iconsPage(): View {
-        val sizes = listOf("small", "medium", "large")
-        val size = Segmented(k, sizes, pref("iconSize", "medium"), widthDp = 48,
-            draw = { c, r, s, color -> drawSquare(k, c, r, when (s) { "small" -> 12f; "large" -> 20f; else -> 16f }, color) },
-            label = { it.replaceFirstChar { ch -> ch.uppercase() } }) { set("iconSize", it) }
+        // Five squares, 10 to 22 dp, for 40 to 64 dp icons.
+        val size = Segmented(k, Cell.SIZES, Cell.iconDp(), widthDp = 40,
+            draw = { c, r, s, color -> drawSquare(k, c, r, 10f + (s - 40) / 2f, color) },
+            label = { "$it dp" }) { set("iconSize", it) }
         // Auto as a word, then each shape drawn at 18 dp.
         val shape = Segmented(k, IconShape.ALL, IconShape.current(), widthDp = 44,
             draw = { c, r, sh, color ->
@@ -627,7 +630,7 @@ class SettingsActivity : Activity() {
         val u = l.updater
         val rows = ArrayList<View>()
         if (u != null) {
-            rows += liveRow(R.drawable.ic_update, "Automatic updates", { "Installs new builds in the background" }, k.switch(u.autoUpdate) { u.autoUpdate = it; changed() })
+            rows += liveRow(R.drawable.ic_update, "Automatic updates", { "Dev checks every 5 minutes, Stable every 30" }, k.switch(u.autoUpdate) { u.autoUpdate = it; changed() })
             val ch = Segmented(k, listOf("dev", "stable"), if (u.channel == "stable") "stable" else "dev", label = { it.replaceFirstChar { c -> c.uppercase() } }) { u.channel = it; changed() }
             rows += liveRow(R.drawable.ic_channel, "Channel", { if (u.channel == "stable") "Stable gets tested releases" else "Dev gets every build of main" }, ch)
         }

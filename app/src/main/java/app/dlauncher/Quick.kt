@@ -20,10 +20,10 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     override val view: View get() = this
     private val l = home.l
     private val d = resources.displayMetrics.density
-    // home-spacing.md: a 96 dp dock band, 12 dp side margins shared by grid and dock, a 24 dp dot strip.
+    // home-spacing.md: the dock band, side margins from Spacing shared by grid and dock, the dot strip.
     private val dockH get() = dockBand(d)
-    private val side = (12 * d).toInt()
-    private val dotsH = (16 * d).toInt()
+    private val side = (l.layout.spacing.margin * d).toInt()
+    private val dotsH = (DOTS_DP * d).toInt()
     private val showDots = l.layout.pref("pageDots", true)
     private val names = l.layout.pref("iconNames", true)
     private val wallpaperScroll = l.layout.pref("wallpaperScroll", true)
@@ -89,14 +89,18 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     companion object {
         private const val THUMB = 0.71f
 
+        /** The dot strip's height, in dp (home-spacing.md). */
+        const val DOTS_DP = 16
+
         /** The dock band: the icon plus 12 dp above and below (home-spacing.md), 76 dp at 52 dp icons. */
         fun dockBand(d: Float): Int = ((Cell.iconDp() + 24) * d).toInt()
 
-        /** Auto rows: as many 104 dp rows as fit between the status bar and the dot strip, 5 to 7
-         *  (home-spacing.md). Settings asks too, to show the grid home will have. */
+        /** Auto rows: as many of Spacing's smallest cells as fit between the status bar and the dot
+         *  strip, 5 to 7, or 8 on Compact (home-spacing.md). Settings asks too, to show the grid home will have. */
         fun autoRows(h: Int, insetTop: Int, insetBottom: Int, d: Float): Int {
-            val gridH = h - insetBottom - dockBand(d) - (16 * d).toInt() - insetTop - (8 * d).toInt()
-            return (gridH / (104 * d)).toInt().coerceIn(5, 7)
+            val s = Launcher.instance.layout.spacing
+            val gridH = h - insetBottom - dockBand(d) - (DOTS_DP * d).toInt() - insetTop - (8 * d).toInt()
+            return (gridH / (s.cellH * d)).toInt().coerceIn(5, s.maxRows)
         }
     }
 

@@ -119,7 +119,23 @@ class Layout(private val store: Store) {
     }
 
     val surface: String get() = pref("surface", "quick")
-    val columns: Int get() = pref("columns", 5).coerceIn(4, 6)
+    /** Spacing (home-spacing.md): the side margin and the smallest cell Auto allows, in dp. */
+    enum class Spacing(val key: String, val label: String, val margin: Int, val cellW: Int, val cellH: Int, val maxRows: Int) {
+        SPACIOUS("spacious", "Spacious", 16, 84, 120, 7),
+        STANDARD("standard", "Standard", 12, 76, 104, 7),
+        COMPACT("compact", "Compact", 8, 64, 92, 8),
+    }
+
+    val spacing: Spacing get() = pref("spacing", "").let { k -> Spacing.values().firstOrNull { it.key == k } } ?: Spacing.STANDARD
+
+    /** His columns, 4 to 6; on Auto (0, the default) as many of Spacing's smallest cells as fit the screen's width. */
+    val columns: Int get() {
+        val set = pref("columns", 0)
+        if (set in 4..6) return set
+        val dm = android.content.res.Resources.getSystem().displayMetrics
+        val s = spacing
+        return ((minOf(dm.widthPixels, dm.heightPixels) / dm.density - 2 * s.margin) / s.cellW).toInt().coerceIn(4, 6)
+    }
 
     companion object {
         const val C = "launcher"

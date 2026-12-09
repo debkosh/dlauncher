@@ -206,7 +206,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     /** Every pref that changes how home is drawn, as one string. */
     private fun lookKey() = LOOK.joinToString("|") { l.layout.pref(it, "") }
     private var look = ""
-    private companion object { val LOOK = listOf("surface", "iconSize", "rows", "columns", "iconShape", "iconNames", "pageDots", "wallpaperScroll") }
+    private companion object { val LOOK = listOf("surface", "iconSize", "rows", "columns", "iconShape", "iconNames", "pageDots", "wallpaperScroll", "spacing") }
 
     fun switchSurface() = l.layout.setPref("surface", if (l.layout.surface == "calm") "quick" else "calm")
 
