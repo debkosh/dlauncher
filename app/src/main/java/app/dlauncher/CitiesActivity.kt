@@ -31,14 +31,18 @@ class CitiesActivity : Activity() {
     private lateinit var id: String
     private lateinit var list: LinearLayout
     private lateinit var query: EditText
-    private val bg = 0xFF111318.toInt()
-    private val fg = 0xFFE3E2E6.toInt()
-    private val dim = 0xFFC4C7CE.toInt()
+    // Light or dark with the phone, as Launcher settings is.
+    private val pal by lazy { Palette.of(this) }
+    private val bg get() = pal.bg
+    private val fg get() = pal.onSurface
+    private val dim get() = pal.variant
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         id = intent.getStringExtra(EXTRA_ID) ?: return finish()
         window.statusBarColor = bg; window.navigationBarColor = bg
+        @Suppress("DEPRECATION")
+        if (!pal.dark) window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg); fitsSystemWindows = true }
         root.addView(LinearLayout(this).apply {
@@ -51,7 +55,7 @@ class CitiesActivity : Activity() {
         })
         query = EditText(this).apply {
             hint = "Add city"; setHintTextColor(dim); setTextColor(fg); textSize = 16f; isSingleLine = true
-            background = roundRect(0xFF2A2C31.toInt(), 28 * d)
+            background = roundRect(pal.card, 28 * d)
             setPadding((20 * d).toInt(), 0, (20 * d).toInt(), 0)
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -133,7 +137,7 @@ class CitiesActivity : Activity() {
         var startY = 0f
         handle.setOnTouchListener { _, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { startY = e.rawY; r.elevation = 8 * d; r.setBackgroundColor(0xFF2A2C31.toInt()); r.parent.requestDisallowInterceptTouchEvent(true) }
+                MotionEvent.ACTION_DOWN -> { startY = e.rawY; r.elevation = 8 * d; r.setBackgroundColor(pal.card); r.parent.requestDisallowInterceptTouchEvent(true) }
                 MotionEvent.ACTION_MOVE -> r.translationY = e.rawY - startY
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     val to = (i + Math.round(r.translationY / r.height.coerceAtLeast(1))).coerceIn(0, list.childCount - 1)
