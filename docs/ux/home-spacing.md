@@ -52,8 +52,8 @@ At 5 × 6, about a third of every row is air (114 − 84 = 30 dp), and between i
 
 ## Edge cases
 
-- **Large font (1.3×):** the label grows. If icon plus label is taller than 80 % of the cell, the
-  label height in the row pitch grows with it, so Auto gives fewer rows.
+- **Large font (1.3×):** the label grows, and so does the label height in the row pitch, so Auto
+  gives fewer rows.
 - **Small phones:** Auto never goes below 4 rows.
 - **Columns 6:** the cell is 64 dp wide; at L the icon shrinks to M so labels keep 4 dp a side.
 - **Calm** is not affected.
