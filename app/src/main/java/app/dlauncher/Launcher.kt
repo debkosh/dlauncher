@@ -58,7 +58,9 @@ class Launcher : Application() {
         }
     }
 
-    fun cells(): Int = layout.pref("frequentCells", 40)
+    fun cells(): Int = layout.pref("frequentCells", 25)
+    /** Slots on each of his own pages: rows × columns. */
+    fun pageCells(): Int = layout.pref("pageCells", 30)
 
     private fun cellsFromSaved(): List<String?> {
         val saved = layout.frequentOrder()

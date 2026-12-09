@@ -33,7 +33,7 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
     private val iconDp = Cell.iconDp()
     private val iconPx = (iconDp * d).toInt()
     private val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = (if (iconDp < 48) 11 else 12) * resources.displayMetrics.scaledDensity
+        textSize = 13 * resources.displayMetrics.scaledDensity
         color = labelColor
         textAlign = Paint.Align.CENTER
         if (Color.luminance(labelColor) > 0.5f) setShadowLayer(3 * d, 0f, d, 0x99000000.toInt())
@@ -70,7 +70,7 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val h = (if (showLabel) iconDp + 36 else iconDp + 20) * d
+        val h = blockH() + 16 * d
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(h.toInt(), heightMeasureSpec))
     }
 
@@ -98,8 +98,22 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
         parent?.requestDisallowInterceptTouchEvent(true)
     }
 
+    // The content block: the icon, 4 dp, then one line of label; centred in the cell both ways.
+    private fun labelH() = if (showLabel) 4 * d + (text.fontMetrics.descent - text.fontMetrics.ascent) else 0f
+    private fun blockH() = iconPx + labelH()
+    private fun blockTop() = (height - blockH()) / 2
+
+    /** An app's touch target: its content block padded 4 dp (principles.md §4). The rest of the
+     *  cell is empty space, so a press there reaches home (long press: the home menu). */
+    private fun inTarget(x: Float, y: Float): Boolean {
+        val half = maxOf(iconPx.toFloat(), if (showLabel) minOf(width - 8 * d, text.measureText(label)) else 0f) / 2 + 4 * d
+        val top = blockTop() - 4 * d
+        return x >= width / 2f - half && x <= width / 2f + half && y >= top && y <= top + blockH() + 8 * d
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && !armed && (key == null || !inTarget(event.x, event.y))) return false
         lastX = event.rawX; lastY = event.rawY
         if (armed) {
             val root = (context as HomeActivity).root
@@ -136,7 +150,7 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
     override fun onDraw(canvas: Canvas) {
         if (key == null) return
         val cx = width / 2
-        val top = if (showLabel) ((height - iconPx - 20 * d) / 2).toInt() else (height - iconPx) / 2
+        val top = blockTop().toInt()
         if (highlight) canvas.drawRoundRect(cx - iconPx * 0.8f, top - 6 * d, cx + iconPx * 0.8f, top + iconPx + 26 * d, 14 * d, 14 * d, hl)
         iconPaint.colorFilter = if (placeholder) grey else null
         iconPaint.alpha = if (placeholder) 102 else 255
@@ -147,13 +161,13 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
         if (showLabel) {
             text.alpha = if (placeholder) 102 else 255
             val t = TextUtils.ellipsize(label, text, width - 8 * d, TextUtils.TruncateAt.END)
-            canvas.drawText(t, 0, t.length, cx.toFloat(), top + iconPx + 16 * d, text)
+            canvas.drawText(t, 0, t.length, cx.toFloat(), top + iconPx + 4 * d - text.fontMetrics.ascent, text)
         }
     }
 
     companion object {
         fun iconDp(): Int = when (Launcher.instance.layout.pref("iconSize", "medium")) {
-            "small" -> 44; "large" -> 60; else -> 52
+            "small" -> 48; "large" -> 64; else -> 56
         }
     }
 }

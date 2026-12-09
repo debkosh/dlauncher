@@ -3,9 +3,21 @@ package app.dlauncher
 import android.content.Context
 import android.view.ViewGroup
 
-/** Children in [columns] equal columns, rows of the children's own measured height, gaps shared. */
-class Grid(context: Context, var columns: Int, private val spreadRows: Boolean = false) : ViewGroup(context) {
+/**
+ * Children in [columns] equal columns. With [rows] set, a page: the height is split into exactly
+ * that many rows and every child gets a full cell (home-spacing.md), whatever the child count.
+ * Without, a list: rows of the children's own measured height.
+ */
+class Grid(context: Context, var columns: Int, var rows: Int = 0) : ViewGroup(context) {
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (rows > 0) {
+            val w = MeasureSpec.getSize(widthMeasureSpec); val h = MeasureSpec.getSize(heightMeasureSpec)
+            val cw = (w - paddingLeft - paddingRight) / columns
+            val ch = (h - paddingTop - paddingBottom) / rows
+            for (i in 0 until childCount) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY))
+            setMeasuredDimension(w, h)
+            return
+        }
         val w = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
         val cw = w / columns
         var rowH = 0
@@ -16,7 +28,7 @@ class Grid(context: Context, var columns: Int, private val spreadRows: Boolean =
         }
         val rows = (childCount + columns - 1) / columns
         val want = rows * rowH + paddingTop + paddingBottom
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), if (spreadRows) MeasureSpec.getSize(heightMeasureSpec) else resolveSize(want, heightMeasureSpec))
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(want, heightMeasureSpec))
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
@@ -24,12 +36,10 @@ class Grid(context: Context, var columns: Int, private val spreadRows: Boolean =
         val w = r - l - paddingLeft - paddingRight
         val cw = w / columns
         val rowH = getChildAt(0).measuredHeight
-        val rows = (childCount + columns - 1) / columns
-        val gap = if (spreadRows && rows > 1) ((b - t - paddingTop - paddingBottom - rows * rowH) / (rows)).coerceAtLeast(0) else 0
         for (i in 0 until childCount) {
             val c = getChildAt(i)
             val x = paddingLeft + (i % columns) * cw
-            val y = paddingTop + (i / columns) * (rowH + gap) + gap / 2
+            val y = paddingTop + (i / columns) * rowH
             c.layout(x, y, x + cw, y + c.measuredHeight)
         }
     }

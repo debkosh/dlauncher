@@ -17,7 +17,7 @@ import java.util.concurrent.Executor
  * last update, then the system (slow, background only). Badged for work apps by the system.
  */
 class Icons(private val context: Context, private val executor: Executor) {
-    private val sizePx = (60 * context.resources.displayMetrics.density).toInt() // the largest icon size, drawn down for the others
+    private val sizePx = (64 * context.resources.displayMetrics.density).toInt() // the largest icon size, drawn down for the others
     private val memory = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }

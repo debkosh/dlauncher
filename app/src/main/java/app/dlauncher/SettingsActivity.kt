@@ -61,6 +61,10 @@ class SettingsActivity : Activity() {
         row("Icon size", size.replaceFirstChar { it.uppercase() }) {
             layout.setPref("iconSize", sizes[(sizes.indexOf(size) + 1) % sizes.size]); build()
         }
+        val rowsSet = layout.pref("rows", 0)
+        row("Rows", if (rowsSet in 5..7) "$rowsSet" else "Automatic") {
+            layout.setPref("rows", when (rowsSet) { 0 -> 5; 5 -> 6; 6 -> 7; else -> 0 }); build()
+        }
         row("Columns", "${layout.columns}") { layout.setPref("columns", if (layout.columns >= 6) 4 else layout.columns + 1); build() }
         toggle("Letter strip in the drawer", layout.pref("strip", true)) { layout.setPref("strip", it) }
         toggle("Keyboard up when the drawer opens", layout.pref("keyboardOnOpen", false)) { layout.setPref("keyboardOnOpen", it) }

@@ -19,13 +19,15 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     override val view: View get() = this
     private val l = home.l
     private val d = resources.displayMetrics.density
-    private val cellH get() = ((Cell.iconDp() + 36) * d).toInt()
-    private val dockH get() = ((Cell.iconDp() + 20) * d).toInt()
+    // home-spacing.md: a 96 dp dock band, 12 dp side margins shared by grid and dock, a 24 dp dot strip.
+    private val dockH get() = maxOf((96 * d).toInt(), ((Cell.iconDp() + 24) * d).toInt())
+    private val side = (12 * d).toInt()
+    private val dotsH = (24 * d).toInt()
     private val gearH = (40 * d).toInt()
     private var insetTop = 0
     private var insetBottom = 0
 
-    private val frequent = Grid(home, l.layout.columns, spreadRows = true)
+    private val frequent = Grid(home, l.layout.columns, rows = 6)
     /** His own pages, page1 (home) first; while an app is dragged, a blank one waits after the last. */
     private val own = ArrayList<Grid>()
     private var spare: Grid? = null
@@ -42,8 +44,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         spare?.let { add(it) }
     }
 
-    private fun newPage(): Grid = Grid(home, l.layout.columns, spreadRows = true).also { g ->
-        g.setPadding(0, insetTop + (8 * d).toInt(), 0, 0)
+    private fun newPage(): Grid = Grid(home, l.layout.columns, rows = frequent.rows).also { g ->
+        g.setPadding(side, insetTop + (8 * d).toInt(), side, 0)
         addView(g, indexOfChild(frequent), LayoutParams(LayoutParams.MATCH_PARENT, frequent.layoutParams?.height ?: 0))
     }
 
@@ -125,24 +127,31 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         (dock.layoutParams as LayoutParams).topMargin = gearH
         (row.layoutParams as LayoutParams).topMargin = gearH + dockH
         panel.layoutParams.height = gearH + dockH + dockH + bottom
-        frequent.setPadding(0, top + (8 * d).toInt(), 0, 0)
-        (own + listOfNotNull(spare)).forEach { it.setPadding(0, top + (8 * d).toInt(), 0, 0) }
-        (dots.layoutParams as LayoutParams).bottomMargin = bottom + dockH + (4 * d).toInt()
-        (partial.layoutParams as LayoutParams).bottomMargin = bottom + dockH + (16 * d).toInt()
+        (listOf(frequent) + own + listOfNotNull(spare)).forEach { it.setPadding(side, top + (8 * d).toInt(), side, 0) }
+        dock.setPadding(side, 0, side, 0); row.setPadding(side, 0, side, 0)
+        dots.layoutParams.height = dotsH
+        (dots.layoutParams as LayoutParams).bottomMargin = bottom + dockH
+        (partial.layoutParams as LayoutParams).bottomMargin = bottom + dockH + dotsH
         requestLayout()
         setRow(rowProgress)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        val avail = h - insetTop - (8 * d).toInt() - dockH - insetBottom - (24 * d).toInt()
-        val rows = Grid.rowsThatFit(avail, cellH)
-        val gridH = rows * cellH + insetTop + (8 * d).toInt() + (rows * 4 * d).toInt()
-        (frequent.layoutParams as LayoutParams).height = gridH
-        (own + listOfNotNull(spare)).forEach { (it.layoutParams as LayoutParams).height = gridH }
+        // The grid runs from under the status bar to the dot strip, in a fixed number of rows:
+        // his setting, else as many 104 dp rows as fit, 5 to 7 (home-spacing.md).
+        val gridBottom = h - insetBottom - dockH - dotsH
+        val gridH = gridBottom - insetTop - (8 * d).toInt()
+        val set = l.layout.pref("rows", 0)
+        val rows = if (set in 5..7) set else (gridH / (104 * d)).toInt().coerceIn(5, 7)
+        (listOf(frequent) + own + listOfNotNull(spare)).forEach { g -> g.rows = rows; (g.layoutParams as LayoutParams).height = gridBottom }
         post { placePages() }
-        val cells = rows * l.layout.columns
-        if (cells != l.cells()) post { l.layout.setPref("frequentCells", cells); l.prepare { if (l.apply()) refresh() } }
+        // Frequent fills all rows but the last, so there is always empty space to press.
+        val cols = l.layout.columns
+        if ((rows - 1) * cols != l.cells() || rows * cols != l.pageCells()) post {
+            l.layout.setPref("pageCells", rows * cols)
+            l.layout.setPref("frequentCells", (rows - 1) * cols); l.prepare { if (l.apply()) refresh() }
+        }
         post { requestLayout() }
     }
 
@@ -152,10 +161,10 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         syncOwn()
         own.forEachIndexed { i, g ->
             g.columns = l.layout.columns
-            fill(g, l.layout.slots(Layout.page(i + 1), l.cells()), Place.PAGE, labels = true, container = Layout.page(i + 1))
+            fill(g, l.layout.slots(Layout.page(i + 1), l.pageCells()), Place.PAGE, labels = true, container = Layout.page(i + 1))
         }
-        spare?.let { it.columns = l.layout.columns; fill(it, List(l.cells()) { null }, Place.PAGE, labels = true, container = Layout.page(own.size + 1)) }
-        val home1 = l.layout.slots(Layout.PAGE, l.cells())
+        spare?.let { it.columns = l.layout.columns; fill(it, List(l.pageCells()) { null }, Place.PAGE, labels = true, container = Layout.page(own.size + 1)) }
+        val home1 = l.layout.slots(Layout.PAGE, l.pageCells())
         hint.visibility = if (home1.all { it == null } && l.catalog.apps.isNotEmpty()) VISIBLE else GONE
         if (current >= pages().size) current = 0
         dots.removeAllViews()
@@ -306,7 +315,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
             refresh()
         } else if (!on && spare != null) {
             removeView(spare); spare = null
-            l.layout.compactPages(l.cells())
+            l.layout.compactPages(l.pageCells())
             refresh()
         }
         for (v in pages()) {

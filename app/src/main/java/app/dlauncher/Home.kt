@@ -430,7 +430,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         refresh()
     }
 
-    private fun slotsOf(c: String) = if (c == Layout.FREQUENT || Layout.isPage(c)) l.cells() else Layout.DOCK_SLOTS
+    private fun slotsOf(c: String) = if (c == Layout.FREQUENT) l.cells() else if (Layout.isPage(c)) l.pageCells() else Layout.DOCK_SLOTS
 
     /** One placement rule: from a place it moves ([fromC] set), from a list it copies; occupants make room. */
     private fun place(key: String, fromC: String?, fromIndex: Int, toC: String, toIndex: Int) {
@@ -448,7 +448,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
 
     /** Everything placed by hand: the dock, its row and his page. */
     private fun placed(): List<String?> = l.layout.slots(Layout.DOCK, Layout.DOCK_SLOTS) +
-        l.layout.slots(Layout.ROW, Layout.DOCK_SLOTS) + (1..l.layout.ownPages()).flatMap { l.layout.slots(Layout.page(it), l.cells()) }
+        l.layout.slots(Layout.ROW, Layout.DOCK_SLOTS) + (1..l.layout.ownPages()).flatMap { l.layout.slots(Layout.page(it), l.pageCells()) }
 
     /** Takes [key] off slot [i] of [container]; a shortcut no longer anywhere is unpinned. */
     fun clearSlot(container: String, i: Int, key: String) {
