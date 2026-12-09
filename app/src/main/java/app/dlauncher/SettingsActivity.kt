@@ -472,7 +472,9 @@ class SettingsActivity : Activity() {
         val n = pages.size
         val at = pages.indexOf(l.layout.homePage()).coerceAtLeast(0)
         val strip = WallStrip(n, at)
-        val caption = k.text("Now: your own picture", 13f, p.variant).apply { gravity = Gravity.CENTER; setPadding(0, k.px(8), 0, k.px(4)) }
+        val ours = SceneWallpaper.isCurrent(this)
+        val nowName = if (ours) SceneWallpaper.current(l)?.let { SceneLibrary.get(this, it.scene)?.name } else null
+        val caption = k.text("Now: " + (nowName ?: "your own picture"), 13f, p.variant).apply { gravity = Gravity.CENTER; setPadding(0, k.px(8), 0, k.px(4)) }
         live += { strip.moves = pref("wallpaperScroll", true) && n > 1; strip.invalidate() }
         val card = LinearLayout(this).apply {
             // No card colour behind the strip: it would cover the hole the wallpaper shows through.
@@ -490,6 +492,7 @@ class SettingsActivity : Activity() {
             liveRow(R.drawable.ic_swap, "Moves with pages", { "Slides as you turn pages" }, moves),
             k.row(R.drawable.ic_image, "Your photos or the phone's", { "Opens the phone's wallpaper picker" },
                 k.glyph(R.drawable.ic_open_new, p.variant, 24)) { wallpaperPicker(this) },
+            MadeForYou.view(this, k),
         )
     }
 
