@@ -35,7 +35,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private var spareName = ""
     private val hint = TextView(home)
     private val dots = LinearLayout(home)
-    private var current = 0 // set to home on the first refresh
+    private var current = 0
+    private var firstRefresh = true
     private var pageOffset = 0f
     /** The pages in order; the first is home. Frequent is a page he can turn off. */
     private fun pages(): List<View> = buildList {
@@ -173,7 +174,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         // A hint on his home page while none of his pages has anything yet.
         val empty = own.keys.all { n -> l.layout.slots(n, l.pageCells()).all { it == null } }
         hint.visibility = if (empty && l.catalog.apps.isNotEmpty() && own[l.layout.homePage()] != null) VISIBLE else GONE
-        if (current >= pages().size) current = homeIndex()
+        if (firstRefresh || current >= pages().size) { current = homeIndex(); firstRefresh = false }
         dots.removeAllViews()
         if (pages().size > 1) pages().indices.forEach { i ->
             dots.addView(View(home).apply { background = roundRect(Color.WHITE, 3 * d) },
@@ -268,7 +269,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         setOnClickListener { v -> key?.let { home.launch(v, it) }; if (place == Place.ROW) postDelayed({ closeRow() }, 300) }
         setOnLongClickListener { v ->
             val k = key
-            if (k != null) Actions.show(home, v as Cell, place, tag as Int, (v as Cell).container) else home.root.homeMenu(v, v.width / 2f, v.height / 2f)
+            if (k != null) Actions.show(home, v as Cell, place, tag as Int, (v as Cell).container) else { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); openPages() }
             true
         }
     }
@@ -281,7 +282,10 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private val dim = View(home).apply { setBackgroundColor(Color.BLACK); alpha = 0f }
     private val catcher = Catcher()
     private val headers = FrameLayout(home)
-    private val ovBar = LinearLayout(home)
+    private val ovBar = homeBar(home, listOf(
+        Triple(R.drawable.ic_wallpaper, "Wallpaper") { closePagesNow(); wallpaperPicker(home) },
+        Triple(R.drawable.ic_calm, "Calm") { closePagesNow(); home.root.switchSurface() },
+        Triple(R.drawable.ic_tune, "Settings") { closePagesNow(); home.openSettings() }))
     private val addThumb = FrameLayout(home)
     private var anim: android.animation.ValueAnimator? = null
 
@@ -293,21 +297,6 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         addView(addThumb, indexOfChild(frequent) + 1, LayoutParams(LayoutParams.MATCH_PARENT, pageH))
         addView(catcher, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(headers, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        ovBar.orientation = LinearLayout.HORIZONTAL; ovBar.gravity = Gravity.CENTER
-        listOf(Triple(R.drawable.ic_wallpaper, "Wallpaper") { closePagesNow(); try { home.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SET_WALLPAPER), "Wallpaper")) } catch (_: Exception) {} },
-               Triple(R.drawable.ic_calm, "Calm") { closePagesNow(); home.root.switchSurface() },
-               Triple(R.drawable.ic_tune, "Settings") { closePagesNow(); home.openSettings() }).forEach { (icon, label, run) ->
-            ovBar.addView(LinearLayout(home).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-                addView(ImageView(home).apply {
-                    setImageResource(icon); scaleType = ImageView.ScaleType.CENTER
-                    background = roundRect(0x22FFFFFF, 28 * d); contentDescription = label
-                }, LinearLayout.LayoutParams((56 * d).toInt(), (56 * d).toInt()))
-                addView(TextView(home).apply { text = label; textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER },
-                    LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = (6 * d).toInt() })
-                setOnClickListener { run() }
-            }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { val m = (12 * d).toInt(); setMargins(m, 0, m, 0) })
-        }
         addView(ovBar, LayoutParams(LayoutParams.MATCH_PARENT, (112 * d).toInt(), Gravity.BOTTOM))
     }
 

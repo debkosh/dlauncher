@@ -54,7 +54,8 @@ class CalmView(private val home: HomeActivity) : FrameLayout(home), Surface {
             marginStart = (28 * d).toInt()
         })
         addView(list, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
-        homeMenuOnLongPress { home.root }
+        // A long press on empty space: the pages view's bar, without pages (pages-view.md, Calm).
+        setOnLongClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); openBar(); true }
         refresh()
     }
 
@@ -77,7 +78,40 @@ class CalmView(private val home: HomeActivity) : FrameLayout(home), Surface {
         try { home.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
     }
 
+    private var bar: View? = null
+    private var insetBottom = 0
+
+    private fun openBar() {
+        if (bar != null) return
+        val b = FrameLayout(home).apply {
+            setBackgroundColor(0x80000000.toInt()); alpha = 0f
+            setOnClickListener { closeBar() }
+            addView(homeBar(home, listOf(
+                Triple(R.drawable.ic_wallpaper, "Wallpaper") { closeBar(); wallpaperPicker(home) },
+                Triple(R.drawable.ic_dock, "Quick") { closeBar(); home.root.switchSurface() },
+                Triple(R.drawable.ic_tune, "Settings") { closeBar(); home.openSettings() })),
+                LayoutParams(LayoutParams.MATCH_PARENT, (112 * d).toInt(), Gravity.BOTTOM).apply { bottomMargin = insetBottom })
+        }
+        addView(b, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        b.getChildAt(0).translationY = 24 * d
+        b.animate().alpha(1f).setDuration(250).start(); b.getChildAt(0).animate().translationY(0f).setDuration(250).start()
+        list.animate().alpha(0f).setDuration(150).start()
+        bar = b
+    }
+
+    private fun closeBar() {
+        val b = bar ?: return
+        bar = null
+        b.animate().alpha(0f).setDuration(150).withEndAction { removeView(b) }.start()
+        list.animate().alpha(1f).setDuration(150).start()
+    }
+
+    override fun busy(): Boolean = bar != null
+    override fun back() = closeBar()
+    override fun home() = closeBar()
+
     override fun setInsets(top: Int, bottom: Int) {
+        insetBottom = bottom
         (clock.layoutParams as LayoutParams).topMargin = top + (32 * d).toInt()
         (list.layoutParams as LayoutParams).bottomMargin = bottom + (40 * d).toInt()
         requestLayout()

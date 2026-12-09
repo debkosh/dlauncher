@@ -16,6 +16,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
@@ -575,19 +576,6 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         }
         return true
     }
-
-    /** Long press on empty space: the home menu (docs/ux/home-quick.md). */
-    fun homeMenu(anchor: View, x: Float, y: Float) {
-        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        val calm = l.layout.surface == "calm"
-        Menu.show(anchor, x, y, listOf(
-            Menu.Item(if (calm) "Quick" else "Calm") { switchSurface() },
-            Menu.Item("Wallpaper") {
-                try { home.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")) } catch (_: Exception) {}
-            },
-            Menu.Item("Settings") { home.openSettings() },
-        ))
-    }
 }
 
 /** What a surface gives the root. */
@@ -622,12 +610,26 @@ interface Surface {
     fun reset() {}
 }
 
-/** Long press on empty space anywhere in a surface opens the home menu. */
-@SuppressLint("ClickableViewAccessibility")
-fun View.homeMenuOnLongPress(root: () -> HomeView) {
-    var x = 0f; var y = 0f
-    setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) { x = e.x; y = e.y }; false }
-    setOnLongClickListener { root().homeMenu(it, x, y); true }
+/** The pages view's bottom bar (pages-view.md): round buttons with a glyph and a label under it. */
+fun homeBar(c: android.content.Context, items: List<Triple<Int, String, () -> Unit>>): LinearLayout {
+    val d = c.resources.displayMetrics.density
+    return LinearLayout(c).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+        for ((icon, label, run) in items) addView(LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            addView(android.widget.ImageView(c).apply {
+                setImageResource(icon); scaleType = android.widget.ImageView.ScaleType.CENTER
+                background = roundRect(0x22FFFFFF, 28 * d); contentDescription = label
+            }, LinearLayout.LayoutParams((56 * d).toInt(), (56 * d).toInt()))
+            addView(TextView(c).apply { text = label; textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (6 * d).toInt() })
+            setOnClickListener { run() }
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { val m = (12 * d).toInt(); setMargins(m, 0, m, 0) })
+    }
+}
+
+fun wallpaperPicker(home: HomeActivity) {
+    try { home.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")) } catch (_: Exception) {}
 }
 
 fun roundRect(color: Int, radiusPx: Float, topOnly: Boolean = false) = GradientDrawable().apply {
