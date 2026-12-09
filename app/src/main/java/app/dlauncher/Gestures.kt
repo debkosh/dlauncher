@@ -24,12 +24,12 @@ class Swipe(context: Context) {
 
     fun down(e: MotionEvent) {
         downX = e.rawX; downY = e.rawY; dx = 0f; dy = 0f; axis = 0
-        vt?.recycle(); vt = VelocityTracker.obtain().also { it.addMovement(e) }
+        vt?.recycle(); vt = VelocityTracker.obtain().also { track(it, e) }
     }
 
     /** Feeds a move; returns true on the move that locks the axis. */
     fun move(e: MotionEvent): Boolean {
-        vt?.addMovement(e)
+        vt?.let { track(it, e) }
         dx = e.rawX - downX; dy = e.rawY - downY
         if (axis == 0 && (abs(dx) > slop || abs(dy) > slop)) {
             axis = if (abs(dx) > abs(dy)) HORIZONTAL else VERTICAL
@@ -41,14 +41,20 @@ class Swipe(context: Context) {
     /** Release velocity along y, in dp per second (positive is down). */
     fun velocityY(e: MotionEvent): Float {
         val t = vt ?: return 0f
-        t.addMovement(e); t.computeCurrentVelocity(1000)
+        track(t, e); t.computeCurrentVelocity(1000)
         return t.yVelocity / density
     }
 
     fun velocityX(e: MotionEvent): Float {
         val t = vt ?: return 0f
-        t.addMovement(e); t.computeCurrentVelocity(1000)
+        track(t, e); t.computeCurrentVelocity(1000)
         return t.xVelocity / density
+    }
+
+    /** Velocity is measured on the screen, not in the view: a view that moves with the finger
+     *  (the drawer being pulled down) would otherwise read a flick down as one up. */
+    private fun track(t: VelocityTracker, e: MotionEvent) {
+        val c = MotionEvent.obtain(e); c.setLocation(e.rawX, e.rawY); t.addMovement(c); c.recycle()
     }
 
     fun end() { vt?.recycle(); vt = null; axis = 0 }
