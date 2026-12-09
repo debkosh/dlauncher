@@ -68,6 +68,7 @@ class HomeActivity : Activity() {
         super.onResume()
         if (l.apply()) root.refresh()
         l.cadence?.homeShown()
+        root.shown()
     }
 
 
@@ -225,6 +226,9 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     private fun lookKey() = LOOK.joinToString("|") { l.layout.pref(it, "") } + "|ink=" + l.darkInk
     private var look = ""
     private companion object { val LOOK = listOf("surface", "iconSize", "rows", "columns", "iconShape", "iconNames", "pageDots", "wallpaperScroll", "spacing") }
+
+    /** Home came to the front: the page in view is shown again (its widgets hear it). */
+    fun shown() { surface?.shown() }
 
     fun switchSurface() = l.layout.setPref("surface", if (l.layout.surface == "calm") "quick" else "calm")
 
@@ -680,6 +684,8 @@ interface Surface {
     fun pinch(p: Float) {}
     fun pinchEnd(open: Boolean) {}
     fun dragging(on: Boolean) {}
+    /** Home came to the front on the page in view. */
+    fun shown() {}
     fun refresh()
     fun home() {}
     fun back() {}

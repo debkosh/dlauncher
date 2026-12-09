@@ -46,6 +46,10 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     /** Where the pages stood when this swipe began; a swipe that catches a settle carries on from there. */
     private var dragBase: Float? = null
     /** The pages in order; the first is home. Frequent is a page he can turn off. */
+    /** Each page grid's widgets, laid over it (docs/ux/widgets.md). */
+    private val layers = HashMap<View, WidgetLayer>()
+    private val widgets = WidgetHost(this, home)
+
     private fun pages(): List<View> = buildList {
         for (n in l.layout.pageOrder()) (if (n == Layout.FREQUENT) frequent else own[n])?.let { add(it) }
         spare?.let { add(it) }
@@ -56,13 +60,36 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private fun newPage(): Grid = Grid(home, l.layout.columns, rows = frequent.rows).also { g ->
         g.setPadding(side, insetTop + (8 * d).toInt(), side, 0)
         addView(g, indexOfChild(frequent), LayoutParams(LayoutParams.MATCH_PARENT, frequent.layoutParams?.height ?: 0))
+        // Its widgets sit right above it, under the dots, the dock and everything else.
+        val layer = WidgetLayer(home, g)
+        layers[g] = layer
+        addView(layer, indexOfChild(g) + 1, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
+
+    private fun dropPage(g: View) { removeView(g); layers.remove(g)?.let { removeView(it) } }
+
+    // For the widgets (WidgetHost).
+    internal fun gridOfPage(n: String): Grid? = own[n]
+    internal fun layerOf(g: View): WidgetLayer? = layers[g]
+    internal fun allGrids(): List<Grid> = own.values.toList()
+    internal val insetTopPx get() = insetTop
+    internal val insetBottomPx get() = insetBottom
+    internal fun snack(text: String, undo: () -> Unit) = snackbar(text, undo)
+    internal fun showPageNamed(n: String) {
+        val i = pages().indexOf(own[n] ?: return)
+        if (ovOpen) zoomIn(i) else goTo(i)
+    }
+
+    /** The page in view has settled: its widgets are shown, every other one hidden (Photos moves on then). */
+    private fun settled() = widgets.shown(if (ovOpen) null else currentPage())
+
+    override fun shown() = settled()
 
     /** One grid per own page, matching the layout's count. */
     private fun syncOwn() {
         val names = l.layout.ownPageNames()
         for (n in names) if (n !in own) own[n] = newPage()
-        for (n in own.keys - names.toSet()) own.remove(n)?.let { removeView(it) }
+        for (n in own.keys - names.toSet()) own.remove(n)?.let { dropPage(it) }
     }
 
     private fun containerOfGrid(g: View): String? = when {
@@ -202,7 +229,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         }
         spare?.let { it.columns = l.layout.columns; fill(it, List(l.pageCells()) { null }, Place.PAGE, labels = true, container = spareName) }
         // A hint on his home page while none of his pages has anything yet.
-        val empty = own.keys.all { n -> l.layout.slots(n, l.pageCells()).all { it == null } }
+        widgets.sync()
+        val empty = own.keys.all { n -> l.layout.slots(n, l.pageCells()).all { it == null } } && l.layout.widgets().isEmpty()
         hint.visibility = if (empty && l.catalog.apps.isNotEmpty() && own[l.layout.homePage()] != null) VISIBLE else GONE
         if (firstRefresh || current >= pages().size) { current = homeIndex(); firstRefresh = false }
         dots.removeAllViews()
@@ -248,6 +276,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         // Page dots off (settings): gone from home, their strip left as the grid's bottom margin;
         // the pages view still shows them under the thumbnails.
         dots.alpha = dotsAlpha()
+        layers.values.forEach { it.follow() }
         if (ovOpen) placeHeaders(all)
         slideWallpaper(ps.size, w, step)
     }
@@ -301,6 +330,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         a.duration = 220
         a.interpolator = DecelerateInterpolator()
         a.addUpdateListener { pageOffset = it.animatedValue as Float; placePages() }
+        a.addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(x: android.animation.Animator) { if (pageAnim === x) settled() } })
         a.start()
         partial.visibility = if (l.usagePartial && !l.layout.pref("partialDismissed", false) && pages().getOrNull(current) == frequent) VISIBLE else GONE
     }
@@ -346,6 +376,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private val catcher = Catcher()
     private val headers = FrameLayout(home)
     private val ovBar = homeBar(home, listOf(
+        Triple(R.drawable.ic_widgets, "Widgets") { widgets.sheet() },
         Triple(R.drawable.ic_wallpaper, "Wallpaper") { closePagesNow(); wallpaperPicker(home) },
         Triple(R.drawable.ic_calm, "Calm") { closePagesNow(); home.root.switchSurface() },
         Triple(R.drawable.ic_tune, "Settings") { closePagesNow(); home.openSettings() }))
@@ -370,6 +401,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         ovBar.alpha = p; ovBar.translationY = (1 - p) * 24 * d
         headers.alpha = p
         partial.alpha = 1 - p
+        // Zoomed out, a full-page widget is cut to its page's card.
+        layers.values.forEach { it.clipBounds = if (p > 0f) android.graphics.Rect(0, 0, it.width, pageH) else null }
         setRow(rowProgress)
         placePages()
     }
@@ -423,6 +456,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         catcher.visibility = GONE; headers.visibility = GONE; ovBar.visibility = GONE; addThumb.visibility = GONE
         frames(false)
         setOv(0f)
+        settled()
     }
 
     private fun animateOv(to: Float, ms: Long, interp: android.view.animation.Interpolator, step: ((Float) -> Unit)? = null, end: () -> Unit) {
@@ -498,6 +532,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         val lay = l.layout
         val order = lay.pageOrder(); val homeWas = lay.homePage()
         val slots = if (Layout.isPage(n)) lay.slots(n, l.pageCells()) else emptyList()
+        val ws = lay.widgets().filter { it.page == n }
+        ws.forEach { lay.removeWidget(it.id) }
         lay.setPageOrder(order - n)
         if (homeWas == n) lay.setPref("homePage", (order - n).first())
         slots.forEachIndexed { j, k -> if (k != null) lay.setSlot(n, j, null) }
@@ -505,6 +541,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         val count = slots.count { it != null }
         snackbar(if (n == Layout.FREQUENT) "Frequent page off" else "Removed ${pageName(n, i)}, $count apps") {
             lay.setPageOrder(order); lay.setPref("homePage", homeWas)
+            ws.forEach { lay.putWidget(it) }
             slots.forEachIndexed { j, k -> if (k != null) lay.setSlot(n, j, k) }
             refresh(); if (ovOpen) { frames(true); buildHeaders() }
         }
@@ -576,6 +613,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
             performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
             pages()[lifted].animate().scaleX(THUMB * 1.04f).scaleY(THUMB * 1.04f).setDuration(100).start()
             pages()[lifted].elevation = 8 * d
+            layers[pages()[lifted]]?.apply { elevation = 8 * d; animate().scaleX(THUMB * 1.04f).scaleY(THUMB * 1.04f).setDuration(100).start() }
         }
 
         private fun thumbAt(x: Float, y: Float): Int {
@@ -593,6 +631,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
             val v = ps[lifted]
             val home0 = (lifted - current) * step
             v.translationX = home0 + (x - liftStartX)
+            layers[v]?.translationX = v.translationX
             val target = (current + kotlin.math.round((x - width / 2f) / step).toInt()).coerceIn(0, ps.size - 1 - if (spare != null) 1 else 0)
             if (target == lifted) return
             val order = l.layout.pageOrder().toMutableList()
@@ -600,7 +639,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
             l.layout.setPageOrder(order)
             liftStartX += (target - lifted) * step
             lifted = target
-            pages().forEachIndexed { i, p -> if (p !== v) p.animate().translationX((i - current) * step).setDuration(150).start() }
+            pages().forEachIndexed { i, p -> if (p !== v) { p.animate().translationX((i - current) * step).setDuration(150).start(); layers[p]?.animate()?.translationX((i - current) * step)?.setDuration(150)?.start() } }
             buildHeaders(); placeHeaders(pages() + addThumb)
         }
 
@@ -608,6 +647,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
             val v = pages().getOrNull(lifted) ?: return
             lifted = -1
             v.elevation = 0f
+            layers[v]?.apply { elevation = 0f; animate().scaleX(THUMB).scaleY(THUMB).translationX((pages().indexOf(v) - current) * (width * THUMB + 12 * d)).setDuration(150).start() }
             v.animate().scaleX(THUMB).scaleY(THUMB).translationX((pages().indexOf(v) - current) * (width * THUMB + 12 * d)).setDuration(150)
                 .withEndAction { frames(true); placePages() }.start()
         }
@@ -712,7 +752,11 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
                 val dd = kotlin.math.hypot(cx - rawX, cy - rawY)
                 if (dd < bestD) { bestD = dd; best = i }
             }
-            if (best >= 0) return containerOfGrid(g)!! to best
+            if (best < 0) continue
+            val c = containerOfGrid(g)!!
+            // No app lands under a widget.
+            if (Layout.isPage(c) && best in l.layout.covered(c, g.columns)) return null
+            return c to best
         }
         return null
     }
@@ -808,13 +852,14 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
             spare = newPage().also { (it.layoutParams as LayoutParams).height = frequent.layoutParams.height }
             refresh()
         } else if (!on && spare != null) {
-            removeView(spare); spare = null
+            spare?.let { dropPage(it) }; spare = null
             l.layout.compactPages(l.pageCells())
             refresh()
         }
         for (v in pages()) {
             v.pivotX = width / 2f; v.pivotY = v.height.toFloat()
             v.animate().scaleX(if (on) 0.86f else 1f).scaleY(if (on) 0.86f else 1f).setDuration(180).start()
+            layers[v]?.apply { pivotX = v.pivotX; pivotY = v.pivotY; animate().scaleX(if (on) 0.86f else 1f).scaleY(if (on) 0.86f else 1f).setDuration(180).start() }
         }
     }
 
@@ -853,11 +898,11 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         a.start()
     }
 
-    override fun home() { if (ovOpen) zoomIn(homeIndex()) else if (rowProgress > 0f) closeRow() else if (current != homeIndex()) goTo(homeIndex()) }
-    override fun back() { if (ovOpen) zoomIn(current.coerceAtMost(pages().size - 1)) else if (rowProgress > 0f) closeRow() }
-    override fun busy(): Boolean = ovOpen
+    override fun home() { if (widgets.selected) widgets.deselect() else if (ovOpen) zoomIn(homeIndex()) else if (rowProgress > 0f) closeRow() else if (current != homeIndex()) goTo(homeIndex()) }
+    override fun back() { if (widgets.selected) widgets.deselect() else if (ovOpen) zoomIn(current.coerceAtMost(pages().size - 1)) else if (rowProgress > 0f) closeRow() }
+    override fun busy(): Boolean = ovOpen || widgets.selected
     override val rowOpen get() = rowProgress == 1f || ovOpen
-    override fun reset() { setRow(0f); pageAnim?.cancel(); dragBase = null; current = homeIndex(); pageOffset = 0f; placePages() }
+    override fun reset() { widgets.deselect(); setRow(0f); pageAnim?.cancel(); dragBase = null; current = homeIndex(); pageOffset = 0f; placePages() }
 }
 
 /** Where an app sits; decides what its actions offer (docs/ux/app-actions.md). */

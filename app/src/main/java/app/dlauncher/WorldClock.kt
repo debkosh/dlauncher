@@ -142,8 +142,10 @@ class WorldClock(private val wid: String, private val model: Layout) : Widget {
         /** Page: up to six rows, his own first and marked "here", each with its day and difference. */
         private fun drawPage(c: Canvas, now: ZonedDateTime, here: ZoneId, cities: List<Pair<ZoneId, String>>, pad: Float) {
             val rows = (listOf(here to cityName(here)) + cities).take(6)
-            val top = paddingTop + 24 * d
-            val rowH = ((height - paddingBottom - top - 24 * d) / 6).coerceAtMost(112 * d)
+            // Edge to edge: the rows start below the status bar.
+            @Suppress("DEPRECATION") val top = (rootWindowInsets?.systemWindowInsetTop ?: 0) + 32 * d
+            @Suppress("DEPRECATION") val bottom = height - (rootWindowInsets?.systemWindowInsetBottom ?: 0) - QuickView.dockBand(d) - QuickView.DOTS_DP * d
+            val rowH = ((bottom - top) / 6).coerceAtMost(112 * d)
             val today = LocalDate.now(here)
             rows.forEachIndexed { i, (z, n) ->
                 val t = now.withZoneSameInstant(z)
