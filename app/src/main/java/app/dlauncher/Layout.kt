@@ -94,6 +94,9 @@ class Layout(private val store: Store) {
     /** Saved without telling listeners: a widget's own running state (which photo is next). */
     fun saveWidgetQuietly(w: Placed) = store.put(C, "widget", w.id, w.toJson())
 
+    /** The slots of [page] under its widgets: no app lands there. */
+    fun covered(page: String, columns: Int): Set<Int> = widgets().filter { it.page == page }.flatMap { it.span.cells(columns) }.toSet()
+
     fun removeWidget(id: String) {
         store.delete(C, "widget", id)
         changed()

@@ -8,20 +8,23 @@ package app.dlauncher
  * between slide one step along the row; in another row only the displaced app moves, straight
  * there, so no row ever wraps and no other app moves. Null when the container is full.
  * The hover preview and the drop both call this, so the drop is exactly what the hover showed.
+ * [blocked] slots lie under a widget: nothing lands there, and no slide crosses one.
  */
-fun arrange(slots: List<String?>, from: Int?, to: Int, key: String, columns: Int = slots.size): List<String?>? {
+fun arrange(slots: List<String?>, from: Int?, to: Int, key: String, columns: Int = slots.size, blocked: Set<Int> = emptySet()): List<String?>? {
+    if (to in blocked) return null
     val s = slots.toMutableList()
     if (from != null) s[from] = null
     val i = s.indexOf(key); if (i >= 0) s[i] = null // already here elsewhere: it moves
     if (s[to] == null) { s[to] = key; return s }
     val row = to / columns; val col = to % columns
     // Nearest on the grid; a tie goes to the same row, then to the side the app came from.
-    val free = s.indices.filter { s[it] == null }.minWithOrNull(compareBy<Int>(
+    val free = s.indices.filter { s[it] == null && it !in blocked }.minWithOrNull(compareBy<Int>(
         { kotlin.math.hypot((it / columns - row).toDouble(), (it % columns - col).toDouble()) },
         { if (it / columns == row) 0 else 1 },
         { if (from != null && from > to) -it else it },
     )) ?: return null
-    if (free / columns == row) {
+    val between = if (free > to) (to + 1 until free) else (free + 1 until to)
+    if (free / columns == row && between.none { it in blocked }) {
         if (free > to) for (j in free downTo to + 1) s[j] = s[j - 1] else for (j in free until to) s[j] = s[j + 1]
     } else {
         s[free] = s[to]

@@ -502,7 +502,9 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     private fun place(key: String, fromC: String?, fromIndex: Int, toC: String, toIndex: Int) {
         val lay = l.layout
         val same = fromC == toC
-        val after = arrange(lay.slots(toC, slotsOf(toC)), if (same) fromIndex else null, toIndex, key, columnsOf(toC))
+        val blocked = if (Layout.isPage(toC)) lay.covered(toC, lay.columns) else emptySet()
+        if (toIndex in blocked) return
+        val after = arrange(lay.slots(toC, slotsOf(toC)), if (same) fromIndex else null, toIndex, key, columnsOf(toC), blocked)
             ?: return makeWay(key, fromC, fromIndex, toC, toIndex)
         if (fromC != null && !same) lay.setSlot(fromC, fromIndex, null)
         after.forEachIndexed { i, k -> if (lay.slot(toC, i) != k) lay.setSlot(toC, i, k) }
@@ -522,7 +524,8 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         val order = lay.pageOrder()
         val landed = surface?.liftOccupant(toC, toIndex)
         if (fromC != null) lay.setSlot(fromC, fromIndex, null)
-        val pages = order.filter { Layout.isPage(it) }.map { it to lay.slots(it, l.pageCells()) }
+        // A slot under a widget is not free: it reads as taken here.
+        val pages = order.filter { Layout.isPage(it) }.map { p -> val b = lay.covered(p, lay.columns); p to lay.slots(p, l.pageCells()).mapIndexed { i, k -> if (i in b) "" else k } }
         val dest = overflow(toC == Layout.DOCK, lay.slots(Layout.ROW, Layout.DOCK_SLOTS), pages, surface?.currentPage() ?: lay.homePage())
             ?: (lay.newPageName() to 0).also { lay.setPageOrder(order + it.first) }
         lay.setSlot(toC, toIndex, key)

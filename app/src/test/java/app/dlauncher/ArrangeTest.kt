@@ -25,4 +25,12 @@ class ArrangeTest {
         assertEquals("g", after[9]) // straight below, the nearest free slot
     }
     @Test fun alreadyThereMoves() = assertEquals(listOf("x", "a", null), arrange(listOf("a", null, "x"), null, 0, "x"))
+
+    // Slots under a widget (here slot 1 of a 4-wide row) take nothing, and no slide crosses them.
+    @Test fun blockedTakesNothing() = assertNull(arrange(listOf("a", null, null, null), null, 1, "x", 4, setOf(1)))
+    @Test fun blockedIsNotFree() =
+        assertEquals(listOf("x", null, null, null, "a", null, null, null), arrange(listOf("a", null, null, null, null, null, null, null), null, 0, "x", 4, setOf(1, 2, 3)))
+    // Slot 2 is under a widget: the displaced app jumps it straight to the free slot, nothing slides through.
+    @Test fun noSlideAcrossAWidget() =
+        assertEquals(listOf("c", "x", null, "a", "d", "e", "f", "g"), arrange(listOf("c", "a", null, null, "d", "e", "f", "g"), null, 1, "x", 4, setOf(2)))
 }
