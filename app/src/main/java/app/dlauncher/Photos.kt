@@ -44,7 +44,7 @@ class Photos(private val wid: String, private val model: Layout) : Widget {
 
     override fun view(context: Context): View = view ?: PhotoView(context).also { view = it }
 
-    override fun onShown() { seen = true }
+    override fun onShown() { seen = true; view?.refresh() }
 
     override fun onHidden() {
         if (!seen) return
@@ -80,7 +80,7 @@ class Photos(private val wid: String, private val model: Layout) : Widget {
         if (n < 2) return
         val next = rotation().next(n, shuffle(), java.util.Random())
         model.saveWidgetQuietly(p.copy(state = JSONObject(p.state.toString()).put("deal", JSONArray(next.order)).put("pos", next.pos)))
-        view?.showNext(next.current, peek())
+        view?.refresh() // the photo decoded ahead, swapped in while out of view
     }
 
     /** The photo after the current one, to decode ahead; a guess for shuffle, right for In order. */
@@ -151,8 +151,9 @@ class Photos(private val wid: String, private val model: Layout) : Widget {
         private val d = resources.displayMetrics.density
         private val main = Handler(Looper.getMainLooper())
         private var shown: Bitmap? = null
-        private var shownIndex = -1
-        private var ahead: Pair<Int, Bitmap>? = null
+        /** The photo on show, and the one decoded ahead, by URI: the album can change under them. */
+        private var shownUri: String? = null
+        private var ahead: Pair<String, Bitmap>? = null
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val empty = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2E000000 }
         private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 14 * resources.displayMetrics.scaledDensity; textAlign = Paint.Align.CENTER }
@@ -161,7 +162,7 @@ class Photos(private val wid: String, private val model: Layout) : Widget {
 
         init {
             setOnClickListener {
-                val u = uris().getOrNull(shownIndex)
+                val u = shownUri?.takeIf { it in uris() }
                 val a = context as? Activity
                 if (u == null) { if (a != null) pick(a); return@setOnClickListener }
                 try {
@@ -173,36 +174,33 @@ class Photos(private val wid: String, private val model: Layout) : Widget {
 
         override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
             super.onSizeChanged(w, h, ow, oh)
-            shown = null; ahead = null; shownIndex = -1
+            shown = null; ahead = null; shownUri = null
             load()
         }
 
-        /** The album may have changed (picker, settings): show what is current. */
+        /** The album may have changed (the picker, the sheet): shows what is current, if it isn't already. */
+        fun refresh() { if (shownUri == null || shownUri != uris().getOrNull(currentIndex())) load() }
+
         override fun onWindowVisibilityChanged(visibility: Int) {
             super.onWindowVisibilityChanged(visibility)
-            if (visibility == VISIBLE) { if (uris().getOrNull(shownIndex) == null || shownIndex != currentIndex()) load() }
+            if (visibility == VISIBLE) refresh()
             else onHidden() // home left the front: that counts as leaving the page
         }
 
         private fun load() {
             if (width == 0 || height == 0) return
             val list = uris()
-            if (list.isEmpty()) { shown = null; shownIndex = -1; invalidate(); return }
-            val i = currentIndex().coerceIn(0, list.size - 1)
-            decode(list[i]) { b -> if (b != null) { shown = b; shownIndex = i; invalidate(); prefetch() } }
+            if (list.isEmpty()) { shown = null; shownUri = null; invalidate(); return }
+            val u = list[currentIndex().coerceIn(0, list.size - 1)]
+            val a = ahead
+            if (a != null && a.first == u) { shown = a.second; shownUri = u; ahead = null; invalidate(); prefetch(); return }
+            decode(u) { b -> if (b != null) { shown = b; shownUri = u; invalidate(); prefetch() } }
         }
 
         private fun prefetch() {
-            val n = peek(); val u = uris().getOrNull(n) ?: return
-            if (ahead?.first == n) return
-            decode(u) { b -> if (b != null) ahead = n to b }
-        }
-
-        /** The rotation moved on while out of view: swap in the photo decoded ahead, else decode it. */
-        fun showNext(index: Int, following: Int) {
-            val a = ahead
-            if (a != null && a.first == index) { shown = a.second; shownIndex = index; ahead = null; invalidate(); prefetch() }
-            else load()
+            val u = uris().getOrNull(peek()) ?: return
+            if (ahead?.first == u || u == shownUri) return
+            decode(u) { b -> if (b != null) ahead = u to b }
         }
 
         private fun decode(uri: String, done: (Bitmap?) -> Unit) {
