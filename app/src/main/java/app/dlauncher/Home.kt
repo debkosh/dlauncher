@@ -33,8 +33,16 @@ class HomeActivity : Activity() {
         super.onCreate(savedInstanceState)
         l = application as Launcher
         window.setDecorFitsSystemWindowsCompat()
+        l.darkInk = Ink.darkFor(this)
+        if (android.os.Build.VERSION.SDK_INT >= 27) android.app.WallpaperManager.getInstance(this).addOnColorsChangedListener({ c, which ->
+            if (which and android.app.WallpaperManager.FLAG_SYSTEM != 0 && c != null) {
+                val dark = Ink.darkFor(c)
+                if (dark != l.darkInk) { l.darkInk = dark; inkStatusBar(); root.refresh() }
+            }
+        }, android.os.Handler(mainLooper))
         root = HomeView(this)
         setContentView(root)
+        inkStatusBar()
         l.onCatalog {
             l.seedDock()
             root.refresh()
@@ -127,6 +135,16 @@ class HomeActivity : Activity() {
     }
 
     fun openUsageAccess() = UsageAccess.open(this)
+
+    /** Home's bar flags: dark status bar icons with dark ink, light ones otherwise; light navigation icons. */
+    @Suppress("DEPRECATION")
+    fun inkBars(): Int {
+        val f = window.decorView.systemUiVisibility and (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
+        return if (l.darkInk) f or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else f
+    }
+
+    @Suppress("DEPRECATION")
+    private fun inkStatusBar() { if (root.drawerClosedOnQuick()) window.decorView.systemUiVisibility = inkBars() }
 }
 
 private fun android.view.Window.setDecorFitsSystemWindowsCompat() {
@@ -204,7 +222,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     }
 
     /** Every pref that changes how home is drawn, as one string. */
-    private fun lookKey() = LOOK.joinToString("|") { l.layout.pref(it, "") }
+    private fun lookKey() = LOOK.joinToString("|") { l.layout.pref(it, "") } + "|ink=" + l.darkInk
     private var look = ""
     private companion object { val LOOK = listOf("surface", "iconSize", "rows", "columns", "iconShape", "iconNames", "pageDots", "wallpaperScroll", "spacing") }
 
@@ -213,6 +231,8 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     // Drawer
 
     val drawerOpen get() = drawer.visibility == VISIBLE && drawer.translationY == 0f
+    /** Home's own bars show: no drawer over it and not Calm, which sets its own. */
+    fun drawerClosedOnQuick() = drawer.visibility != VISIBLE && surface !is CalmView
 
     fun openDrawer() = settleDrawer(true, 0f)
     fun closeDrawer(animate: Boolean = true) {

@@ -104,12 +104,13 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         }
     }
 
-    // Soft shades behind the status and navigation bars, so their icons read on any wallpaper.
+    // Soft shades behind the status and navigation bars, so their icons read on any wallpaper:
+    // dark behind light ink, light behind dark ink (home ink).
     private val topShade = View(home).apply {
-        background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x47000000, 0))
+        background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(if (l.darkInk) 0x47FFFFFF else 0x47000000, 0))
     }
     private val bottomShade = View(home).apply {
-        background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0x59000000, 0))
+        background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(if (l.darkInk) 0x59FFFFFF else 0x59000000, 0))
     }
 
     init {
@@ -119,8 +120,9 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         own[Layout.PAGE] = newPage()
         hint.apply {
             text = "Your home page\nLong-press an app in the drawer and drag it here"
-            setTextColor(0xCCFFFFFF.toInt()); textSize = 14f; gravity = Gravity.CENTER
-            setShadowLayer(3 * d, 0f, d, 0x99000000.toInt())
+            textSize = 14f; gravity = Gravity.CENTER
+            if (l.darkInk) { setTextColor(0xCC1F1F1F.toInt()); setShadowLayer(2 * d, 0f, 0f, 0x59FFFFFF) }
+            else { setTextColor(0xCCFFFFFF.toInt()); setShadowLayer(3 * d, 0f, d, 0x99000000.toInt()) }
         }
         addView(hint, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         dots.orientation = LinearLayout.HORIZONTAL
@@ -205,7 +207,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         if (firstRefresh || current >= pages().size) { current = homeIndex(); firstRefresh = false }
         dots.removeAllViews()
         if (pages().size > 1) pages().indices.forEach { i ->
-            dots.addView(View(home).apply { background = roundRect(Color.WHITE, 3 * d) },
+            dots.addView(View(home).apply { background = roundRect(if (l.darkInk) Ink.DARK_LABEL else Color.WHITE, 3 * d) },
                 LinearLayout.LayoutParams((6 * d).toInt(), (6 * d).toInt()).apply { val m = (4 * d).toInt(); setMargins(m, 0, m, 0) })
         }
         placePages()
@@ -326,7 +328,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         }
     }
 
-    private fun cell(place: Place, labels: Boolean): Cell = Cell(home, labels, Color.WHITE).apply {
+    private fun cell(place: Place, labels: Boolean): Cell = Cell(home, labels, if (l.darkInk) Ink.DARK_LABEL else Color.WHITE).apply {
         setOnClickListener { v -> key?.let { home.launch(v, it) }; if (place == Place.ROW) postDelayed({ closeRow() }, 300) }
         setOnLongClickListener { v ->
             val k = key

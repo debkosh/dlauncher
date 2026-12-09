@@ -59,7 +59,7 @@ class CalmView(private val home: HomeActivity) : FrameLayout(home), Surface {
         refresh()
     }
 
-    // Light Calm needs dark status bar icons; Quick and dark Calm keep the light ones.
+    // Light Calm needs dark status bar icons; leaving it gives Quick's home back its ink.
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         @Suppress("DEPRECATION")
@@ -69,8 +69,7 @@ class CalmView(private val home: HomeActivity) : FrameLayout(home), Surface {
 
     override fun onDetachedFromWindow() {
         @Suppress("DEPRECATION")
-        rootView.systemUiVisibility = rootView.systemUiVisibility and
-            (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
+        rootView.systemUiVisibility = home.inkBars()
         super.onDetachedFromWindow()
     }
 

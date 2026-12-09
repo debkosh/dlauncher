@@ -40,15 +40,15 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
     private val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     private val fg = if (dark) Color.WHITE else 0xFF1B1B1D.toInt()
 
-    // A light drawer needs dark status and navigation icons while it shows; Quick's home keeps
-    // light ones (light Calm sets its own, so closing over Calm leaves them dark).
+    // A light drawer needs dark status and navigation icons while it shows; closing it gives
+    // Quick's home back its ink (light Calm sets its own, so closing over Calm leaves them dark).
     override fun setVisibility(v: Int) {
         super.setVisibility(v)
         if (dark || !isAttachedToWindow) return
         val flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         @Suppress("DEPRECATION")
         rootView.systemUiVisibility = if (v == VISIBLE) rootView.systemUiVisibility or flags
-            else if (!calm) rootView.systemUiVisibility and flags.inv() else rootView.systemUiVisibility
+            else if (!calm) home.inkBars() else rootView.systemUiVisibility
     }
     private val dim = if (dark) 0x99FFFFFF.toInt() else 0x99000000.toInt()
 
