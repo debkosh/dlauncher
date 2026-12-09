@@ -245,12 +245,21 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
                 swipe.down(e); closing = false
                 listAtTopOnDown = !list.canScrollVertically(-1) && !inStrip(e)
             }
-            MotionEvent.ACTION_MOVE -> if (swipe.move(e) && listAtTopOnDown && swipe.axis == Swipe.VERTICAL && swipe.dy > 0) {
-                closing = true; hideKeyboard(); return true
+            MotionEvent.ACTION_MOVE -> {
+                swipe.move(e)
+                // A pull down with the list at its top closes the drawer, also when the list
+                // reaches its top during the same swipe: the drawer then follows from that point.
+                if (swipe.axis == Swipe.VERTICAL && swipe.dy > 0 && !inStrip(e) &&
+                    (listAtTopOnDown || !list.canScrollVertically(-1))) {
+                    closing = true; closeBase = if (listAtTopOnDown) 0f else swipe.dy
+                    hideKeyboard(); return true
+                }
             }
         }
         return false
     }
+
+    private var closeBase = 0f
 
     private fun inStrip(e: MotionEvent) = strip.visibility == VISIBLE && e.x >= width - strip.width
 
@@ -262,8 +271,8 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
             if (!closing) return true
         }
         when (e.actionMasked) {
-            MotionEvent.ACTION_MOVE -> { swipe.move(e); home.root.drawerDragged(swipe.dy) }
-            MotionEvent.ACTION_UP -> { home.root.drawerReleased(swipe.dy, swipe.velocityY(e)); swipe.end(); closing = false }
+            MotionEvent.ACTION_MOVE -> { swipe.move(e); home.root.drawerDragged(swipe.dy - closeBase) }
+            MotionEvent.ACTION_UP -> { home.root.drawerReleased(swipe.dy - closeBase, swipe.velocityY(e)); swipe.end(); closing = false; closeBase = 0f }
             MotionEvent.ACTION_CANCEL -> { home.root.drawerReleased(0f, 0f); swipe.end(); closing = false }
         }
         return true

@@ -5,8 +5,9 @@ disagreed, this is what the build follows:
 
 - **Drawer keyboard:** down on open, as `drawer.md` decides; a setting turns it up.
   `home-quick.md`'s "keyboard up" and design.md's line follow the drawer spec.
-- **Thresholds:** the drawer opens and closes at 25% of the screen or a 1000 dp/s fling
-  (`drawer.md`); short panels such as the dock row use half their height or 500 dp/s
+- **Thresholds:** the drawer opens at 25% of the screen or a 1000 dp/s fling. It closes with a
+  72 dp pull or a 300 dp/s flick down, also when the list reaches its top mid-swipe, because
+  Sudipta found 25% far too long a drag to close (`drawer.md`); short panels such as the dock row use half their height or 500 dp/s
   (`home-quick.md`). Slop and long press come from the system.
 - **When usage is read:** when home leaves the front, applied at the next return
   (`home-quick.md`); `calm.md`'s "read when home comes to the front" follows it.

@@ -9,3 +9,4 @@ captures/
 
 # Release signing key when there is no keykosh (see README)
 .keys/
+.research/

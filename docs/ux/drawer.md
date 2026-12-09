@@ -153,7 +153,7 @@ land somewhere unexpected). There is no launch on a single match without Enter.
 |---|---|
 | Swipe up / fling up | Scroll down through A to Z. If the keyboard is up, it goes down; the query stays. |
 | Swipe down, list not at top | Scroll up. |
-| Swipe down, list already at top when the touch began | The drawer moves down under the finger, 1:1. Release past 25% of the screen height or a fling down faster than 1000 dp/s: closes to home. Otherwise springs back. A scroll that reaches the top mid-swipe does not turn into a close; a new swipe does. |
+| Swipe down with the list at its top | The drawer moves down under the finger, 1:1. Release past 72 dp or a flick down faster than 300 dp/s: closes to home. A flick back up, or less than 72 dp, springs back. A scroll that reaches the top mid-swipe carries on as a close from that point. |
 | Tap, long press, double tap, pinch on empty space | Nothing. |
 | Swipe sideways | Nothing (no pages, no tabs). |
 
@@ -183,7 +183,7 @@ land somewhere unexpected). There is no launch on a single match without Enter.
 
 ## Conflicts and thresholds
 
-- **Touch slop 8 dp; long press 400 ms; fling 1000 dp/s; open and close commit at 25% of height.**
+- **Touch slop 8 dp; long press 400 ms; fling 1000 dp/s; open commits at 25% of height; close at 72 dp or 300 dp/s.**
   All come from the gesture engine, so they match home.
 - **Scroll against close:** decided at touch down by whether the list is at its top. Never
   switched mid-gesture, so a fast fling to the top does not slam the drawer shut.

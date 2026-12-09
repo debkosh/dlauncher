@@ -212,7 +212,13 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     /** The drawer drags itself down to close; it reports here. */
     fun drawerDragged(dy: Float) { drawer.translationY = dy.coerceAtLeast(0f) }
     fun drawerReleased(dy: Float, vDp: Float) {
-        val close = dy > height * Swipe.DRAWER_COMMIT || vDp > Swipe.DRAWER_FLING_DP
+        // Closing is cheap to undo (one swipe up), so it takes little: a short pull or a light
+        // flick down. A flick back up keeps it open whatever the distance.
+        val close = when {
+            vDp < -Swipe.CLOSE_FLING_DP -> false
+            vDp > Swipe.CLOSE_FLING_DP -> true
+            else -> dy > Swipe.CLOSE_DP * d
+        }
         settleDrawer(!close, vDp)
     }
 
