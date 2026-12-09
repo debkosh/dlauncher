@@ -29,3 +29,16 @@ fun arrange(slots: List<String?>, from: Int?, to: Int, key: String, columns: Int
     s[to] = key
     return s
 }
+
+/**
+ * Where an app goes when a drop lands on it in a full container (app-actions.md, the collision
+ * rule): from the dock, the dock row's first free slot; then the first free cell on the page he
+ * is on, then the next page with room. Null means a new page after the last.
+ * [pages] are his own pages in order with their slots; [current] is the page he is on.
+ */
+fun overflow(fromDock: Boolean, row: List<String?>, pages: List<Pair<String, List<String?>>>, current: String): Pair<String, Int>? {
+    if (fromDock) row.indexOf(null).takeIf { it >= 0 }?.let { return Layout.ROW to it }
+    val start = pages.indexOfFirst { it.first == current }.coerceAtLeast(0)
+    for ((name, slots) in pages.drop(start)) slots.indexOf(null).takeIf { it >= 0 }?.let { return name to it }
+    return null
+}

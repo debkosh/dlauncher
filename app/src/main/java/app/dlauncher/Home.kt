@@ -479,7 +479,8 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     private fun place(key: String, fromC: String?, fromIndex: Int, toC: String, toIndex: Int) {
         val lay = l.layout
         val same = fromC == toC
-        val after = arrange(lay.slots(toC, slotsOf(toC)), if (same) fromIndex else null, toIndex, key, columnsOf(toC)) ?: return
+        val after = arrange(lay.slots(toC, slotsOf(toC)), if (same) fromIndex else null, toIndex, key, columnsOf(toC))
+            ?: return makeWay(key, fromC, fromIndex, toC, toIndex)
         if (fromC != null && !same) lay.setSlot(fromC, fromIndex, null)
         after.forEachIndexed { i, k -> if (lay.slot(toC, i) != k) lay.setSlot(toC, i, k) }
         // A drop on the waiting blank page makes it a page.
@@ -490,6 +491,30 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     }
 
     /** Everything placed by hand: the dock, its row and his page. */
+    /** A drop on a full container still lands; the app it lands on goes to the overflow
+     *  (app-actions.md, the collision rule), and Undo puts both back. */
+    private fun makeWay(key: String, fromC: String?, fromIndex: Int, toC: String, toIndex: Int) {
+        val lay = l.layout
+        val occupant = lay.slot(toC, toIndex) ?: return
+        val order = lay.pageOrder()
+        val landed = surface?.liftOccupant(toC, toIndex)
+        if (fromC != null) lay.setSlot(fromC, fromIndex, null)
+        val pages = order.filter { Layout.isPage(it) }.map { it to lay.slots(it, l.pageCells()) }
+        val dest = overflow(toC == Layout.DOCK, lay.slots(Layout.ROW, Layout.DOCK_SLOTS), pages, surface?.currentPage() ?: lay.homePage())
+            ?: (lay.newPageName() to 0).also { lay.setPageOrder(order + it.first) }
+        lay.setSlot(toC, toIndex, key)
+        lay.setSlot(dest.first, dest.second, occupant)
+        if (toC == Layout.DOCK || toC == Layout.ROW) lay.removeFrom(Layout.FREQUENT, l.cells(), key)
+        if (dest.first == Layout.ROW) lay.removeFrom(Layout.FREQUENT, l.cells(), occupant)
+        if (Shortcuts.isKey(key) || Shortcuts.isKey(occupant)) Shortcuts.syncPins(home, if (Shortcuts.isKey(key)) key else occupant, placed())
+        landed?.invoke(dest.first, dest.second) {
+            lay.setSlot(dest.first, dest.second, null)
+            lay.setSlot(toC, toIndex, occupant)
+            if (fromC != null) lay.setSlot(fromC, fromIndex, key)
+            lay.setPageOrder(order)
+        }
+    }
+
     private fun placed(): List<String?> = l.layout.slots(Layout.DOCK, Layout.DOCK_SLOTS) +
         l.layout.slots(Layout.ROW, Layout.DOCK_SLOTS) + l.layout.ownPageNames().flatMap { l.layout.slots(it, l.pageCells()) }
 
@@ -620,6 +645,11 @@ interface Surface {
     fun preview(toC: String, toIndex: Int, key: String, fromC: String?, fromIndex: Int) {}
     fun clearPreview() {}
     fun markOrigin(fromC: String?, fromIndex: Int) {}
+    /** The own page he is on, or null on Frequent. */
+    fun currentPage(): String? = null
+    /** A drop is about to land on the app at [toC] [toIndex] in a full container. Called before
+     *  the layout changes; the returned call, made after, shows the app going to its new place. */
+    fun liftOccupant(toC: String, toIndex: Int): (dest: String, destIndex: Int, undo: () -> Unit) -> Unit = { _, _, _ -> }
     /** A two-finger pinch in, as a fraction of the way to the pages view. */
     fun pinch(p: Float) {}
     fun pinchEnd(open: Boolean) {}

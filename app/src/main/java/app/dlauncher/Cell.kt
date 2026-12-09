@@ -23,7 +23,7 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
     var app: App? = null; private set
     var key: String? = null; private set
     private var icon: Bitmap? = null
-    private var label: String = ""
+    var label: String = ""; private set
     private var placeholder = false
     var highlight = false
         set(v) { field = v; invalidate() }

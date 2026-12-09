@@ -675,9 +675,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         val slots = l.layout.slots(toC, g.childCount)
         val after = arrange(slots, if (fromC == toC) fromIndex else null, toIndex, key, g.columns)
         if (after == null) {
-            // Full: nothing can make room, so the drop is refused, and says so before he lets go.
-            g.outline(listOf(toIndex), refused = true)
-            g.performHapticFeedback(if (android.os.Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.REJECT else android.view.HapticFeedbackConstants.LONG_PRESS)
+            // Full: the drop still lands, and the app here shrinks and fades to show it will make way.
+            g.getChildAt(toIndex)?.let { makingWay = it; it.animate().scaleX(0.7f).scaleY(0.7f).alpha(0.4f).setDuration(150).start() }
             return
         }
         slots.forEachIndexed { i, k ->
@@ -691,7 +690,43 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
 
     override fun markOrigin(fromC: String?, fromIndex: Int) { fromC?.let { gridOf(it)?.outline(listOf(fromIndex)) } }
 
+    private var makingWay: View? = null
+
+    override fun currentPage(): String? = own.entries.firstOrNull { it.value === pages().getOrNull(current) }?.key
+
+    override fun liftOccupant(toC: String, toIndex: Int): (String, Int, () -> Unit) -> Unit {
+        val cell = gridOf(toC)?.getChildAt(toIndex) as? Cell ?: return { _, _, _ -> }
+        val from = cell.iconRectOnScreen(); val label = cell.label
+        val loc = IntArray(2); getLocationOnScreen(loc)
+        // A copy of its icon, where it is now, carries it to its new place.
+        val flyer = android.widget.ImageView(home).apply {
+            setImageBitmap(cell.iconBitmap); elevation = 8 * d
+            x = (from.left - loc[0]).toFloat(); y = (from.top - loc[1]).toFloat()
+            scaleX = cell.scaleX; scaleY = cell.scaleY; alpha = cell.alpha
+        }
+        addView(flyer, LayoutParams(from.width(), from.height()))
+        return { dest, destIndex, undo ->
+            post {
+                val g = gridOf(dest)
+                val shown = (dest == Layout.ROW && rowOpen) || (g != null && g === pages().getOrNull(current))
+                val target = if (shown) g?.getChildAt(destIndex) as? Cell else null
+                if (target != null) {
+                    val to = target.iconRectOnScreen()
+                    target.alpha = 0f
+                    flyer.animate().x((to.left - loc[0]).toFloat()).y((to.top - loc[1]).toFloat()).scaleX(1f).scaleY(1f).alpha(1f)
+                        .setDuration(200).withEndAction { removeView(flyer); target.alpha = 1f }.start()
+                } else {
+                    // Its place is off the screen: it fades here, and says where it went.
+                    flyer.animate().alpha(0f).setDuration(200).withEndAction { removeView(flyer) }.start()
+                    val where = if (dest == Layout.ROW) "the dock row" else "page ${l.layout.pageOrder().indexOf(dest) + 1}"
+                    snackbar("$label moved to $where", undo)
+                }
+            }
+        }
+    }
+
     override fun clearPreview() {
+        makingWay?.animate()?.scaleX(1f)?.scaleY(1f)?.alpha(1f)?.setDuration(150)?.start(); makingWay = null
         for (g in listOf(dock, row) + own.values + listOfNotNull(spare)) g.outline(emptyList())
         for (g in listOf(dock, row) + own.values + listOfNotNull(spare)) for (i in 0 until g.childCount) {
             val c = g.getChildAt(i)

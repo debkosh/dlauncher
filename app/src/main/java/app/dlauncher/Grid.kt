@@ -18,11 +18,7 @@ class Grid(context: Context, var columns: Int, var rows: Int = 0) : ViewGroup(co
 
     init { setWillNotDraw(false) }
 
-    /** [refused]: the drop would not land (a full dock or page), so the outline is in the error colour (app-actions.md). */
-    fun outline(slots: Collection<Int>, refused: Boolean = false) {
-        val color = if (refused) 0xCCFF8A80.toInt() else 0x66FFFFFF
-        if (outlined != slots.toSet() || outlinePaint.color != color) { outlined.clear(); outlined.addAll(slots); outlinePaint.color = color; invalidate() }
-    }
+    fun outline(slots: Collection<Int>) { if (outlined != slots.toSet()) { outlined.clear(); outlined.addAll(slots); invalidate() } }
 
     override fun onDraw(canvas: android.graphics.Canvas) {
         if (outlined.isEmpty() || childCount == 0) return
