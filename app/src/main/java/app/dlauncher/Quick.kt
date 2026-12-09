@@ -48,7 +48,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     /** The pages in order; the first is home. Frequent is a page he can turn off. */
     /** Each page grid's widgets, laid over it (docs/ux/widgets.md). */
     private val layers = HashMap<View, WidgetLayer>()
-    private val widgets = WidgetHost(this, home)
+    internal val widgets = WidgetHost(this, home)
 
     private fun pages(): List<View> = buildList {
         for (n in l.layout.pageOrder()) (if (n == Layout.FREQUENT) frequent else own[n])?.let { add(it) }

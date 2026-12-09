@@ -236,6 +236,9 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     /** Home came to the front: the page in view is shown again (its widgets hear it). */
     fun shown() { surface?.shown() }
 
+    /** The pages' widget picker, filtered to one app (its popup's Widgets); only Quick has pages. */
+    fun widgetsOf(pkg: String) { (surface as? QuickView)?.widgets?.sheet(pkg) }
+
     fun switchSurface() = l.layout.setPref("surface", if (l.layout.surface == "calm") "quick" else "calm")
 
     // Drawer

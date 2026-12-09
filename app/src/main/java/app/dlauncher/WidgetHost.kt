@@ -201,52 +201,196 @@ class WidgetHost(private val q: QuickView, private val home: HomeActivity) {
 
     // Adding
 
-    /** The pages view's Add a widget sheet: one card per widget with its look, its line and its sizes. */
-    fun sheet() {
+    private class Group(val name: String, val pkg: String, val icon: android.graphics.drawable.Drawable?, val infos: List<android.appwidget.AppWidgetProviderInfo>)
+
+    /** Every app's widgets, for every profile, grouped by app, A to Z. */
+    private fun groups(only: String?): List<Group> {
+        val mgr = android.appwidget.AppWidgetManager.getInstance(home)
+        val pm = home.packageManager
+        val users = (home.getSystemService(Context.USER_SERVICE) as android.os.UserManager).userProfiles
+        return users.flatMap { u -> try { mgr.getInstalledProvidersForProfile(u) } catch (_: Exception) { emptyList() } }
+            .filter { only == null || it.provider.packageName == only }
+            .groupBy { it.provider.packageName to it.profile }
+            .map { (k, infos) ->
+                val ai = try { pm.getApplicationInfo(k.first, 0) } catch (_: Exception) { null }
+                Group(ai?.loadLabel(pm)?.toString() ?: k.first, k.first, ai?.loadIcon(pm), infos.sortedBy { it.loadLabel(pm) })
+            }
+            .sortedBy { it.name.lowercase() }
+    }
+
+    /**
+     * Add a widget (widgets.md, Picker): dlauncher's own first and open, then each app with
+     * widgets, A to Z and closed, with a count. One app is open at a time; a search opens every
+     * match. With [only], just that app, open (from its popup).
+     */
+    fun sheet(only: String? = null) {
         val dialog = Dialog(home)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val box = LinearLayout(home).apply {
             orientation = LinearLayout.VERTICAL
             background = roundRect(0xFF1E2025.toInt(), 28 * d, topOnly = true)
-            setPadding((16 * d).toInt(), (20 * d).toInt(), (16 * d).toInt(), (24 * d).toInt() + q.insetBottomPx)
+            setPadding((16 * d).toInt(), (20 * d).toInt(), (16 * d).toInt(), 0)
         }
-        box.addView(TextView(home).apply { text = "Add a widget"; textSize = 22f; setTextColor(0xFFE3E2E6.toInt()); setPadding((8 * d).toInt(), 0, 0, (16 * d).toInt()) })
-        for (kind in Widgets.kinds) {
-            val probe = Widgets.make(Placed("probe", kind, Layout.PAGE, Span(0, 0, 1, 1)), l.layout) ?: continue
-            val (name, line) = when (kind) {
-                WorldClock.KIND -> "World clock" to "Your time and the cities you keep time with"
-                else -> "Photos" to "One photo, or an album that changes each time you see its page"
+        box.addView(TextView(home).apply { text = "Add a widget"; textSize = 22f; setTextColor(0xFFE3E2E6.toInt()); setPadding((8 * d).toInt(), 0, 0, (12 * d).toInt()) })
+        val search = android.widget.EditText(home).apply {
+            hint = "Search widgets"; setHintTextColor(0xFFC4C7CE.toInt()); setTextColor(0xFFE3E2E6.toInt()); textSize = 16f; isSingleLine = true
+            background = roundRect(0xFF2A2C31.toInt(), 24 * d); setPadding((20 * d).toInt(), 0, (20 * d).toInt(), 0)
+        }
+        box.addView(search, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (48 * d).toInt()).apply { bottomMargin = (12 * d).toInt() })
+        val list = LinearLayout(home).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, (24 * d).toInt() + q.insetBottomPx)
+            layoutTransition = android.animation.LayoutTransition().apply { setDuration(150) }
+        }
+        box.addView(android.widget.ScrollView(home).apply { addView(list) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        // dlauncher's own, open.
+        val ours = LinearLayout(home).apply { orientation = LinearLayout.VERTICAL }
+        if (only == null) {
+            ours.addView(header(null, "dlauncher", "${Widgets.kinds.size} widgets") {})
+            for (kind in Widgets.kinds) ours.addView(ourCard(kind) { dialog.dismiss(); add(kind) })
+            list.addView(ours)
+        }
+        // Each app: a header, and its cards made on first open.
+        class Row(val g: Group, val head: View, val cards: LinearLayout)
+        val rows = ArrayList<Row>()
+        var open: Row? = null
+        fun showCards(r: Row, on: Boolean) {
+            if (on && r.cards.childCount == 0) r.g.infos.forEach { i -> r.cards.addView(appCard(i) { dialog.dismiss(); addApp(i) }) }
+            r.cards.visibility = if (on) View.VISIBLE else View.GONE
+        }
+        for (g in groups(only)) {
+            val cards = LinearLayout(home).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+            val holder = arrayOfNulls<Row>(1)
+            val head = header(g.icon, g.name, "${g.infos.size} ${if (g.infos.size == 1) "widget" else "widgets"}") {
+                val r = holder[0]!!
+                val was = open
+                was?.let { showCards(it, false) }
+                open = if (was === r) null else r.also { showCards(it, true) }
             }
-            box.addView(LinearLayout(home).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                background = roundRect(0xFF2A2C31.toInt(), 20 * d)
-                setPadding((12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt())
-                addView(preview(kind), LinearLayout.LayoutParams((96 * d).toInt(), (72 * d).toInt()))
-                addView(LinearLayout(home).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding((16 * d).toInt(), 0, 0, 0)
-                    addView(TextView(home).apply { text = name; textSize = 16f; setTextColor(0xFFE3E2E6.toInt()) })
-                    addView(TextView(home).apply { text = line; textSize = 13f; setTextColor(0xFFC4C7CE.toInt()); setPadding(0, (2 * d).toInt(), 0, (8 * d).toInt()) })
-                    addView(LinearLayout(home).apply {
-                        probe.sizes.forEach { s ->
-                            addView(TextView(home).apply {
-                                text = s.toString(); textSize = 12f; setTextColor(0xFFC4C7CE.toInt()); gravity = Gravity.CENTER
-                                background = roundRect(0, 8 * d).apply { setStroke(d.toInt().coerceAtLeast(1), 0xFF8E9099.toInt()) }
-                                setPadding((8 * d).toInt(), (2 * d).toInt(), (8 * d).toInt(), (2 * d).toInt())
-                            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * d).toInt() })
-                        }
-                    })
-                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                setOnClickListener { dialog.dismiss(); add(kind) }
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (12 * d).toInt() })
+            val r = Row(g, head, cards)
+            holder[0] = r
+            rows += r
+            list.addView(head); list.addView(cards)
         }
+        if (only != null) rows.forEach { showCards(it, true) }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(e: android.text.Editable?) {
+                val t = e?.toString().orEmpty().trim().lowercase()
+                ours.visibility = if (t.isEmpty() || "dlauncher world clock photos".contains(t)) View.VISIBLE else View.GONE
+                for (r in rows) {
+                    val match = t.isEmpty() || r.g.name.lowercase().contains(t) || r.g.infos.any { it.loadLabel(home.packageManager).lowercase().contains(t) }
+                    r.head.visibility = if (match) View.VISIBLE else View.GONE
+                    // While searching, every match is open; cleared, they close again.
+                    showCards(r, match && (t.isNotEmpty() || r === open || only != null))
+                }
+            }
+        })
         dialog.setContentView(box)
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
-            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, (home.resources.displayMetrics.heightPixels * 0.85f).toInt())
             setGravity(Gravity.BOTTOM)
+            setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN or android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         dialog.show()
+    }
+
+    /** An app's row: 40 dp icon, its name, and how many widgets it has. */
+    private fun header(icon: android.graphics.drawable.Drawable?, name: String, count: String, tap: () -> Unit) = LinearLayout(home).apply {
+        gravity = Gravity.CENTER_VERTICAL; minimumHeight = (56 * d).toInt()
+        setPadding((8 * d).toInt(), (4 * d).toInt(), (8 * d).toInt(), (4 * d).toInt())
+        addView(ImageView(home).apply { if (icon != null) setImageDrawable(icon) else setImageResource(R.drawable.ic_widgets) }, LinearLayout.LayoutParams((40 * d).toInt(), (40 * d).toInt()))
+        addView(TextView(home).apply { text = name; textSize = 16f; setTextColor(0xFFE3E2E6.toInt()); setPadding((16 * d).toInt(), 0, 0, 0) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(TextView(home).apply { text = count; textSize = 13f; setTextColor(0xFFC4C7CE.toInt()) })
+        setOnClickListener { tap() }
+    }
+
+    private fun chip(text: String) = TextView(home).apply {
+        this.text = text; textSize = 12f; setTextColor(0xFFC4C7CE.toInt()); gravity = Gravity.CENTER
+        background = roundRect(0, 8 * d).apply { setStroke(d.toInt().coerceAtLeast(1), 0xFF8E9099.toInt()) }
+        setPadding((8 * d).toInt(), (2 * d).toInt(), (8 * d).toInt(), (2 * d).toInt())
+    }
+
+    private fun card(preview: View, name: String, line: String?, chips: List<String>, tap: () -> Unit) = LinearLayout(home).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        background = roundRect(0xFF2A2C31.toInt(), 20 * d)
+        setPadding((12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt())
+        addView(preview, LinearLayout.LayoutParams((112 * d).toInt(), (84 * d).toInt()))
+        addView(LinearLayout(home).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((16 * d).toInt(), 0, 0, 0)
+            addView(TextView(home).apply { text = name; textSize = 16f; setTextColor(0xFFE3E2E6.toInt()) })
+            if (!line.isNullOrBlank()) addView(TextView(home).apply { text = line; textSize = 13f; setTextColor(0xFFC4C7CE.toInt()); setPadding(0, (2 * d).toInt(), 0, 0) })
+            addView(LinearLayout(home).apply {
+                setPadding(0, (8 * d).toInt(), 0, 0)
+                chips.forEach { addView(chip(it), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * d).toInt() }) }
+            })
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        setOnClickListener { tap() }
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (8 * d).toInt() }
+    }
+
+    private fun ourCard(kind: String, tap: () -> Unit): View {
+        val probe = Widgets.make(Placed("probe", kind, Layout.PAGE, Span(0, 0, 1, 1)), l.layout)!!
+        val (name, line) = when (kind) {
+            WorldClock.KIND -> "World clock" to "Your time and the cities you keep time with"
+            else -> "Photos" to "One photo, or an album that changes each time you see its page"
+        }
+        return card(preview(kind), name, line, probe.sizes.map { it.toString() }, tap)
+    }
+
+    /** An app widget's card: its preview layout (Android 12 and up), else its preview image, else the app's icon. */
+    private fun appCard(i: android.appwidget.AppWidgetProviderInfo, tap: () -> Unit): View {
+        val pm = home.packageManager
+        val box = android.widget.FrameLayout(home).apply { background = roundRect(0xFF33363C.toInt(), 12 * d); clipToOutline = true }
+        val shown: View? = (if (android.os.Build.VERSION.SDK_INT >= 31 && i.previewLayout != 0) try {
+            android.widget.RemoteViews(i.provider.packageName, i.previewLayout).apply(home, box)
+        } catch (_: Exception) { null } else null)
+            ?: i.loadPreviewImage(home, 0)?.let { ImageView(home).apply { setImageDrawable(it); scaleType = ImageView.ScaleType.FIT_CENTER } }
+        box.addView(shown ?: ImageView(home).apply { setImageDrawable(i.loadIcon(home, 0)); scaleType = ImageView.ScaleType.CENTER_INSIDE },
+            android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val line = if (android.os.Build.VERSION.SDK_INT >= 31) i.loadDescription(home)?.toString() else null
+        return card(box, i.loadLabel(pm), line, listOf(AppWidget.sizingOf(i, home).default.toString()), tap)
+    }
+
+    /**
+     * Places an app widget (widgets.md, Placing): the "Allow dlauncher to create widgets" screen
+     * the first time for each provider, then its configure screen if it has one. A refusal or a
+     * cancel places nothing and frees the id.
+     */
+    fun addApp(i: android.appwidget.AppWidgetProviderInfo) {
+        val host = l.widgetHost
+        val id = host.allocateAppWidgetId()
+        AppWidget.pending += id
+        val give = { host.deleteAppWidgetId(id); AppWidget.pending -= id }
+        if (android.appwidget.AppWidgetManager.getInstance(home).bindAppWidgetIdIfAllowed(id, i.profile, i.provider, null)) return configure(id, i, give)
+        val ask = android.content.Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_BIND)
+            .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, i.provider)
+            .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, i.profile)
+        try {
+            @Suppress("DEPRECATION")
+            home.startActivityForResult(ask, Results.expect { res, _ -> if (res == android.app.Activity.RESULT_OK) configure(id, i, give) else give() })
+        } catch (_: Exception) { give() }
+    }
+
+    private fun configure(id: Int, i: android.appwidget.AppWidgetProviderInfo, give: () -> Unit) {
+        val optional = android.os.Build.VERSION.SDK_INT >= 31 &&
+            i.widgetFeatures and android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL != 0
+        if (i.configure == null || optional) return placeApp(id, i)
+        try {
+            // Works across profiles, unlike starting the configure activity ourselves.
+            l.widgetHost.startAppWidgetConfigureActivityForResult(home, id, 0,
+                Results.expect { res, _ -> if (res == android.app.Activity.RESULT_OK) placeApp(id, i) else give() }, null)
+        } catch (_: Exception) { give() }
+    }
+
+    private fun placeApp(id: Int, i: android.appwidget.AppWidgetProviderInfo) {
+        AppWidget.pending -= id
+        place(AppWidget.KIND, AppWidget.sizingOf(i, home).default, AppWidget.state(id, i, home)) { p -> select(p.id) }
     }
 
     /** A small picture of the widget for its card: the clock with the time now, Photos with its glyph. */
@@ -260,31 +404,35 @@ class WidgetHost(private val q: QuickView, private val home: HomeActivity) {
         background = roundRect(0xFF4A3A63.toInt(), 16 * d)
     }
 
-    /**
-     * Puts a [kind] widget on the centred page at its default size, in the first free area, top
-     * left first; if none fits, on a new page after it. Then that page comes into view with the
-     * widget selected, and a widget that needs a choice asks for it.
-     */
+    /** Adds one of ours; a widget that needs a choice asks for it once it is placed. */
     fun add(kind: String) {
         val probe = Widgets.make(Placed("probe", kind, Layout.PAGE, Span(0, 0, 1, 1)), l.layout) ?: return
+        val state = if (kind == WorldClock.KIND) WorldClock.emptyState() else Photos.emptyState()
+        // Its choice opens over home, which deselects it; it is selected again on the way back.
+        place(kind, probe.defaultSize, state) { p -> select(p.id); reselect = p.id; live[p.id]?.widget?.settings(home) }
+    }
+
+    /**
+     * Puts a widget of [size] on the centred page, in the first free area, top left first; if none
+     * fits, on a new page after it. Then that page comes into view and [then] runs.
+     */
+    private fun place(kind: String, size: Size, state: org.json.JSONObject, then: (Placed) -> Unit) {
         val cur = q.currentPage()
-        val w = probe.defaultSize.w.coerceAtMost(cols())
+        val w = size.w.coerceAtMost(cols())
         var page = cur
-        var span = cur?.let { WidgetGeometry.firstFit(taken(it, null), cols(), rows(it), w, probe.defaultSize.h) }
+        var span = cur?.let { WidgetGeometry.firstFit(taken(it, null), cols(), rows(it), w, size.h) }
         if (page == null || span == null) {
             val order = l.layout.pageOrder()
             val n = l.layout.newPageName()
             val at = cur?.let { order.indexOf(it) + 1 } ?: order.size
             l.layout.setPageOrder(order.toMutableList().apply { add(at, n) })
             page = n
-            span = Span(0, 0, w, probe.defaultSize.h.coerceAtMost(rows(n)))
+            span = Span(0, 0, w, size.h.coerceAtMost(rows(n)))
         }
-        val state = if (kind == WorldClock.KIND) WorldClock.emptyState() else Photos.emptyState()
         val p = Placed(Placed.newId(), kind, page, span, state = state)
         l.layout.putWidget(p)
         q.showPageNamed(page)
-        // Its choice opens over home, which deselects it; it is selected again on the way back.
-        q.postDelayed({ select(p.id); reselect = p.id; live[p.id]?.widget?.settings(home) }, 320)
+        q.postDelayed({ then(p) }, 320)
     }
 
     private var reselect: String? = null

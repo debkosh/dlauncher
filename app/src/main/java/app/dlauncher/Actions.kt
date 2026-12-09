@@ -42,6 +42,10 @@ object Actions {
         showFor(home, cell, key, place, index, container)
     }
 
+    private fun hasWidgets(home: HomeActivity, pkg: String) = try {
+        android.appwidget.AppWidgetManager.getInstance(home).getInstalledProvidersForPackage(pkg, null).isNotEmpty()
+    } catch (_: Exception) { false }
+
     fun showFor(home: HomeActivity, anchor: View, key: String, place: Place, index: Int, container: String? = null) {
         anchor.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         val l = home.l
@@ -80,6 +84,7 @@ object Actions {
         acts += Act(R.drawable.ic_edit, "Rename") { rename(home, key, app?.label ?: pkg) }
         if (layout.surface == "calm" || layout.paused(key))
             acts += Act(R.drawable.ic_pause, if (layout.paused(key)) "No pause" else "Pause") { layout.setFlag(key, "pause", !layout.paused(key)) }
+        if (layout.surface != "calm" && hasWidgets(home, pkg)) acts += Act(R.drawable.ic_widgets, "Widgets") { home.root.widgetsOf(pkg) }
         if (app != null) {
             acts += Act(R.drawable.ic_info, "Info") { l.catalog.appInfo(app) }
             acts += Act(R.drawable.ic_delete, "Uninstall") { home.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg"))) }
