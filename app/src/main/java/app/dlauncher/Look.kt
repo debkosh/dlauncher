@@ -7,8 +7,9 @@ import org.json.JSONObject
  * prefs as `wallpaperLook`, so they sync with the rest of his setup.
  *
  * - `seed` makes the shapes and the palette; Shuffle picks a new one.
- * - `picks`: up to two colours he chose, "#rrggbb" or a hue in degrees; gulal's scene(5)
- *   makes the rest in harmony. None: the seed's own fluent palette. (Not the phone's accent:
+ * - `picks`: up to two colours he kept, "#rrggbb" or a hue in degrees, each in its chip's slot
+ *   (`slots`); gulal's scene(5) makes the rest in harmony. None: the seed's own fluent palette,
+ *   leaned towards `hue` when he moved the Hue slider. (Not the phone's accent:
  *   Android takes its accent from the wallpaper, so following it would chase our own tail.)
  * - `scheme`: "auto" follows the phone's dark theme, "light", "dark", or "daynight", dark
  *   while the sun is down.
@@ -21,6 +22,8 @@ data class Look(
     val scene: String,
     val seed: String,
     val picks: List<String> = emptyList(),
+    val slots: List<Int> = picks.indices.toList(),
+    val hue: Double? = null,
     val scheme: String = "auto",
     val hour: Double? = null,
     val values: Map<String, Double> = emptyMap(),
@@ -31,7 +34,8 @@ data class Look(
 ) {
     fun toJson(): String = JSONObject().apply {
         put("scene", scene); put("seed", seed); put("scheme", scheme)
-        if (picks.isNotEmpty()) put("picks", org.json.JSONArray(picks))
+        if (picks.isNotEmpty()) { put("picks", org.json.JSONArray(picks)); put("slots", org.json.JSONArray(slots)) }
+        hue?.let { put("hue", it) }
         hour?.let { put("hour", it) }
         put("values", JSONObject().apply { values.forEach { (k, v) -> put(k, v) } })
         put("start", start); put("zoom", zoom); put("dim", dim); put("blur", blur)
@@ -55,11 +59,29 @@ data class Look(
         return Sky(cal.timeInMillis, zone)
     }
 
-    /** gulal's environment and the scene's five colours: from his picks, else the seed's fluent palette. */
+    /**
+     * gulal's environment and the scene's five colours: his kept colours in their slots and
+     * gulal's harmony in the others, else the seed's fluent palette.
+     */
     fun palette(dark: Boolean): Pair<Gulal, List<Gulal.Colour>> {
+        if (picks.isEmpty()) {
+            val g = Gulal(seed, scheme = if (dark) "dark" else "light", accent = hue?.let { Gulal.hexOf(Gulal.oklch(0.6, 0.12, it)) })
+            return g to g.fluent(5, arc = 110.0)
+        }
         val g = Gulal(seed, scheme = if (dark) "dark" else "light")
-        if (picks.isEmpty()) return g to g.fluent(5, arc = 110.0)
-        return g to g.scene(5, picks.map { if (it.startsWith("#")) it else it.toDouble() })
+        val made = g.scene(5, picks.map { if (it.startsWith("#")) it else it.toDouble() })
+        val out = arrayOfNulls<Gulal.Colour>(5)
+        picks.indices.forEach { out[slots[it]] = made[it] }
+        val rest = made.drop(picks.size).iterator()
+        for (i in out.indices) if (out[i] == null) out[i] = rest.next()
+        return g to out.map { it!! }
+    }
+
+    /** Keeps the colour in chip `i`, or lets it go if kept; a third keep lets go of the oldest. */
+    fun keep(i: Int, hex: String): Look {
+        val k = slots.indexOf(i)
+        if (k >= 0) return copy(picks = picks.filterIndexed { j, _ -> j != k }, slots = slots.filterIndexed { j, _ -> j != k })
+        return copy(picks = (picks + hex).takeLast(2), slots = (slots + i).takeLast(2))
     }
 
     companion object {
@@ -69,6 +91,8 @@ data class Look(
             Look(
                 o.getString("scene"), o.getString("seed"),
                 o.optJSONArray("picks")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
+                o.optJSONArray("slots")?.let { a -> List(a.length()) { a.getInt(it) } } ?: o.optJSONArray("picks")?.let { List(it.length()) { i -> i } }.orEmpty(),
+                if (o.has("hue")) o.getDouble("hue") else null,
                 o.optString("scheme", "auto"),
                 if (o.has("hour")) o.getDouble("hour") else null,
                 v?.keys()?.asSequence()?.associateWith { v.getDouble(it) }.orEmpty(),

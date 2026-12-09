@@ -125,13 +125,26 @@ class CustomiseActivity : Activity() {
                 addView(chip, LinearLayout.LayoutParams(k.px(32), k.px(32)).apply { marginEnd = k.px(8) })
             }
             addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-            addView(k.textButton("Shuffle") { update(look.copy(seed = newSeed(), picks = file.picks)) })
+            // Shuffle never touches kept colours: new shapes, and new colours in the other slots
+            // when nothing is kept (gulal makes the others from the kept ones, with no draw)
+            addView(k.textButton("Shuffle") { update(look.copy(seed = newSeed())) })
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(56)))
-        col.addView(k.text("Tap one or two to keep them; the rest follow.", 13f, p.variant).apply { setPadding(k.px(56), 0, k.px(16), 0) })
+        val hint = k.text("", 13f, p.variant).apply { setPadding(k.px(56), 0, k.px(16), 0) }
+        val sceneColours = k.textButton("Scene colours") {
+            update(look.copy(picks = file.picks, slots = file.picks.indices.toList()))
+        }
+        col.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(hint, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(sceneColours)
+        })
+        refresh += {
+            hint.text = if (l.layout.pref("wallpaperKeptOnce", false)) "Kept colours stay when you shuffle" else "Tap a colour to keep it"
+            sceneColours.visibility = if (file.picks.isNotEmpty() && (look.picks != file.picks || look.slots != file.picks.indices.toList())) View.VISIBLE else View.GONE
+        }
         col.addView(slider("Hue", { hueNow() / 360 }, { "%.0f°".format(hueNow()) }) {
-            // the first pick follows the slider, as a hue
-            val h = "%.0f".format(java.util.Locale.ROOT, it * 360.0)
-            update(look.copy(picks = listOf(h) + look.picks.drop(1)))
+            if (look.picks.isEmpty()) update(look.copy(hue = it * 360.0)) // nothing kept: the whole palette leans
+            else update(look.copy(picks = listOf("%.0f".format(java.util.Locale.ROOT, it * 360.0)) + look.picks.drop(1))) // the first kept colour turns
         })
         col.addView(k.row(null, "Light or dark", null, Segmented(k, listOf("auto", "light", "dark", "daynight"), look.scheme, widthDp = 72,
             label = { when (it) { "auto" -> "Auto"; "light" -> "Light"; "dark" -> "Dark"; else -> "By the sun" } }) { update(look.copy(scheme = it)) }))
@@ -199,17 +212,19 @@ class CustomiseActivity : Activity() {
         }
     }
 
-    private fun hueNow(): Double = look.palette(dark()).second[0].hue
+    private fun hueNow(): Double {
+        val pal = look.palette(dark()).second
+        return if (look.picks.isEmpty()) look.hue ?: pal[0].hue else pal[look.slots[0]].hue
+    }
 
-    /** Tapping a chip keeps its colour as a pick (up to two, the older one giving way), or lets it go. */
+    /** Tapping a chip keeps its colour in its slot, or lets it go; a third lets go of the oldest. */
     private fun pin(i: Int) {
         val hex = Gulal.hexOf(look.palette(dark()).second[i].rgb)
-        val picks = when {
-            i < look.picks.size -> look.picks.filterIndexed { k, _ -> k != i }
-            else -> (look.picks + hex).takeLast(2)
-        }
-        update(look.copy(picks = picks))
+        if (!l.layout.pref("wallpaperKeptOnce", false)) l.layout.setPref("wallpaperKeptOnce", true)
+        update(look.keep(i, hex))
     }
+
+    private val shown = IntArray(5) { -1 }
 
     private fun sky() = look.sky(System.currentTimeMillis(), TimeZone.getDefault())
     private fun dark() = look.dark(SceneWallpaper.phoneDark(this), sky())
@@ -224,12 +239,16 @@ class CustomiseActivity : Activity() {
         refresh.forEach { it() }
         val pal = look.palette(dark()).second
         chips.forEachIndexed { i, v ->
+            val kept = i in look.slots
             v.background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xff000000.toInt() or pal[i].rgb)
-                // his picks come first and wear a ring
-                if (i < look.picks.size) setStroke(k.px(3), p.onSurface)
+                // kept ones wear a ring and stay in their slot
+                if (kept) setStroke(k.px(3), p.onSurface)
             }
-            v.contentDescription = if (i < look.picks.size) "Kept colour ${i + 1}" else "Colour ${i + 1}"
+            // a slot whose colour changed fades in; nothing moves under his finger
+            if (shown[i] != -1 && shown[i] != pal[i].rgb && !kept) { v.alpha = 0f; v.animate().alpha(1f).setDuration(150).start() }
+            shown[i] = pal[i].rgb
+            v.contentDescription = if (kept) "Kept colour ${i + 1}" else "Colour ${i + 1}"
         }
         strip.invalidate(); preview.invalidate()
         val ask = ++asked

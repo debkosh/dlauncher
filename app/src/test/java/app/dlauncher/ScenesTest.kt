@@ -97,6 +97,21 @@ class ScenesTest {
         val l = Look("ranges", "abc", picks = listOf("210", "#3f6b4a"), scheme = "daynight", hour = 18.5, values = mapOf("ridges" to 5.0), start = 0.3, zoom = 1.4, dim = 0.2, blur = 0.5)
         assertEquals(l, Look.parse(l.toJson()))
         assertNull(Look.parse(""))
+        assertEquals(Look("x", "s", hue = 40.0), Look.parse(Look("x", "s", hue = 40.0).toJson()))
+    }
+
+    /** Kept colours stay in their chip's slot; a third keep lets go of the oldest; tapping a kept one lets it go. */
+    @Test
+    fun keptColoursStayInTheirSlots() {
+        var l = Look("x", "s").keep(3, "#3f6b4a")
+        assertEquals("#3f6b4a", Gulal.hexOf(l.palette(false).second[3].rgb))
+        l = l.keep(1, "#a7c48a")
+        assertEquals("#a7c48a", Gulal.hexOf(l.palette(false).second[1].rgb))
+        assertEquals("#3f6b4a", Gulal.hexOf(l.palette(false).second[3].rgb))
+        l = l.keep(0, "#f5a623")
+        assertEquals(listOf(1, 0), l.slots)
+        assertEquals(listOf("#a7c48a", "#f5a623"), l.picks)
+        assertEquals(Look("x", "s", picks = listOf("#f5a623"), slots = listOf(0)), l.keep(1, "#a7c48a"))
     }
 
     @Test
