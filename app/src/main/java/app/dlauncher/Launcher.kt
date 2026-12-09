@@ -44,7 +44,7 @@ class Launcher : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        store = Store(File(filesDir, "layout.json"))
+        store = Store(this)
         layout = Layout(store)
         usage = Usage(this)
         icons = Icons(this, executor)

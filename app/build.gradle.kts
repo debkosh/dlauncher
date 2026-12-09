@@ -96,6 +96,7 @@ tasks.named("preBuild") { dependsOn(amaritProjectFile) }
 
 dependencies {
     implementation("com.github.debkosh:amarit:v0.16.0") // update prompts from releases.json
+    implementation("com.github.debkosh.synckosh:synckosh-android:97e0a5a") // the layout's items, and sync later
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303") // the real org.json, for JSON-using code under JVM tests
 }
