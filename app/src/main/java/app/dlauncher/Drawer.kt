@@ -134,8 +134,10 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
         list.setOnScrollListener(object : AbsListView.OnScrollListener {
             override fun onScrollStateChanged(v: AbsListView, s: Int) {
                 if (s == AbsListView.OnScrollListener.SCROLL_STATE_TOUCH_SCROLL) hideKeyboard()
+                state = s; if (s == AbsListView.OnScrollListener.SCROLL_STATE_IDLE) flingToClose = false
             }
-            override fun onScroll(v: AbsListView, a: Int, b: Int, c: Int) {}
+            private var state = 0
+            override fun onScroll(v: AbsListView, a: Int, b: Int, c: Int) { flingReachedTop(state) }
         })
         listWrap.addView(list, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         listWrap.clipChildren = false // the letter bubble draws to the left of the strip
@@ -253,8 +255,15 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                swipe.down(e); closing = false
+                swipe.down(e); closing = false; flingToClose = false
                 listAtTopOnDown = !list.canScrollVertically(-1) && !inStrip(e)
+            }
+            // A flick down on a scrolled list scrolls it; if the fling is still moving when it
+            // reaches the top, it carries on into closing the drawer.
+            MotionEvent.ACTION_UP -> {
+                flingToClose = swipe.axis == Swipe.VERTICAL && swipe.dy > 0 && !inStrip(e) &&
+                    swipe.velocityY(e) > Swipe.CLOSE_FLING_DP
+                swipe.end()
             }
             MotionEvent.ACTION_MOVE -> {
                 swipe.move(e)
@@ -271,6 +280,15 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
     }
 
     private var closeBase = 0f
+    private var flingToClose = false
+
+    /** Called as the list scrolls: a downward fling that hits the top closes the drawer. */
+    private fun flingReachedTop(state: Int) {
+        if (flingToClose && state == AbsListView.OnScrollListener.SCROLL_STATE_FLING && !list.canScrollVertically(-1)) {
+            flingToClose = false
+            home.root.drawerReleased(0f, Swipe.CLOSE_FLING_DP + 1)
+        }
+    }
 
     private fun inStrip(e: MotionEvent) = strip.visibility == VISIBLE && e.x >= width - strip.width
 

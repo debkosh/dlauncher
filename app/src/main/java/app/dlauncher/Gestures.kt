@@ -62,12 +62,12 @@ class Swipe(context: Context) {
     companion object {
         const val HORIZONTAL = 1
         const val VERTICAL = 2
-        /** Drawer open and close (docs/ux/drawer.md). */
-        const val DRAWER_FLING_DP = 1000f
+        /** Drawer open and close (principles.md §3): one flick speed both ways. */
+        const val DRAWER_FLING_DP = 500f
         const val DRAWER_COMMIT = 0.25f
-        /** Closing the drawer: a pull of 72 dp, or a flick of 300 dp/s. */
+        /** Closing the drawer: a pull of 72 dp, or a flick of 500 dp/s. */
         const val CLOSE_DP = 72f
-        const val CLOSE_FLING_DP = 300f
+        const val CLOSE_FLING_DP = 500f
         /** Dock row and other short panels (docs/ux/home-quick.md). */
         const val PANEL_FLING_DP = 500f
         const val SETTLE_MS = 200L
