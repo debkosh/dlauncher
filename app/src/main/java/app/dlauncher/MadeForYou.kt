@@ -55,7 +55,7 @@ object MadeForYou {
                 col.addView(this)
             }
             val chosen = ours && saved?.scene == f.id
-            val look = saved?.takeIf { it.scene == f.id } ?: Look(f.id, saved?.seed ?: "dlauncher", hue = saved?.hue,
+            val look = saved?.takeIf { it.scene == f.id } ?: Look(f.id, saved?.seed ?: "dlauncher", picks = f.picks.ifEmpty { saved?.picks.orEmpty() },
                 values = f.options.associate { it.id to it.value })
             val img = ImageView(a).apply {
                 scaleType = ImageView.ScaleType.FIT_XY

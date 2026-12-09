@@ -94,7 +94,7 @@ class ScenesTest {
 
     @Test
     fun lookRoundTrips() {
-        val l = Look("ranges", "abc", hue = 210.0, scheme = "daynight", hour = 18.5, values = mapOf("ridges" to 5.0), start = 0.3, zoom = 1.4, dim = 0.2, blur = 0.5)
+        val l = Look("ranges", "abc", picks = listOf("210", "#3f6b4a"), scheme = "daynight", hour = 18.5, values = mapOf("ridges" to 5.0), start = 0.3, zoom = 1.4, dim = 0.2, blur = 0.5)
         assertEquals(l, Look.parse(l.toJson()))
         assertNull(Look.parse(""))
     }

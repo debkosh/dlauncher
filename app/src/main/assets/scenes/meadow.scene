@@ -1,0 +1,10 @@
+<!-- Green rolling meadows with a few round trees. -->
+<scene name="Meadow" order="4" picks="#6f9a56 #c9d98a">
+  <option id="hills" label="Hills" min="2" max="4" value="3"/>
+
+  <sky top="c3 -2.5" bottom="c3 +2.5 from sky.top" horizon="58"/>
+  <ridge y="56" amp="1.5" scale="30" octaves="2" swell="3" len="rand(70, 110)"
+         trees="round" treeSize="3" cover="0.35" fill="c0 -1.5 from sky" haze="0.35" depth="14"/>
+  <ridge repeat="hills" y="64 .. 82" amp="2" scale="30" octaves="2" gain="0.4" swell="5 .. 4" len="rand(55, 85)"
+         trees="round" treeSize="4 .. 7" cover="0.45" fill="c0 -2.5 .. -4.5 from sky" haze="0.15" depth="20" shadow="0.06" shadowLen="3"/>
+</scene>

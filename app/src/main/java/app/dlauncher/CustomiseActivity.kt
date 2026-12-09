@@ -61,7 +61,7 @@ class CustomiseActivity : Activity() {
         file = SceneLibrary.get(this, id) ?: SceneLibrary.all(this).first()
         look = savedInstanceState?.getString("look")?.let { Look.parse(it) }
             ?: saved?.takeIf { it.scene == file.id }
-            ?: Look(file.id, newSeed(), values = file.options.associate { it.id to it.value })
+            ?: Look(file.id, newSeed(), picks = file.picks, values = file.options.associate { it.id to it.value })
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
             View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or (if (p.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
@@ -118,15 +118,21 @@ class CustomiseActivity : Activity() {
         col.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(k.px(56), 0, k.px(8), 0)
-            repeat(5) {
+            repeat(5) { i ->
                 val chip = View(context)
+                chip.setOnClickListener { pin(i) }
                 chips += chip
                 addView(chip, LinearLayout.LayoutParams(k.px(32), k.px(32)).apply { marginEnd = k.px(8) })
             }
             addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-            addView(k.textButton("Shuffle") { update(look.copy(seed = newSeed(), hue = null)) })
+            addView(k.textButton("Shuffle") { update(look.copy(seed = newSeed(), picks = file.picks)) })
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(56)))
-        col.addView(slider("Hue", { hueNow() / 360 }, { "%.0f°".format(hueNow()) }) { update(look.copy(hue = it * 360.0)) })
+        col.addView(k.text("Tap one or two to keep them; the rest follow.", 13f, p.variant).apply { setPadding(k.px(56), 0, k.px(16), 0) })
+        col.addView(slider("Hue", { hueNow() / 360 }, { "%.0f°".format(hueNow()) }) {
+            // the first pick follows the slider, as a hue
+            val h = "%.0f".format(java.util.Locale.ROOT, it * 360.0)
+            update(look.copy(picks = listOf(h) + look.picks.drop(1)))
+        })
         col.addView(k.row(null, "Light or dark", null, Segmented(k, listOf("auto", "light", "dark", "daynight"), look.scheme, widthDp = 72,
             label = { when (it) { "auto" -> "Auto"; "light" -> "Light"; "dark" -> "Dark"; else -> "By the sun" } }) { update(look.copy(scheme = it)) }))
         col.addView(k.text("Auto follows the phone's dark theme; By the sun is light while the sun is up.", 13f, p.variant).apply { setPadding(k.px(56), 0, k.px(16), k.px(8)) })
@@ -193,7 +199,17 @@ class CustomiseActivity : Activity() {
         }
     }
 
-    private fun hueNow(): Double = look.hue ?: look.palette(dark()).second[0].hue
+    private fun hueNow(): Double = look.palette(dark()).second[0].hue
+
+    /** Tapping a chip keeps its colour as a pick (up to two, the older one giving way), or lets it go. */
+    private fun pin(i: Int) {
+        val hex = Gulal.hexOf(look.palette(dark()).second[i].rgb)
+        val picks = when {
+            i < look.picks.size -> look.picks.filterIndexed { k, _ -> k != i }
+            else -> (look.picks + hex).takeLast(2)
+        }
+        update(look.copy(picks = picks))
+    }
 
     private fun sky() = look.sky(System.currentTimeMillis(), TimeZone.getDefault())
     private fun dark() = look.dark(SceneWallpaper.phoneDark(this), sky())
@@ -207,7 +223,14 @@ class CustomiseActivity : Activity() {
     private fun changed() {
         refresh.forEach { it() }
         val pal = look.palette(dark()).second
-        chips.forEachIndexed { i, v -> v.background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xff000000.toInt() or pal[i].rgb) } }
+        chips.forEachIndexed { i, v ->
+            v.background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xff000000.toInt() or pal[i].rgb)
+                // his picks come first and wear a ring
+                if (i < look.picks.size) setStroke(k.px(3), p.onSurface)
+            }
+            v.contentDescription = if (i < look.picks.size) "Kept colour ${i + 1}" else "Colour ${i + 1}"
+        }
         strip.invalidate(); preview.invalidate()
         val ask = ++asked
         val now = look

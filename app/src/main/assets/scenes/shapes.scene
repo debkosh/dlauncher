@@ -1,5 +1,5 @@
 <!-- Quiet shapes in the Bauhaus way, spread over the three pages with room to breathe. -->
-<scene name="Shapes" order="7">
+<scene name="Shapes" order="9">
   <sky top="c0 away 0.4" bottom="c0 away 1"/>
   <circle cx="8" cy="22" r="9" fill="c1 away 3"/>
   <half cx="20" cy="70" r="11" angle="270" fill="c2 away 4"/>

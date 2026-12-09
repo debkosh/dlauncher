@@ -18,10 +18,12 @@ import kotlin.math.sqrt
  * - `c0` .. `c4`: the palette's colours, `c0 -2` two steps darker than the page, `c1 +3` three
  *   steps lighter, `c0 -2 .. -5 from sky` darker than the element named sky, stepping over repeats.
  * - `c2 away 3`: three steps away from the page, darker in the light scheme and lighter in the dark.
+ * - `#3f6b4a -2`: a fixed colour's hue and chroma, shaded the same way, for things that keep their
+ *   colour whatever the palette (green land, a warm sun).
  * - `mix(a, b, t)`: two colours mixed.
  *
  * Numbers are a value, an option's id, `a .. b` across an element's repeats, or `rand(a, b)`.
- * `when="day|night|light|dark"` shows an element only then; `<sun>` and `<moon>` follow the time
+ * `when="day|night|light|dark"`, or a switch option's id, shows an element only then; `<sun>` and `<moon>` follow the time
  * of day and the moon its phase. `<option>`s are the scene's own choices on the customise screen.
  */
 class SceneFile(val id: String, text: String) {
@@ -36,6 +38,8 @@ class SceneFile(val id: String, text: String) {
     val root: Node = Xml(text).parse()
     val name = root["name"] ?: id
     val order = root["order"]?.toIntOrNull() ?: 99
+    /** The colours the scene starts with (`picks="#3f6b4a #a7c48a"`), before he picks his own. */
+    val picks = root["picks"]?.split(" ")?.filter { it.isNotBlank() }.orEmpty()
     val options = root.children.filter { it.name == "option" }.map { o ->
         val choices = o["choices"]?.split(",")?.map { c -> c.trim().split(":").let { it[0].trim() to it[1].trim().toDouble() } }.orEmpty()
         Option(o["id"]!!, o["label"] ?: o["id"]!!, o["type"] ?: if (choices.isNotEmpty()) "choice" else "range",
@@ -44,7 +48,7 @@ class SceneFile(val id: String, text: String) {
     }
     val elements = root.children.filter { it.name != "option" }
     /** Whether the scene has a sun or moon, so the time-of-day choice means something. */
-    val usesTime = elements.any { it.name == "sun" || it.name == "moon" || it["when"] in setOf("day", "night") }
+    val usesTime = elements.any { e -> e.name == "sun" || e.name == "moon" || e["when"].orEmpty().split(" ").any { it == "day" || it == "night" } }
 
     /**
      * The layers for a w × h picture. `palette` is gulal's fluent colours, `g` the env they came
@@ -81,7 +85,8 @@ class SceneFile(val id: String, text: String) {
             "night" -> !sky.day
             "light" -> !g.dark
             "dark" -> g.dark
-            else -> error("scene $id: when=$w")
+            // a switch the scene offers: shown while it is on
+            else -> (values[w] ?: options.firstOrNull { it.id == w }?.value ?: error("scene $id: when=$w")) > 0
         }
 
         // Values
@@ -116,8 +121,10 @@ class SceneFile(val id: String, text: String) {
             }
             if (v == "page") return g.pageRgb
             named[v]?.let { return it }
-            val m = Regex("""c(\d)\s*(away\s+)?(.*?)(?:\s+from\s+(\S+))?""").matchEntire(v) ?: error("scene $id: not a colour: $s")
-            val c = pal[m.groupValues[1].toInt() % pal.size]
+            val m = Regex("""(c\d|#[0-9a-fA-F]{6})\s*(away\s+)?(.*?)(?:\s+from\s+(\S+))?""").matchEntire(v) ?: error("scene $id: not a colour: $s")
+            val name = m.groupValues[1]
+            // a fixed colour keeps its own hue and chroma; gulal still sets its lightness
+            val c = if (name.startsWith("#")) Gulal.lch(Gulal.parse(name)).let { g.Colour(it[2], it[1], null) } else pal[name[1].digitToInt() % pal.size]
             var steps = m.groupValues[3].trim().takeIf { it.isNotEmpty() }?.let { num(it) } ?: 0.0
             // away: darker in the light scheme, lighter in the dark one
             if (m.groupValues[2].isNotEmpty()) steps = if (g.dark) steps else -steps
@@ -241,11 +248,64 @@ class SceneFile(val id: String, text: String) {
                 base - amp * ((nz - 0.5) * 2).toFloat() - swell * sin(x / len * 2 * PI + ph).toFloat()
             }
             val fill = colour(e["fill"]!!)
+            val round = e["trees"]?.let { trees(e, top, it, fill) }
             val haze = colour(e["hazeTo"] ?: "sky")
             val low = Gulal.mix(fill, haze, e.n("haze", 0.0))
             val mist = e["mist"]?.let { base + num(it).toFloat() * u } ?: Float.NaN
             out += Scenes.Ridge(top, ok(fill), ok(low), e.f("depth", 10.0) * u,
                 shadow = e.f("shadow", 0.0), shadowLen = e.f("shadowLen", 3.0) * u, mistY = mist)
+            if (!round.isNullOrEmpty()) out += Scenes.Shapes(round)
+        }
+
+        /**
+         * Trees standing on a crest, cut into its line: `pine` (narrow cones) or `round` (a dome on a
+         * short trunk), `treeSize` u tall, in woods where the seed's noise passes `cover` (0..1).
+         */
+        fun trees(e: Node, top: FloatArray, kind: String, fill: Int): List<Scenes.Shape> {
+            val shapes = ArrayList<Scenes.Shape>()
+            val leaf = Scenes.Flat(ok(fill))
+            val crest = top.copyOf()
+            val size = e.f("treeSize", 4.0) * u
+            val cover = e.n("cover", 0.5)
+            val k = rng.key + 4099
+            val wood = 30 * u
+            var x = rng.next().toFloat() * size
+            while (x < w) {
+                val dense = Scenes.fbm(k, x / wood.toDouble(), 3)
+                val step = size * (if (kind == "pine") 0.32f else 0.9f) * (0.7f + 0.6f * rng.next().toFloat())
+                if (dense > 1 - cover) {
+                    val th = size * (0.65f + 0.5f * rng.next().toFloat())
+                    val xi = x.toInt().coerceIn(0, w - 1)
+                    val y0 = crest[xi] + 0.6f * u // rooted a little below the crest
+                    if (kind == "pine") {
+                        val hw = th * 0.24f
+                        for (px in max(0, (x - hw).toInt())..min(w - 1, (x + hw).toInt())) {
+                            val t = kotlin.math.abs(px - x) / hw
+                            // three tiers of branches, each wider at its foot
+                            val f = 1 - t
+                            val tier = (f * 3) % 1f
+                            top[px] = min(top[px], y0 - th * (f * 0.92f + 0.08f * tier * f + 0.04f))
+                        }
+                    } else {
+                        // a crown of three soft lobes on a thin trunk, standing on the land
+                        val r = th * 0.34f
+                        val trunk = th - 2 * r
+                        val cx = x
+                        val cy = y0 - trunk - r
+                        val lobes = floatArrayOf(cx, cy, r, cx - r * 0.55f, cy + r * 0.25f, r * 0.7f, cx + r * 0.55f, cy + r * 0.3f, r * 0.68f)
+                        val tw = max(1f, r * 0.12f)
+                        val sdf = { px: Float, py: Float ->
+                            val crown = Scenes.blob(lobes)(px, py)
+                            val qx = kotlin.math.abs(px - cx) - tw
+                            val qy = kotlin.math.abs(py - (y0 + cy) / 2) - (y0 - cy) / 2
+                            min(crown, max(qx, qy))
+                        }
+                        shapes += Scenes.Shape(cx - r * 1.3f, cy - r, cx + r * 1.3f, y0, leaf, 1f, 0.6f, sdf)
+                    }
+                }
+                x += step
+            }
+            return shapes
         }
 
         fun shape(e: Node) {

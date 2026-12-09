@@ -7,7 +7,8 @@ import org.json.JSONObject
  * prefs as `wallpaperLook`, so they sync with the rest of his setup.
  *
  * - `seed` makes the shapes and the palette; Shuffle picks a new one.
- * - `hue` leans the palette towards a hue, or null for the seed's own. (Not the phone's accent:
+ * - `picks`: up to two colours he chose, "#rrggbb" or a hue in degrees; gulal's scene(5)
+ *   makes the rest in harmony. None: the seed's own fluent palette. (Not the phone's accent:
  *   Android takes its accent from the wallpaper, so following it would chase our own tail.)
  * - `scheme`: "auto" follows the phone's dark theme, "light", "dark", or "daynight", dark
  *   while the sun is down.
@@ -19,7 +20,7 @@ import org.json.JSONObject
 data class Look(
     val scene: String,
     val seed: String,
-    val hue: Double? = null,
+    val picks: List<String> = emptyList(),
     val scheme: String = "auto",
     val hour: Double? = null,
     val values: Map<String, Double> = emptyMap(),
@@ -30,7 +31,7 @@ data class Look(
 ) {
     fun toJson(): String = JSONObject().apply {
         put("scene", scene); put("seed", seed); put("scheme", scheme)
-        hue?.let { put("hue", it) }
+        if (picks.isNotEmpty()) put("picks", org.json.JSONArray(picks))
         hour?.let { put("hour", it) }
         put("values", JSONObject().apply { values.forEach { (k, v) -> put(k, v) } })
         put("start", start); put("zoom", zoom); put("dim", dim); put("blur", blur)
@@ -54,11 +55,11 @@ data class Look(
         return Sky(cal.timeInMillis, zone)
     }
 
-    /** gulal's environment and the scene's five colours. */
+    /** gulal's environment and the scene's five colours: from his picks, else the seed's fluent palette. */
     fun palette(dark: Boolean): Pair<Gulal, List<Gulal.Colour>> {
-        val accent = hue?.let { Gulal.hexOf(Gulal.oklch(0.6, 0.12, it)) }
-        val g = Gulal(seed, scheme = if (dark) "dark" else "light", accent = accent)
-        return g to g.fluent(5, arc = 110.0)
+        val g = Gulal(seed, scheme = if (dark) "dark" else "light")
+        if (picks.isEmpty()) return g to g.fluent(5, arc = 110.0)
+        return g to g.scene(5, picks.map { if (it.startsWith("#")) it else it.toDouble() })
     }
 
     companion object {
@@ -67,7 +68,7 @@ data class Look(
             val v = o.optJSONObject("values")
             Look(
                 o.getString("scene"), o.getString("seed"),
-                if (o.has("hue")) o.getDouble("hue") else null,
+                o.optJSONArray("picks")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
                 o.optString("scheme", "auto"),
                 if (o.has("hour")) o.getDouble("hour") else null,
                 v?.keys()?.asSequence()?.associateWith { v.getDouble(it) }.orEmpty(),

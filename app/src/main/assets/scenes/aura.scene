@@ -1,5 +1,5 @@
 <!-- Soft glows of the palette drifting into each other, with film grain. -->
-<scene name="Aura" order="5" grain="5">
+<scene name="Aura" order="7" grain="5">
   <mesh fill="c0 away 0.5" warp="24">
     <blob x="10" y="rand(15, 85)" r="rand(24, 36)" fill="c1 away 3"/>
     <blob x="28" y="rand(15, 85)" r="rand(24, 36)" fill="c2 away 3"/>
