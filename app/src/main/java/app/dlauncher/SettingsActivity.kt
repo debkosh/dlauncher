@@ -24,7 +24,11 @@ import android.widget.ScrollView
  * motion. Every change is a layout-model command and applies at once; there is no Save.
  */
 class SettingsActivity : Activity() {
-    companion object { const val PAGE = "page" }
+    companion object {
+        const val PAGE = "page"
+        private const val SAVE_BACKUP = 1
+        private const val OPEN_BACKUP = 2
+    }
     private lateinit var l: Launcher
     private lateinit var p: Palette
     private lateinit var k: Kit
@@ -695,11 +699,49 @@ class SettingsActivity : Activity() {
                 }
             }
         }
+        // Backup (design.md, "Sync"): the layout's items in one file, which Restore reads on any phone.
+        rows += liveRow(R.drawable.ic_backup, "Back up", { "Saves home, widgets and settings to a file" }) {
+            val name = "dlauncher-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date()) + ".jsonl"
+            try {
+                @Suppress("DEPRECATION")
+                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, name), SAVE_BACKUP)
+            } catch (_: Exception) {}
+        }
+        rows += liveRow(R.drawable.ic_restore, "Restore", { "Puts back home, widgets and settings from a backup" }) {
+            try {
+                @Suppress("DEPRECATION")
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), OPEN_BACKUP)
+            } catch (_: Exception) {}
+        }
         rows += liveRow(R.drawable.ic_info, "Version ${BuildConfig.VERSION_NAME}", { checkStatus ?: lastChecked() }, check)
         rows += liveRow(R.drawable.ic_code, "Source and licence", { "github.com/debkosh/dlauncher, MIT" }) {
             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/debkosh/dlauncher"))) } catch (_: Exception) {}
         }
         return frame("About and updates", null, *rows.toTypedArray())
+    }
+
+    @Deprecated("Activity results, without AndroidX")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data ?: return
+        if (resultCode != RESULT_OK) return
+        when (requestCode) {
+            SAVE_BACKUP -> {
+                val text = l.store.export()
+                val ok = try { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray(Charsets.UTF_8)) }; true } catch (_: Exception) { false }
+                k.snackbar(host, insetBottom, if (ok) "Backed up" else "Couldn't save the backup", null)
+            }
+            OPEN_BACKUP -> {
+                val items = try { contentResolver.openInputStream(uri)!!.use { Store.parse(String(it.readBytes(), Charsets.UTF_8)) } } catch (_: Exception) { emptyList() }
+                if (items.isEmpty()) { k.snackbar(host, insetBottom, "That file isn't a dlauncher backup", null); return }
+                val before = l.store.everything()
+                l.store.replaceAll(items); l.layout.reloaded(); show(null)
+                k.snackbar(host, insetBottom, "Restored home, widgets and settings") {
+                    l.store.replaceAll(before); l.layout.reloaded(); show(null)
+                }
+            }
+        }
     }
 
     private fun lastChecked(): String? {

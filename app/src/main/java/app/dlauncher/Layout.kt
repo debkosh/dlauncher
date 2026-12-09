@@ -19,6 +19,8 @@ class Layout(private val store: Store) {
     fun onChange(l: () -> Unit) { listeners += l }
     fun removeOnChange(l: () -> Unit) { listeners -= l }
     private fun changed() = listeners.forEach { it() }
+    /** Every item may have changed at once (a restore): everyone reads again. */
+    fun reloaded() = changed()
 
     // Slots
 
