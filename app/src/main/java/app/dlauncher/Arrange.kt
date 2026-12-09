@@ -42,3 +42,19 @@ fun overflow(fromDock: Boolean, row: List<String?>, pages: List<Pair<String, Lis
     for ((name, slots) in pages.drop(start)) slots.indexOf(null).takeIf { it >= 0 }?.let { return name to it }
     return null
 }
+
+/**
+ * A page's slots after the grid changes from [oldCols] × [oldRows] to [newCols] × [newRows]
+ * (settings.md): every app keeps its row and column while both still exist; the rest leave, in
+ * reading order, as the second list, for new pages at the end.
+ */
+fun regrid(slots: List<String?>, oldCols: Int, newCols: Int, newRows: Int): Pair<List<String?>, List<String>> {
+    val out = arrayOfNulls<String>(newCols * newRows)
+    val moved = ArrayList<String>()
+    slots.forEachIndexed { i, k ->
+        if (k == null) return@forEachIndexed
+        val r = i / oldCols; val c = i % oldCols
+        if (r < newRows && c < newCols) out[r * newCols + c] = k else moved += k
+    }
+    return out.toList() to moved
+}

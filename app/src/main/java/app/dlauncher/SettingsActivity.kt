@@ -258,38 +258,42 @@ class SettingsActivity : Activity() {
     // Home screen
 
     /**
-     * Columns or rows changed (settings.md): when his pages get fewer cells, the apps past the new
-     * count on each page move, in order, to new pages at the end, never dropped; Undo for 4 s puts
-     * the setting, the pages and every slot back as they were.
+     * Columns, rows or spacing changed (settings.md): every app keeps its row and column while
+     * both still exist; the ones past the new edge move, in reading order, to new pages at the end,
+     * never dropped. Undo for 4 s puts the setting, the pages and every slot back as they were.
      */
     private fun resize(name: String, value: Any) {
         val lay = l.layout
         val oldCols = pref("columns", 0)
         val oldRows = pref("rows", 0)
         val oldSpacing = lay.spacing.key
-        val before = rowsNow() * lay.columns
+        val cols0 = lay.columns; val rows0 = rowsNow()
         set(name, value)
-        val after = rowsNow() * lay.columns
-        if (after >= before) return
+        val cols1 = lay.columns; val rows1 = rowsNow()
+        if (cols1 == cols0 && rows1 == rows0) return
+        val before = cols0 * rows0; val after = cols1 * rows1
         val order = lay.pageOrder()
         val own = lay.ownPageNames()
         val saved = own.associateWith { lay.slots(it, before) }
-        val moved = own.flatMap { n -> saved.getValue(n).drop(after).filterNotNull() }
-        if (moved.isEmpty()) return
-        own.forEach { n -> (after until before).forEach { i -> if (saved.getValue(n)[i] != null) lay.setSlot(n, i, null) } }
+        val moved = ArrayList<String>()
+        own.forEach { n ->
+            val (out, gone) = regrid(saved.getValue(n), cols0, cols1, rows1)
+            moved += gone
+            (0 until maxOf(before, after)).forEach { i -> val k = out.getOrNull(i); if (lay.slot(n, i) != k) lay.setSlot(n, i, k) }
+        }
         val added = ArrayList<String>()
         moved.chunked(after).forEach { chunk ->
             val n = lay.newPageName()
-            (0 until before).forEach { i -> if (lay.slot(n, i) != null) lay.setSlot(n, i, null) }
             chunk.forEachIndexed { i, key -> lay.setSlot(n, i, key) }
             lay.setPageOrder(lay.pageOrder() + n)
             added += n
         }
         changed()
+        if (moved.isEmpty()) return
         val where = if (added.size == 1) "a new page" else "${added.size} new pages"
         k.snackbar(host, insetBottom, "${moved.size} ${if (moved.size == 1) "app" else "apps"} moved to $where") {
             added.forEach { n -> (0 until after).forEach { i -> if (lay.slot(n, i) != null) lay.setSlot(n, i, null) } }
-            saved.forEach { (n, keys) -> keys.forEachIndexed { i, key -> if (lay.slot(n, i) != key) lay.setSlot(n, i, key) } }
+            saved.forEach { (n, keys) -> (0 until maxOf(before, after)).forEach { i -> val k = keys.getOrNull(i); if (lay.slot(n, i) != k) lay.setSlot(n, i, k) } }
             lay.setPageOrder(order)
             lay.setPref("columns", oldCols); lay.setPref("rows", oldRows); lay.setPref("spacing", oldSpacing)
             show(null)
