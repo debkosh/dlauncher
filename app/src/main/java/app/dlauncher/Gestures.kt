@@ -73,3 +73,30 @@ class Swipe(context: Context) {
         const val SETTLE_MS = 200L
     }
 }
+
+/**
+ * A flick down on a scrolled drawer list scrolls it; if the fling is still moving when the list
+ * reaches its top, it carries on into closing the drawer (principles.md §3). Pure, so the
+ * sequence is tested on the JVM. States are AbsListView's: 0 idle, 1 touch scroll, 2 fling.
+ */
+class FlingCarry {
+    private var armed = false
+    private var flinging = false
+
+    fun down() { armed = false }
+
+    /** The finger lifted: armed by a vertical flick down, off the letter strip, fast enough. */
+    fun released(vertical: Boolean, dy: Float, vDp: Float, inStrip: Boolean) {
+        armed = vertical && dy > 0 && !inStrip && vDp > Swipe.CLOSE_FLING_DP
+    }
+
+    fun state(s: Int) { flinging = s == FLING; if (s == IDLE) armed = false }
+
+    /** The list scrolled; true once, when an armed fling reaches the top: close the drawer. */
+    fun scrolled(atTop: Boolean): Boolean {
+        if (armed && flinging && atTop) { armed = false; return true }
+        return false
+    }
+
+    companion object { const val IDLE = 0; const val FLING = 2 }
+}
