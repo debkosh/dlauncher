@@ -1,5 +1,15 @@
 # UX specs
 
+**`principles.md` is the rulebook.** Where any spec below disagrees with it, the principles win. The
+newer specs override the older ones on their topics:
+- `settings.md`: launcher settings.
+- `home-spacing.md`: the home grid, margins and empty space; it overrides home-quick's "rows to fit".
+- `popup.md`: the long-press popup's placement, order and look; it overrides app-actions.
+- `pages-view.md`: the zoomed-out pages; it overrides app-actions' arrange view and the empty-space menu.
+- `drawer-top-bar.md`: the search pill with phone and launcher settings.
+
+Mocks are in `mocks/`, as HTML rendered to PNG at the reference phone's size.
+
 One spec per screen, written in the UX role (`roles/ux.md`) before code. Where the four specs
 disagreed, this is what the build follows:
 
