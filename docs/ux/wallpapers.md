@@ -4,110 +4,179 @@ Sudipta: "we should have a few code generated soothing backgrounds like landscap
 and geometric ones which give options to select the colours you like, which gets powered by
 gulal".
 
-Mocks: `mocks/wallpapers.html`, rendered as:
-- `wp-gallery.png`: the Wallpaper settings page;
-- `wp-edit-hills.png` and `wp-edit-shapes.png`: the colour editor;
-- `wp-all.png`: the six scenes in three gulal palettes.
+And then: "gulal should always be our guide for color choices … that way our wallpapers can
+cleanly switch based on the android color scheme … a standalone framework where we can easily
+create new ones by creating some svg like code and then colors assigned to elements which is
+user controlled in a defined way … the moon position based on time of day and sun in daytime …
+moon shape based on moon cycle".
 
-The scenes in the mock are rough SVG sketches of the idea; the real ones are drawn by code.
+Mocks of the first idea: `mocks/wallpapers.html` and `wp-*.png`. The scenes there are rough
+sketches; the real ones are scene files, drawn by code.
 
 ## The idea
 
-Six scenes, drawn by code at the phone's exact size, so they are always sharp and never a
-download. Each is a recipe of a scene, a seed and a palette. gulal makes the palette, so any
-choice of colours sits well together, and the scene only decides where each colour goes.
-
-They are soothing by rule:
-- few shapes and soft gradients;
-- no text and no faces;
-- nothing bright behind the icons' rows;
-- low contrast between layers, below APCA Lc 30 between neighbours, so the eye rests and the
-  icons stay the brightest thing on screen.
+- A wallpaper is a **scene file**: a few lines in an SVG-like format, in `app/src/main/assets/scenes/`.
+  A new scene is a new file, not new code.
+- **Every colour comes from gulal.** An element names a palette colour and how many lightness
+  steps it sits from the page or from another element. gulal's `shade` makes the tone, so one
+  file draws both the light and the dark scheme, and any palette works in it.
+- **It follows the phone.** Light or dark goes with the phone's dark theme (or his choice), and
+  the sun and moon are where they are now, the moon in its true phase.
+- **Soothing by rule:** few shapes, soft gradients and haze, no text, no motion. Nothing is ever
+  animated; the picture is only redrawn when what it shows changes.
 
 ## Scenes
 
-| Scene | What it is | How the palette is used |
+| Scene | What it is | Its own options |
 |---|---|---|
-| Hills | A sky gradient, a sun or moon low over the middle, and 5 layered ridges | Back ridges mix 65 % towards the sky (haze); front ones mix towards a deep base. |
-| Sky | A tall gradient with soft blurred clouds and a sun glow | Three palette colours make the gradient; the clouds are its lightest tint. |
-| Night | A near-black gradient, about 70 small stars, a moon, and 2 dark ridges | The palette only tints the sky and ridges; the stars stay white. |
-| Dunes | 6 smooth S-curved bands, pale | Each band is a palette colour mixed 50 to 70 % towards white. |
-| Shapes | A Bauhaus grid of circles, quarter circles, half squares and triangles, 3 columns | Palette colours mixed 45 % towards the background, so it stays quiet. In the mock they are louder than they will be. |
-| Waves | 9 stacked wave bands | The palette in order, each band mixed a little more towards the background. |
+| Ranges | Mountain ranges fading into haze, a sun by day, the moon and stars by night | Ranges 3 to 6; Stars none, a few, many |
+| Hills | Soft rolling hills under a wide sky, sun or moon | Hills 2 to 5 |
+| Dunes | Long dunes, one behind another, sun or moon | Dunes 3 to 6 |
+| Sea | A far horizon and swells coming in, sun or moon | Swells 3 to 8 |
+| Aura | Soft glows of the palette drifting into each other, with film grain | none |
+| Contours | A topographic map: faint level lines over a soft wash | Lines few, some, many |
+| Shapes | Quiet Bauhaus shapes over the three pages, with room to breathe | none |
 
-- The seed sets the ridge shapes, the cloud and star positions, and the Shapes grid.
-- Every scene is drawn with dithering of 1 to 2 % noise, so its gradients never band.
-- For **Moves with pages**, scenes are drawn 1.5 times the screen width, so the page slide has room
-  to move. Shapes and Waves repeat sideways, so their wider canvas is seamless.
+Every scene is drawn three screens wide, so pages can slide over it.
+
+## Scene files
+
+```xml
+<scene name="Ranges" order="1">
+  <option id="ridges" label="Ranges" min="3" max="6" value="4"/>
+  <sky top="c0 -3" bottom="c0 +2.5 from sky.top" horizon="55"/>
+  <stars when="night dark" count="40" fill="c1 +9 from sky"/>
+  <sun r="3.4" fill="c1 +3 from sky" glow="0.5" low="50" high="16"/>
+  <moon r="2.8" fill="c1 +9 from sky" glow="0.3"/>
+  <ridge repeat="ridges" y="58 .. 86" amp="5 .. 3" fill="c0 -2 .. -5 from sky" haze="0.5"/>
+</scene>
+```
+
+- **Place:** `x` in percent of the picture's width (three screens), `y` in percent of its height,
+  sizes in u, one percent of the height.
+- **Colour:**
+  - `c0` to `c4` are the palette's five colours (gulal `fluent(5)` over a 110° arc).
+  - `c0 -2` is two steps darker than the page, `c1 +3` three steps lighter.
+  - `from sky` steps from another element instead (`sky` is the sky's horizon, `sky.top` its top).
+  - `c2 away 3` is three steps away from the page: darker on light, lighter on dark.
+  - `mix(a, b, t)` mixes two colours.
+- **Numbers:** a value, an option's id, `a .. b` across an element's repeats, or `rand(a, b)` from
+  the seed.
+- **When:** `when="day"`, `night`, `light`, `dark` or several together (`night dark`).
+- **Elements:**
+  - `sky`: a vertical gradient;
+  - `glow`: a soft light;
+  - `sun` and `moon`: on an arc by the time, the moon shaped by its phase;
+  - `stars`;
+  - `ridge`: land or water under a noise line, with haze and swell;
+  - `circle`, `half`, `ellipse`, `rect`;
+  - `mesh` with `blob`s: a soft mesh gradient;
+  - `contours`.
+- **Options:** `<option>` declares the scene's own choices: a range, named choices or a switch.
+  The customise screen builds its controls from them.
+
+## Bound to the time
+
+- **Sun:** it rises at the left of its path and sets at the right, highest at solar noon. Sunrise
+  and sunset come from the date at a latitude of 25°, so no location is asked for.
+- **Moon:** its phase counts synodic months (29.53 days) from a known new moon. It crosses the
+  sky about phase × 24.8 hours after the sun, so a full moon is up at midnight and a thin crescent
+  near sunset. The lit part is cut by the terminator: waxing is lit on the right, waning on the left.
+- **Day and night:** `when="day"` while the sun is up. The scheme **Sun** is light by day and dark
+  by night.
 
 ## Where it lives
 
 Settings, Wallpaper section (`settings.md`), top to bottom:
-1. **Now:** a 150 dp card of the current wallpaper with a caption: "Now: Hills, Dusk colours", or
-   "Now: your own picture".
-2. **Moves with pages** switch, as before.
-3. **Made for you:** a header ("Tap one to colour it"), then a 2-column grid of the six scenes as
-   live 150 dp tiles, drawn in the current palette.
-4. **Your photos or the phone's:** a row with the open-in-new glyph that opens the system picker
-   (`wallpaperPicker`).
+1. **Now:** the wallpaper strip, captioned "Now: Ranges", or "Now: your own picture".
+2. **Moves with pages**, as before.
+3. **Your photos or the phone's:** opens the system picker.
+4. **Made for you:** every scene as a tile showing home as it would look now, in his colours, three
+   to a row; the current one outlined. A tap opens Customise.
 
-The long-press bar's **Wallpaper** button opens this same page.
+## Customise
 
-## The colour editor
+At the top, his home on the scene, with faint icons; under it, the whole picture with home's window
+outlined. Below, a sheet built from what the scene declares:
 
-Tapping a scene opens it full screen, with his home's icons drawn faintly on top so he can judge
-contrast. A bottom sheet holds:
+- **Colours:** five chips of the palette, and **Shuffle** (a new seed: new colours and new shapes).
+- **Hue:** a slider that leans the palette towards a hue (gulal's `accent`).
+- **Light or dark:**
+  - **Auto** (the default) follows the phone's dark theme;
+  - **Light** and **Dark** stay put;
+  - **Sun** is light while the sun is up.
+- **Sun and moon** (scenes that have them): **Follows the time of day**, on by default. Off, a slider
+  holds the sun and moon at one hour.
+- The scene's own options.
+- **For your icons:** **Dim**, up to 60 %, and **Blur**.
+- **Where home sits** and **zoom:** drag the picture or the strip to move home's window across the
+  three screens; pinch to zoom up to 2×.
+- **Set wallpaper** saves. If our scenes aren't the wallpaper yet, Android's own preview opens to
+  confirm it once (an app can't set a live wallpaper by itself). Back changes nothing.
 
-- **Colours:** five palette chips (44 dp circles split into four colours, the chosen one ringed in
-  the accent colour), then a **Shuffle** button.
-  - Each chip is a gulal `fluent(5)` palette from its own seed.
-  - Shuffle replaces the five chips with five new seeds. The last chosen palette stays first, so
-    one shuffle too many can be taken back by tapping it.
-- **Lean towards a colour:** a hue strip, 28 dp, with a thumb. Moving it sets gulal's `accent`, and
-  the chips redraw around that hue live as the thumb moves. This is "select the colours you
-  like" without a colour wheel.
-- **Light / Dark:** a segmented control that sets gulal's scheme. It picks day or night tones of the
-  same scene: Hills at dusk or at noon, Sky at dawn or at night. Its default follows the system
-  theme.
-- **Set wallpaper:** sets it on the home screen and the lock screen. It asks nothing more; the lock
-  screen can be changed from Android's own picker. Home comes to the front and the wallpaper
-  fades in, in 250 ms.
+Not offered:
+- **The phone's accent as a colour source:** Android takes its accent from the wallpaper, so
+  following it would chase our own tail.
 
-Swiping left or right on the preview moves to the next scene in the same colours.
+## The wallpaper service
 
-Back closes the editor and changes nothing.
+`SceneWallpaper` is a live wallpaper that is never animated:
+- It draws the picture once, into a bitmap, in the background. Drawing three screens wide at about
+  3.5 million pixels takes a fraction of a second.
+- It slides the bitmap as pages turn: home at **Where home sits**, half a screen per page.
+- It draws again only when something shown changes:
+  - his look;
+  - the scheme;
+  - the screen's size;
+  - the sun or moon moving a visible amount. While it shows, it checks every five minutes; while
+    hidden, never.
+- It reports its colours. From Android 12 it also sets its own hint:
+  - "supports dark text" on the light scheme, so home's labels turn dark as home-quick.md says;
+  - "dark theme" on the dark one.
+- An app update keeps it as the wallpaper.
+
+The look is one pref, `wallpaperLook`: a JSON object with
+- the scene;
+- seed, hue, scheme and hour;
+- the option values;
+- start, zoom, dim and blur.
+
+It syncs with his other settings.
 
 ## Built from gulal
 
-- dlauncher needs only a small part of gulal:
-  - `env` with seed, scheme, background and accent;
-  - `fluent(n)`;
+- `Gulal.kt` ports what dlauncher needs of gulal v0.4.0:
+  - the `env`;
+  - `fromText`, `fluent(n)` and `hue(h)`;
+  - a colour's `shade(steps, from, up)`;
+  - `mix(a, b, t)`;
   - the seeded stream;
-  - its OKLCH maths.
-- Port that part to Kotlin as `Gulal.kt`. Test it against gulal's shared test vectors in
-  `vectors/` (the Go and TypeScript implementations are held to the same file), so a palette made
-  here gives the same hex strings as gulal on the web.
-- The scene's own tones are made by mixing palette colours in OKLab towards the sky, the
-  background or white, as the scene table says. gulal supplies the hues and the strength; the scene
-  supplies the light.
+  - the OKLCH maths.
+- `GulalTest` holds it to gulal's shared vectors (`app/src/test/resources/gulal-vectors.json`,
+  trimmed from gulal's), about 2,200 calls, hex for hex.
+- `shade` and `mix` were added to gulal for these scenes (spec §5.12, §5.13). Steps ease into a
+  floor and a ceiling, so dark ridges never crush to black.
 
 ## Building notes
 
-- Each scene is one pure function, `draw(canvas, w, h, palette, seed, dark)`. A JVM test renders
-  every scene at a small size with a fixed seed and checks it against a stored hash, so a change to
-  a scene is always deliberate.
-- The recipe is saved as one pref, `wallpaperRecipe`, a string such as
-  `hills;seed=9f2c41d0;accent=#6c7cf0;dark`.
-  - When the screen size changes (a new phone, or a restored backup), it is redrawn.
-  - The settings card and the tiles draw from it.
-- Set it with `WallpaperManager.setBitmap(bitmap, null, true, FLAG_SYSTEM or FLAG_LOCK)`. That needs
-  the `SET_WALLPAPER` permission (normal, granted at install).
-- Rendering takes under 200 ms at 1620 × 2340 px. While it runs the Set button shows a small
-  spinner; nothing blocks the UI thread.
+- `SceneFile` parses a scene and builds its layers; `Scenes` is the drawing kit. It is a small
+  rasteriser working row by row in float sRGB, dithered with fine grain, so gradients never band.
+  It is pure Kotlin, so the same code runs on the phone and in JVM tests.
+- `ScenesTest`:
+  - every scene draws in both schemes, by day and by night, the same each time;
+  - the light scheme is light and the dark one is dark;
+  - the moon's phase on known dates;
+  - sunrise and sunset;
+  - the window's placement;
+  - colour expressions.
+- To look at the scenes: `SCENES_PREVIEW=<dir> ./gradlew :app:testDebugUnitTest --tests
+  app.dlauncher.ScenesPreview --rerun`. It writes, per scene, home through a day in light and a
+  night in dark, with the APCA of white and dark labels, and the whole picture.
 
 ## Left out
 
-- **Live (animated) wallpapers:** a battery cost for a launcher; soothing works without motion.
+- **Animation:** a battery cost for a launcher; soothing works without motion.
 - **Downloaded or daily wallpapers:** no network, as everywhere in dlauncher.
-- **A free colour picker:** the hue lean and Shuffle reach any look gulal can make, and every look
+- **A free colour picker:** Shuffle and the hue lean reach any look gulal can make, and every look
   it makes works.
+- **His location for the sun:** the time zone is enough for a calm sky.
