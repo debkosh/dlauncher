@@ -11,8 +11,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * The Quick surface (docs/ux/home-quick.md): the Frequent page, the five-slot dock, and the
- * dock's slide-up row with the settings gear. His own pages and widgets come next.
+ * The Quick surface (docs/ux/home-quick.md): pages side by side (his own home page first, then
+ * Frequent), the five-slot dock, and the dock's slide-up row with the settings gear.
  */
 @SuppressLint("ViewConstructor")
 class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
@@ -26,6 +26,13 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private var insetBottom = 0
 
     private val frequent = Grid(home, l.layout.columns, spreadRows = true)
+    private val page = Grid(home, l.layout.columns, spreadRows = true)
+    private val hint = TextView(home)
+    private val dots = LinearLayout(home)
+    private var current = 0
+    private var pageOffset = 0f
+    /** The pages in order; the first is home. Frequent is a page he can turn off. */
+    private fun pages(): List<View> = if (l.layout.pref("frequentPage", true)) listOf(page, frequent) else listOf(page)
     private val partial = TextView(home)
     private val dock = Grid(home, Layout.DOCK_SLOTS)
     private val panel = FrameLayout(home)
@@ -47,7 +54,17 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     init {
         addView(topShade, LayoutParams(LayoutParams.MATCH_PARENT, (64 * d).toInt(), Gravity.TOP))
         addView(bottomShade, LayoutParams(LayoutParams.MATCH_PARENT, (160 * d).toInt(), Gravity.BOTTOM))
+        addView(page)
         addView(frequent)
+        hint.apply {
+            text = "Your home page\nLong-press an app in the drawer and drag it here"
+            setTextColor(0xCCFFFFFF.toInt()); textSize = 14f; gravity = Gravity.CENTER
+            setShadowLayer(3 * d, 0f, d, 0x99000000.toInt())
+        }
+        addView(hint, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        dots.orientation = LinearLayout.HORIZONTAL
+        dots.gravity = Gravity.CENTER
+        addView(dots, LayoutParams(LayoutParams.MATCH_PARENT, (12 * d).toInt(), Gravity.BOTTOM))
         partial.apply {
             text = "Frequent is partial. Allow usage access   ✕"
             setTextColor(Color.WHITE); textSize = 13f; gravity = Gravity.CENTER
@@ -63,10 +80,12 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         gear.contentDescription = "Launcher settings"
         gear.scaleType = ImageView.ScaleType.CENTER
         gear.setOnClickListener { home.openSettings() }
+        // One panel: the gear, the dock, then its row. Closed, only the dock shows; swiping up
+        // lifts the whole panel, dock and all, and the row comes up under it.
         panel.addView(gear, LayoutParams((48 * d).toInt(), gearH, Gravity.END or Gravity.TOP).apply { marginEnd = (8 * d).toInt() })
-        panel.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, dockH, Gravity.TOP).apply { topMargin = gearH })
+        panel.addView(dock, LayoutParams(LayoutParams.MATCH_PARENT, dockH, Gravity.TOP).apply { topMargin = gearH })
+        panel.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, dockH, Gravity.TOP).apply { topMargin = gearH + dockH })
         addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
-        addView(dock, LayoutParams(LayoutParams.MATCH_PARENT, dockH, Gravity.BOTTOM))
         homeMenuOnLongPress { home.root }
         setRow(0f)
         refresh()
@@ -77,10 +96,13 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         topShade.layoutParams.height = top + (32 * d).toInt()
         bottomShade.layoutParams.height = bottom + dockH + (48 * d).toInt()
         dock.layoutParams.height = dockH; row.layoutParams.height = dockH
-        (dock.layoutParams as LayoutParams).bottomMargin = bottom
+        (dock.layoutParams as LayoutParams).topMargin = gearH
+        (row.layoutParams as LayoutParams).topMargin = gearH + dockH
         panel.layoutParams.height = gearH + dockH + dockH + bottom
         frequent.setPadding(0, top + (8 * d).toInt(), 0, 0)
-        (partial.layoutParams as LayoutParams).bottomMargin = bottom + dockH
+        page.setPadding(0, top + (8 * d).toInt(), 0, 0)
+        (dots.layoutParams as LayoutParams).bottomMargin = bottom + dockH + (4 * d).toInt()
+        (partial.layoutParams as LayoutParams).bottomMargin = bottom + dockH + (16 * d).toInt()
         requestLayout()
         setRow(rowProgress)
     }
@@ -89,7 +111,10 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         super.onSizeChanged(w, h, oldw, oldh)
         val avail = h - insetTop - (8 * d).toInt() - dockH - insetBottom - (24 * d).toInt()
         val rows = Grid.rowsThatFit(avail, cellH)
-        (frequent.layoutParams as LayoutParams).height = rows * cellH + insetTop + (8 * d).toInt() + (rows * 4 * d).toInt()
+        val gridH = rows * cellH + insetTop + (8 * d).toInt() + (rows * 4 * d).toInt()
+        (frequent.layoutParams as LayoutParams).height = gridH
+        (page.layoutParams as LayoutParams).height = gridH
+        post { placePages() }
         val cells = rows * l.layout.columns
         if (cells != l.cells()) post { l.layout.setPref("frequentCells", cells); l.prepare { if (l.apply()) refresh() } }
         post { requestLayout() }
@@ -98,9 +123,64 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     override fun refresh() {
         frequent.columns = l.layout.columns
         fill(frequent, l.frequent.take(l.cells()), Place.FREQUENT, labels = true)
+        page.columns = l.layout.columns
+        val own = l.layout.slots(Layout.PAGE, l.cells())
+        fill(page, own, Place.PAGE, labels = true)
+        hint.visibility = if (own.all { it == null } && l.catalog.apps.isNotEmpty()) VISIBLE else GONE
+        if (current >= pages().size) current = 0
+        dots.removeAllViews()
+        if (pages().size > 1) pages().indices.forEach { i ->
+            dots.addView(View(home).apply { background = roundRect(Color.WHITE, 3 * d) },
+                LinearLayout.LayoutParams((6 * d).toInt(), (6 * d).toInt()).apply { val m = (4 * d).toInt(); setMargins(m, 0, m, 0) })
+        }
+        placePages()
         fill(dock, l.layout.slots(Layout.DOCK, Layout.DOCK_SLOTS), Place.DOCK, labels = false)
         fill(row, l.layout.slots(Layout.ROW, Layout.DOCK_SLOTS), Place.ROW, labels = false)
-        partial.visibility = if (l.usagePartial && !l.layout.pref("partialDismissed", false)) VISIBLE else GONE
+        partial.visibility = if (l.usagePartial && !l.layout.pref("partialDismissed", false) && pages().getOrNull(current) == frequent) VISIBLE else GONE
+    }
+
+    // Pages: side by side, the current one under the finger while a horizontal swipe lasts.
+
+    private fun placePages() {
+        val ps = pages()
+        val w = width.toFloat()
+        frequent.visibility = if (frequent in ps) VISIBLE else GONE
+        ps.forEachIndexed { i, v -> v.translationX = (i - current) * w + pageOffset }
+        hint.translationX = page.translationX
+        for (i in 0 until dots.childCount) dots.getChildAt(i).alpha = if (i == current) 1f else 0.4f
+    }
+
+    override fun dragPages(dx: Float) {
+        val last = pages().size - 1
+        // Past the first or last page the pages resist, so the edge is felt, not hit.
+        pageOffset = if ((current == 0 && dx > 0) || (current == last && dx < 0)) dx * 0.25f else dx
+        placePages()
+    }
+
+    override fun releasePages(dx: Float, vDp: Float) {
+        val last = pages().size - 1
+        val target = when {
+            (vDp < -Swipe.PANEL_FLING_DP || dx < -width / 3f) && current < last -> current + 1
+            (vDp > Swipe.PANEL_FLING_DP || dx > width / 3f) && current > 0 -> current - 1
+            else -> current
+        }
+        goTo(target)
+    }
+
+    private fun goTo(target: Int) {
+        val from = pageOffset + (current - target) * width.toFloat()
+        current = target
+        val a = android.animation.ValueAnimator.ofFloat(from, 0f)
+        a.duration = 220
+        a.interpolator = DecelerateInterpolator()
+        a.addUpdateListener { pageOffset = it.animatedValue as Float; placePages() }
+        a.start()
+        partial.visibility = if (l.usagePartial && !l.layout.pref("partialDismissed", false) && pages().getOrNull(current) == frequent) VISIBLE else GONE
+    }
+
+    override fun flipForDrag(dir: Int) {
+        val t = current + dir
+        if (t in pages().indices) goTo(t)
     }
 
     private fun fill(grid: Grid, keys: List<String?>, place: Place, labels: Boolean) {
@@ -115,18 +195,23 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
             val keep = shown != null && (app != null || place != Place.FREQUENT || l.layout.pins()[i] == k)
             c.bind(if (keep) app else null, if (keep) k else null, k?.let { l.layout.label(it) })
             c.tag = i; c.place = place; c.slot = i
+            c.translationX = 0f; c.translationY = 0f
             c.alpha = if (keep && app == null) 0.4f else 1f
         }
     }
 
     private fun cell(place: Place, labels: Boolean): Cell = Cell(home, labels, Color.WHITE).apply {
         setOnClickListener { v -> key?.let { home.launch(v, it) }; if (place == Place.ROW) postDelayed({ closeRow() }, 300) }
-        setOnLongClickListener { v -> key?.let { Actions.show(home, v as Cell, place, tag as Int) }; true }
+        setOnLongClickListener { v ->
+            val k = key
+            if (k != null) Actions.show(home, v as Cell, place, tag as Int) else home.root.homeMenu(v, v.width / 2f, v.height / 2f)
+            true
+        }
     }
 
     // The dock row
 
-    private fun rowSpan() = (gearH + dockH).toFloat()
+    private fun rowSpan() = dockH.toFloat()
 
     private fun setRow(p: Float) {
         rowProgress = p.coerceIn(0f, 1f)
@@ -141,19 +226,54 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         val grids = buildList {
             add(dock to Place.DOCK)
             if (rowProgress > 0.5f) add(row to Place.ROW)
-            add(frequent to Place.FREQUENT)
+            // Frequent is ranked, not arranged: it takes no drops.
+            if (pages().getOrNull(current) == page) add(page to Place.PAGE)
         }
-        val loc = IntArray(2)
+        val r = android.graphics.Rect()
         for ((g, p) in grids) for (i in 0 until g.childCount) {
-            val c = g.getChildAt(i); c.getLocationOnScreen(loc)
-            if (rawX >= loc[0] && rawX < loc[0] + c.width && rawY >= loc[1] && rawY < loc[1] + c.height) return p to i
+            // Visible bounds, so a page shrunk for the drag is hit where it is drawn.
+            if (g.getChildAt(i).getGlobalVisibleRect(r) && r.contains(rawX.toInt(), rawY.toInt())) return p to i
         }
         return null
     }
 
+    private fun gridOf(p: Place) = when (p) { Place.DOCK -> dock; Place.ROW -> row; Place.PAGE -> page; else -> null }
+    private fun containerOf(p: Place) = when (p) { Place.DOCK -> Layout.DOCK; Place.ROW -> Layout.ROW; else -> Layout.PAGE }
+    private fun slotCount(p: Place) = if (p == Place.PAGE) l.cells() else Layout.DOCK_SLOTS
+
+    /** While an app hovers over a slot, the others slide to where the drop would put them. */
+    override fun preview(to: Place, toIndex: Int, key: String, from: Place, fromIndex: Int) {
+        clearPreview()
+        val g = gridOf(to) ?: return
+        val slots = l.layout.slots(containerOf(to), slotCount(to))
+        val after = arrange(slots, if (from == to) fromIndex else null, toIndex, key) ?: return
+        slots.forEachIndexed { i, k ->
+            if (k == null || k == key || i >= g.childCount) return@forEachIndexed
+            val ni = after.indexOf(k)
+            if (ni == i || ni < 0 || ni >= g.childCount) return@forEachIndexed
+            val c = g.getChildAt(i); val t = g.getChildAt(ni)
+            c.animate().translationX((t.left - c.left).toFloat()).translationY((t.top - c.top).toFloat()).setDuration(150).start()
+        }
+    }
+
+    override fun clearPreview() {
+        for (g in listOf(dock, row, page)) for (i in 0 until g.childCount) {
+            val c = g.getChildAt(i)
+            if (c.translationX != 0f || c.translationY != 0f) c.animate().translationX(0f).translationY(0f).setDuration(150).start()
+        }
+    }
+
+    /** While an app is dragged the pages shrink a little toward the dock, clearing room for the drop bar. */
+    override fun dragging(on: Boolean) {
+        for (v in listOf(page, frequent)) {
+            v.pivotX = width / 2f; v.pivotY = v.height.toFloat()
+            v.animate().scaleX(if (on) 0.86f else 1f).scaleY(if (on) 0.86f else 1f).setDuration(180).start()
+        }
+    }
+
     override fun openRowForDrag() { if (rowProgress == 0f) settleRow(1f) }
 
-    override fun rowTop(): Float = height - insetBottom - dockH - rowSpan()
+    override fun rowTop(): Float = height - insetBottom - gearH - 2f * dockH
     override fun inDockBand(rawY: Float): Boolean {
         val loc = IntArray(2); dock.getLocationOnScreen(loc)
         return rawY >= loc[1] - 12 * d
@@ -183,10 +303,10 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         a.start()
     }
 
-    override fun home() { if (rowProgress > 0f) closeRow() }
+    override fun home() { if (rowProgress > 0f) closeRow() else if (current != 0) goTo(0) }
     override fun back() { if (rowProgress > 0f) closeRow() }
-    override fun reset() { setRow(0f) }
+    override fun reset() { setRow(0f); current = 0; pageOffset = 0f; placePages() }
 }
 
 /** Where an app sits; decides what its actions offer (docs/ux/app-actions.md). */
-enum class Place { FREQUENT, DOCK, ROW, DRAWER, CALM }
+enum class Place { PAGE, FREQUENT, DOCK, ROW, DRAWER, CALM }

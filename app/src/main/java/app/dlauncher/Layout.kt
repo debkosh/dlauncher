@@ -99,6 +99,8 @@ class Layout(private val store: Store) {
         const val DOCK = "dock"
         const val ROW = "row"
         const val FREQUENT = "frequent"
+        /** His own home page. */
+        const val PAGE = "page1"
         const val DOCK_SLOTS = 5
     }
 }

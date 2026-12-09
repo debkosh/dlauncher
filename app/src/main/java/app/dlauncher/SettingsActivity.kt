@@ -54,6 +54,8 @@ class SettingsActivity : Activity() {
         row("Surface", if (layout.surface == "calm") "Calm: names only" else "Quick: icons, dock and Frequent") {
             layout.setPref("surface", if (layout.surface == "calm") "quick" else "calm"); build()
         }
+        val freq = layout.pref("frequentPage", true)
+        row("Frequent page", if (freq) "On, next to home" else "Off") { layout.setPref("frequentPage", !freq); build() }
         val sizes = listOf("small", "medium", "large")
         val size = layout.pref("iconSize", "medium")
         row("Icon size", size.replaceFirstChar { it.uppercase() }) {

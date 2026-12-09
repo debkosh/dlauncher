@@ -53,10 +53,11 @@ object Actions {
         val row = layout.slots(Layout.ROW, Layout.DOCK_SLOTS)
         when (place) {
             Place.FREQUENT -> {
+                // Frequent is ranked, never arranged; an old pin can still be let go.
                 if (layout.pins()[index] == key) acts += Act(R.drawable.ic_pin, "Unpin") { layout.setSlot(Layout.FREQUENT, index, null); reRank() }
-                else acts += Act(R.drawable.ic_pin, "Pin") { layout.setSlot(Layout.FREQUENT, index, key) }
                 acts += Act(R.drawable.ic_remove, "Not here") { layout.setFlag(key, "exclude", true); reRank() }
             }
+            Place.PAGE -> acts += Act(R.drawable.ic_remove, "Remove") { layout.setSlot(Layout.PAGE, index, null) }
             Place.DOCK -> acts += Act(R.drawable.ic_remove, "Remove") { layout.removeFrom(Layout.DOCK, Layout.DOCK_SLOTS, key); reRank() }
             Place.ROW -> acts += Act(R.drawable.ic_remove, "Remove") { layout.removeFrom(Layout.ROW, Layout.DOCK_SLOTS, key) }
             else -> {}

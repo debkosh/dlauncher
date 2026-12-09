@@ -26,7 +26,6 @@ import android.widget.TextView
 class HomeActivity : Activity() {
     lateinit var l: Launcher
     lateinit var root: HomeView
-    private var resumed = false
     private var ranked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,14 +57,9 @@ class HomeActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        resumed = true
         if (l.apply()) root.refresh()
     }
 
-    override fun onPause() {
-        super.onPause()
-        resumed = false
-    }
 
     override fun onStop() {
         super.onStop()
@@ -77,7 +71,11 @@ class HomeActivity : Activity() {
     /** The home button while home is in front closes whatever is open. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (resumed && intent.hasCategory(Intent.CATEGORY_HOME)) root.homePressed()
+        // Android pauses home before delivering this, so a resumed check is always false. Like
+        // Launcher3: the press was made on home if the window still has focus and home wasn't
+        // just brought to the front from another app.
+        val onHome = hasWindowFocus() && (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0
+        if (onHome && intent.hasCategory(Intent.CATEGORY_HOME)) root.homePressed()
     }
 
     @Deprecated("Back closes what is open; it never leaves home")
@@ -146,7 +144,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     var insetTop = 0; private set
     var insetBottom = 0; private set
 
-    private enum class Mode { NONE, DRAWER, ROW, NOTIFY, ROW_CLOSE_TAP, IGNORE }
+    private enum class Mode { NONE, DRAWER, ROW, NOTIFY, ROW_CLOSE_TAP, IGNORE, PAGES }
     private var mode = Mode.NONE
 
     init {
@@ -292,6 +290,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     private class Drag(val key: String, val from: Place, val fromIndex: Int, val source: Cell, val ghost: android.widget.ImageView, val bar: android.widget.LinearLayout)
     private var drag: Drag? = null
     private var hoverDockSince = 0L
+    private var edgeSince = 0L
     private var hoverTarget: Pair<Place, Int>? = null
 
     fun startDrag(cell: Cell, rawX: Float, rawY: Float) {
@@ -311,6 +310,9 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         val bar = dropBar(cell.place, key)
         addView(bar)
         drag = Drag(key, cell.place, cell.slot, cell, ghost, bar)
+        surface?.dragging(true)
+        // Moving from a place leaves a gap; copying from a list leaves the original.
+        cell.alpha = if (cell.place == Place.PAGE || cell.place == Place.DOCK || cell.place == Place.ROW) 0f else 1f
         dragMove(rawX, rawY)
     }
 
@@ -356,12 +358,30 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
             c.setTextColor(if (c.tag == barTarget(rawX, rawY)) 0xFFFF8A80.toInt() else Color.WHITE)
         }
         val t = surface?.dropTarget(rawX, rawY)
-        if (t != hoverTarget) { hoverTarget = t; if (t != null) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+        if (t != hoverTarget) {
+            hoverTarget = t
+            removeCallbacks(previewNow)
+            surface?.clearPreview()
+            // 150 ms on one slot before the others move aside, so passing over does nothing.
+            if (t != null) { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); postDelayed(previewNow, 150) }
+        }
+        // Holding at a screen edge turns the page: after 400 ms, then every 600 ms.
+        val edge = 32 * d
+        val dir = if (rawX - loc[0] < edge) -1 else if (rawX - loc[0] > width - edge) 1 else 0
+        val now = android.os.SystemClock.uptimeMillis()
+        if (dir == 0) edgeSince = 0L
+        else if (edgeSince == 0L) edgeSince = now
+        else if (now - edgeSince > 400) { surface?.flipForDrag(dir); edgeSince = now + 200 }
         // Holding over the dock for 400 ms opens its row, like holding at an edge.
         if (t?.first == Place.DOCK) {
             if (hoverDockSince == 0L) hoverDockSince = android.os.SystemClock.uptimeMillis()
             else if (android.os.SystemClock.uptimeMillis() - hoverDockSince > 400) surface?.openRowForDrag()
         } else hoverDockSince = 0L
+    }
+
+    private val previewNow = Runnable {
+        val dr = drag; val t = hoverTarget
+        if (dr != null && t != null) surface?.preview(t.first, t.second, dr.key, dr.from, dr.fromIndex)
     }
 
     fun drop(rawX: Float, rawY: Float) {
@@ -382,6 +402,8 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     private fun endDrag() {
         val dr = drag ?: return
         drag = null; hoverTarget = null; hoverDockSince = 0L
+        removeCallbacks(previewNow)
+        surface?.dragging(false)
         removeView(dr.ghost); removeView(dr.bar)
         if (drawer.visibility != VISIBLE) drawer.reset()
         l.prepare { l.apply(); refresh() }
@@ -389,31 +411,30 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     }
 
     private fun containerOf(p: Place) = when (p) {
-        Place.DOCK -> Layout.DOCK; Place.ROW -> Layout.ROW; Place.FREQUENT -> Layout.FREQUENT; else -> null
+        Place.DOCK -> Layout.DOCK; Place.ROW -> Layout.ROW; Place.FREQUENT -> Layout.FREQUENT; Place.PAGE -> Layout.PAGE; else -> null
     }
 
-    private fun slotsOf(c: String) = if (c == Layout.FREQUENT) l.cells() else Layout.DOCK_SLOTS
+    private fun slotsOf(c: String) = if (c == Layout.FREQUENT || c == Layout.PAGE) l.cells() else Layout.DOCK_SLOTS
 
-    /** One placement rule: from a place it moves (swapping within one container), from a list it copies. */
+    /** One placement rule: from a place it moves, from a list it copies; occupants make room. */
     private fun place(key: String, from: Place, fromIndex: Int, to: Place, toIndex: Int) {
         val lay = l.layout
+        if (to == Place.FREQUENT) return
         val toC = containerOf(to) ?: return
-        val pinnedHere = from == Place.FREQUENT && lay.pins()[fromIndex] == key
-        val fromC = if (from == Place.DOCK || from == Place.ROW || pinnedHere) containerOf(from) else null
-        if (fromC == toC && fromIndex == toIndex) return
-        val occupant = lay.slot(toC, toIndex)
-        if (fromC != null) lay.setSlot(fromC, fromIndex, null)
-        lay.removeFrom(toC, slotsOf(toC), key)
+        val n = slotsOf(toC)
+        val moves = from == Place.DOCK || from == Place.ROW || from == Place.PAGE
+        val same = moves && containerOf(from) == toC
+        val after = arrange(lay.slots(toC, n), if (same) fromIndex else null, toIndex, key) ?: return
+        if (moves && !same) lay.setSlot(containerOf(from)!!, fromIndex, null)
+        after.forEachIndexed { i, k -> if (lay.slot(toC, i) != k) lay.setSlot(toC, i, k) }
         // A docked app is one tap away already: it leaves Frequent's pins.
-        if (toC != Layout.FREQUENT) lay.removeFrom(Layout.FREQUENT, l.cells(), key)
-        lay.setSlot(toC, toIndex, key)
-        if (occupant != null && occupant != key && fromC == toC) lay.setSlot(fromC, fromIndex, occupant)
+        if (toC == Layout.DOCK || toC == Layout.ROW) lay.removeFrom(Layout.FREQUENT, l.cells(), key)
     }
 
     private fun remove(key: String, from: Place, fromIndex: Int) {
         val lay = l.layout
         when (from) {
-            Place.DOCK, Place.ROW -> lay.setSlot(containerOf(from)!!, fromIndex, null)
+            Place.DOCK, Place.ROW, Place.PAGE -> lay.setSlot(containerOf(from)!!, fromIndex, null)
             Place.FREQUENT -> if (lay.pins()[fromIndex] == key) lay.setSlot(Layout.FREQUENT, fromIndex, null) else lay.setFlag(key, "exclude", true)
             else -> {}
         }
@@ -436,7 +457,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
                 if (mode == Mode.IGNORE) return false
                 if (swipe.move(e)) {
                     mode = when {
-                        swipe.axis == Swipe.HORIZONTAL -> if (s.rowOpen) Mode.ROW else Mode.NONE
+                        swipe.axis == Swipe.HORIZONTAL -> if (s.rowOpen) Mode.ROW else Mode.PAGES
                         swipe.dy < 0 && s.rowOpen -> Mode.DRAWER
                         swipe.dy < 0 && s.inDockBand(swipe.downY) -> Mode.ROW
                         swipe.dy < 0 -> Mode.DRAWER
@@ -466,6 +487,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
                 when (mode) {
                     Mode.DRAWER -> drawer.translationY = (height + swipe.dy).coerceIn(0f, height.toFloat())
                     Mode.ROW -> if (swipe.axis == Swipe.VERTICAL) s.dragRow(swipe.dy)
+                    Mode.PAGES -> s.dragPages(swipe.dx)
                     else -> {}
                 }
             }
@@ -476,6 +498,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
                     Mode.ROW -> if (swipe.axis == Swipe.HORIZONTAL) s.closeRow() else s.releaseRow(swipe.dy, vy)
                     Mode.NOTIFY -> if (swipe.dy > 48 * d || vy > Swipe.PANEL_FLING_DP) home.pullNotifications()
                     Mode.ROW_CLOSE_TAP -> s.closeRow()
+                    Mode.PAGES -> s.releasePages(swipe.dx, swipe.velocityX(e))
                     else -> {}
                 }
                 swipe.end(); mode = Mode.NONE
@@ -484,6 +507,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
                 when (mode) {
                     Mode.DRAWER -> settleDrawer(false, 0f)
                     Mode.ROW -> s.releaseRow(0f, 0f)
+                    Mode.PAGES -> s.releasePages(0f, 0f)
                     else -> {}
                 }
                 swipe.end(); mode = Mode.NONE
@@ -521,6 +545,13 @@ interface Surface {
     /** The slot under a dragged app, or null. */
     fun dropTarget(rawX: Float, rawY: Float): Pair<Place, Int>? = null
     fun openRowForDrag() {}
+    fun dragPages(dx: Float) {}
+    fun releasePages(dx: Float, vDp: Float) {}
+    /** While dragging an app, holding at a screen edge turns the page. */
+    fun flipForDrag(dir: Int) {}
+    fun preview(to: Place, toIndex: Int, key: String, from: Place, fromIndex: Int) {}
+    fun clearPreview() {}
+    fun dragging(on: Boolean) {}
     fun refresh()
     fun home() {}
     fun back() {}

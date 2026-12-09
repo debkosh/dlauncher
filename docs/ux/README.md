@@ -13,6 +13,14 @@ disagreed, this is what the build follows:
   (`home-quick.md`); `calm.md`'s "read when home comes to the front" follows it.
 - **Calm's list:** the dock apps first, then Frequent, without hidden apps. Quick keeps dock
   apps off Frequent, so Frequent alone would leave Phone and Messages off Calm.
+- **Pages (Sudipta, 2026-12-09):** home starts with two pages: his own home page first (the
+  default, where home returns), then Frequent. Frequent is a page he can turn off in settings,
+  not the home page. Frequent is ranked, never arranged: it takes no drops and offers no pin.
+- **Dock row:** swiping up lifts the whole dock panel, dock icons included, with the row coming
+  up under them; the dock does not stay put while a panel slides behind it.
+- **Drag and drop:** while an app is dragged the pages shrink toward the dock to clear room for
+  the Remove, App info and Uninstall bar. Hovering 150 ms over a filled slot moves the apps
+  aside (toward the nearest free slot) to show where the drop lands; the drop does the same.
 - **Long press on empty space:** the small home menu for now (`home-quick.md`, `calm.md`);
   `app-actions.md`'s zoomed-out pages view replaces it when own pages arrive.
 
@@ -26,5 +34,5 @@ automatic updates (dev and stable channels).
 
 ## Next
 
-Drag and drop with edit mode, own pages with widgets and shortcuts, undo (`app-actions.md`);
+More own pages, widgets and shortcuts on them, the zoomed-out pages view, undo (`app-actions.md`);
 Calm's pause and schedule (`calm.md`); onboarding; export and import.
