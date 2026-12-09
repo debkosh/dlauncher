@@ -1,0 +1,177 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>dlauncher settings mock</title>
+<style>
+/* 1 CSS px = 1 dp. Each .phone is the reference phone: 411 x 891 dp. */
+:root{font-family:Roboto,"Helvetica Neue",Arial,sans-serif}
+body{margin:0;background:#888;display:flex;gap:24px;padding:24px;flex-wrap:wrap}
+.phone{width:411px;height:891px;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.dark{--bg:#111318;--on:#E3E3E8;--sub:#A9ABB3;--line:#2A2C33;--seg:#2B2D35;--segOn:#3A4A6B;--segOnText:#D6E3FF;--card:#1D2027;--accent:#A8C7FA;--accentOn:#0B2A57;--nav:#111318}
+.light{--bg:#F8F9FC;--on:#1A1C20;--sub:#5D6069;--line:#E1E3EA;--seg:#ECEEF3;--segOn:#D6E3FF;--segOnText:#0B2A57;--card:#FFFFFF;--accent:#1B5FD1;--accentOn:#FFFFFF;--nav:#F8F9FC}
+.phone{background:var(--bg);color:var(--on)}
+.status{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:13px;color:var(--on);flex:none}
+.bar{height:64px;display:flex;align-items:center;padding:0 4px;flex:none}
+.bar .back{width:48px;height:48px;display:flex;align-items:center;justify-content:center}
+.bar h1{font-size:22px;font-weight:400;margin:0 0 0 8px}
+.bar.big{height:96px;align-items:flex-end;padding:0 16px 12px}
+.bar.big h1{font-size:28px;margin:0}
+.list{flex:1;overflow:hidden;padding-bottom:48px}
+.row{min-height:72px;display:flex;align-items:center;padding:0 16px;gap:16px;box-sizing:border-box}
+.row.one{min-height:56px}
+.ic{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.ic svg{width:24px;height:24px}
+.txt{flex:1;min-width:0}
+.t{font-size:16px;line-height:22px}
+.s{font-size:14px;line-height:20px;color:var(--sub)}
+.glyph{width:24px;height:24px;flex:none;color:var(--sub);margin:0 8px 0 0}
+.head{font-size:12px;letter-spacing:.06em;color:var(--accent);padding:20px 16px 4px 56px;font-weight:500}
+.head.flush{padding-left:16px}
+.seg{display:flex;border:1px solid var(--line);border-radius:20px;overflow:hidden;height:36px;flex:none}
+.seg span{min-width:44px;padding:0 6px;display:flex;align-items:center;justify-content:center;font-size:14px;border-left:1px solid var(--line);box-sizing:border-box}
+.seg span:first-child{border-left:none}
+.seg span.on{background:var(--segOn);color:var(--segOnText);font-weight:500}
+.sw{width:52px;height:32px;border-radius:16px;background:var(--seg);border:2px solid var(--sub);box-sizing:border-box;position:relative;flex:none}
+.sw:after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:var(--sub);top:6px;left:6px}
+.sw.on{background:var(--accent);border-color:var(--accent)}
+.sw.on:after{background:var(--accentOn);width:24px;height:24px;top:2px;left:22px}
+.banner{margin:4px 16px 12px;padding:16px;border-radius:20px;background:var(--segOn);color:var(--segOnText);display:flex;gap:16px;align-items:center}
+.banner .t{font-weight:500}
+.banner .s{color:var(--segOnText);opacity:.8}
+.btn{height:40px;border-radius:20px;background:var(--accent);color:var(--accentOn);padding:0 16px;display:flex;align-items:center;font-size:14px;font-weight:500;flex:none}
+.nav{position:absolute;bottom:0;left:0;right:0;height:48px;background:var(--nav);display:flex;justify-content:space-around;align-items:center;opacity:.97}
+.nav i{display:block;width:18px;height:18px;border:2px solid var(--sub);box-sizing:border-box}
+.nav i.b{border:none;width:0;height:0;border-top:9px solid transparent;border-bottom:9px solid transparent;border-right:14px solid var(--sub)}
+.nav i.h{border-radius:50%}
+.nav i.r{border-radius:3px}
+.preview{margin:0 16px 8px;height:150px;border-radius:20px;background:linear-gradient(160deg,#3b4a7a,#1d2340 60%,#121528);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.preview .g{display:grid;grid-template-columns:repeat(5,22px);gap:9px 17px}
+.preview .g b{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.75)}
+.preview .cap{font-size:12px;color:#cfd6ee}
+.chev{color:var(--sub);flex:none}
+.sheet-scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:28px 28px 0 0;padding:8px 0 56px}
+.grab{width:32px;height:4px;border-radius:2px;background:var(--sub);opacity:.5;margin:14px auto 18px}
+.sheet h2{font-size:22px;font-weight:400;margin:0 24px 12px}
+.radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--sub);box-sizing:border-box;flex:none}
+.radio.on{border-color:var(--accent);background:radial-gradient(var(--accent) 45%,transparent 50%)}
+.appi{width:40px;height:40px;border-radius:50%;flex:none}
+.textbtn{color:var(--accent);font-size:14px;font-weight:500;padding:0 8px;flex:none}
+</style></head><body>
+
+<!-- ICONS (Material Symbols, Apache 2.0) -->
+<svg width="0" height="0" style="position:absolute">
+ <symbol id="gear" viewBox="0 0 24 24"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></symbol>
+ <symbol id="image" viewBox="0 0 24 24"><path fill="currentColor" d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></symbol>
+ <symbol id="palette" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 9 6.5 9 8 9.67 8 10.5 7.33 12 6.5 12zm3-4C8.67 8 8 7.330 8 6.5S8.67 5 9.5 5s1.5.67 1.5 1.5S10.33 8 9.5 8zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 5 14.5 5s1.5.67 1.5 1.5S15.33 8 14.5 8zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 9 17.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></symbol>
+ <symbol id="phone" viewBox="0 0 24 24"><path fill="currentColor" d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></symbol>
+ <symbol id="apps" viewBox="0 0 24 24"><path fill="currentColor" d="M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z"/></symbol>
+ <symbol id="info" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></symbol>
+ <symbol id="back" viewBox="0 0 24 24"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></symbol>
+ <symbol id="home" viewBox="0 0 24 24"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></symbol>
+ <symbol id="grid" viewBox="0 0 24 24"><path fill="currentColor" d="M20 2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM8 20H4v-4h4v4zm0-6H4v-4h4v4zm0-6H4V4h4v4zm6 12h-4v-4h4v4zm0-6h-4v-4h4v4zm0-6h-4V4h4v4zm6 12h-4v-4h4v4zm0-6h-4v-4h4v4zm0-6h-4V4h4v4z"/></symbol>
+ <symbol id="size" viewBox="0 0 24 24"><path fill="currentColor" d="M9 4v3h5v12h3V7h5V4H9zm-6 8h3v7h3v-7h3V9H3v3z"/></symbol>
+ <symbol id="trend" viewBox="0 0 24 24"><path fill="currentColor" d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></symbol>
+ <symbol id="chart" viewBox="0 0 24 24"><path fill="currentColor" d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></symbol>
+ <symbol id="az" viewBox="0 0 24 24"><path fill="currentColor" d="M14.94 4.66h-4.72l2.36-2.36zm-4.69 14.71h4.66l-2.33 2.33zM6.1 6.27L1.6 17.73h1.84l.92-2.45h5.11l.92 2.45h1.84L7.74 6.27H6.1zm-1.13 7.37l1.94-5.18 1.94 5.18H4.97zm10.76 2.5h6.12v1.59h-8.53v-1.29l5.92-8.56h-5.88v-1.6h8.3v1.26l-5.93 8.6z"/></symbol>
+ <symbol id="kbd" viewBox="0 0 24 24"><path fill="currentColor" d="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/></symbol>
+ <symbol id="eye" viewBox="0 0 24 24"><path fill="currentColor" d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/></symbol>
+ <symbol id="update" viewBox="0 0 24 24"><path fill="currentColor" d="M21 10.12h-6.78l2.74-2.82c-2.73-2.7-7.15-2.8-9.88-.1a6.875 6.875 0 0 0 0 9.79 7.02 7.02 0 0 0 9.88 0C18.32 15.65 19 14.08 19 12.1h2c0 1.98-.88 4.55-2.64 6.29-3.51 3.48-9.21 3.48-12.72 0-3.5-3.47-3.53-9.11-.02-12.58a8.987 8.987 0 0 1 12.65 0L21 3v7.12zM12.5 8v4.25l3.5 2.08-.72 1.21L11 13V8h1.5z"/></symbol>
+ <symbol id="branch" viewBox="0 0 24 24"><path fill="currentColor" d="M14 4l2.29 2.29-2.88 2.88 1.42 1.42 2.88-2.88L20 10V4h-6zm-4 0H4v6l2.29-2.29 4.71 4.7V20h2v-8.41l-5.29-5.3L10 4z"/></symbol>
+ <symbol id="chev" viewBox="0 0 24 24"><path fill="currentColor" d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></symbol>
+ <symbol id="code" viewBox="0 0 24 24"><path fill="currentColor" d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/></symbol>
+</svg>
+
+<!-- 1. MAIN, dark -->
+<div class="phone dark" id="main-dark">
+ <div class="status"><span>17:37</span><span>5G ▪ 33</span></div>
+ <div class="bar big"><h1>Launcher settings</h1></div>
+ <div class="list">
+  <div class="banner"><div class="txt"><div class="t">dlauncher isn't your home yet</div><div class="s">The home button still opens the old launcher</div></div><div class="btn">Set</div></div>
+  <div class="row"><div class="ic" style="background:#4C8DF629;color:#7FADFA"><svg><use href="#home"/></svg></div><div class="txt"><div class="t">Home screen</div><div class="s">Grid, icon size, Frequent page</div></div></div>
+  <div class="row"><div class="ic" style="background:#F5A62329;color:#F7B955"><svg><use href="#apps"/></svg></div><div class="txt"><div class="t">App drawer</div><div class="s">Letter strip, keyboard, hidden apps</div></div></div>
+  <div class="row"><div class="ic" style="background:#A274F229;color:#BB97F5"><svg><use href="#palette"/></svg></div><div class="txt"><div class="t">Style</div><div class="s">Quick: icons, dock and Frequent</div></div></div>
+  <div class="row"><div class="ic" style="background:#F06A6A29;color:#F48A8A"><svg><use href="#image"/></svg></div><div class="txt"><div class="t">Wallpaper</div><div class="s">Pick a photo or a system wallpaper</div></div></div>
+  <div class="row"><div class="ic" style="background:#8E929C29;color:#B4B7BF"><svg><use href="#gear"/></svg></div><div class="txt"><div class="t">Phone settings</div><div class="s">Opens Android settings</div></div></div>
+  <div class="row"><div class="ic" style="background:#3DB66E29;color:#5FCB8B"><svg><use href="#info"/></svg></div><div class="txt"><div class="t">About and updates</div><div class="s">0.0.14 dev, updates automatically</div></div></div>
+ </div>
+ <div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div>
+</div>
+
+<!-- 2. HOME SCREEN sub-page, dark -->
+<div class="phone dark" id="home-dark">
+ <div class="status"><span>17:37</span><span>5G ▪ 33</span></div>
+ <div class="bar"><div class="back"><svg width="24" height="24"><use href="#back"/></svg></div><h1>Home screen</h1></div>
+ <div class="list">
+  <div class="preview"><div class="g"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div><div class="cap">Your home page, live</div></div>
+  <div class="row"><svg class="glyph"><use href="#grid"/></svg><div class="txt"><div class="t">Columns</div></div><div class="seg"><span>4</span><span class="on">5</span><span>6</span></div></div>
+  <div class="row"><svg class="glyph"><use href="#grid"/></svg><div class="txt"><div class="t">Rows</div><div class="s">Fewer rows, more room</div></div><div class="seg"><span>5</span><span class="on">6</span><span>7</span></div></div>
+  <div class="row"><svg class="glyph"><use href="#size"/></svg><div class="txt"><div class="t">Icon size</div></div><div class="seg"><span>S</span><span class="on">M</span><span>L</span></div></div>
+  <div class="head">FREQUENT</div>
+  <div class="row"><svg class="glyph"><use href="#trend"/></svg><div class="txt"><div class="t">Frequent page</div><div class="s">Your most used apps, after home</div></div><div class="sw on"></div></div>
+  <div class="row"><svg class="glyph"><use href="#chart"/></svg><div class="txt"><div class="t">Usage access</div><div class="s">On: counts every app you open</div></div></div>
+ </div>
+ <div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div>
+</div>
+
+<!-- 3. APP DRAWER sub-page, dark -->
+<div class="phone dark" id="drawer-dark">
+ <div class="status"><span>17:37</span><span>5G ▪ 33</span></div>
+ <div class="bar"><div class="back"><svg width="24" height="24"><use href="#back"/></svg></div><h1>App drawer</h1></div>
+ <div class="list">
+  <div class="row"><svg class="glyph"><use href="#az"/></svg><div class="txt"><div class="t">Letter strip</div><div class="s">Jump to a letter from the right edge</div></div><div class="sw on"></div></div>
+  <div class="row"><svg class="glyph"><use href="#kbd"/></svg><div class="txt"><div class="t">Keyboard on open</div><div class="s">Off: tap search to type</div></div><div class="sw"></div></div>
+  <div class="row"><svg class="glyph"><use href="#eye"/></svg><div class="txt"><div class="t">Hidden apps</div><div class="s">3 apps: Bixby, Galaxy Store, Samsung Free</div></div><svg class="chev" width="24" height="24"><use href="#chev"/></svg></div>
+ </div>
+ <div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div>
+</div>
+
+<!-- 4. STYLE sub-page, dark -->
+<div class="phone dark" id="style-dark">
+ <div class="status"><span>17:37</span><span>5G ▪ 33</span></div>
+ <div class="bar"><div class="back"><svg width="24" height="24"><use href="#back"/></svg></div><h1>Style</h1></div>
+ <div class="list">
+  <div style="display:flex;gap:12px;padding:4px 16px 8px">
+   <div style="flex:1;border-radius:20px;border:2px solid var(--accent);background:var(--card);padding:14px;box-sizing:border-box">
+    <div style="height:150px;border-radius:12px;background:linear-gradient(160deg,#3b4a7a,#1d2340);display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:14px;box-sizing:border-box;align-content:start">
+     <b style="aspect-ratio:1;border-radius:50%;background:#ffffffc0"></b><b style="aspect-ratio:1;border-radius:50%;background:#ffffffc0"></b><b style="aspect-ratio:1;border-radius:50%;background:#ffffffc0"></b><b style="aspect-ratio:1;border-radius:50%;background:#ffffffc0"></b><b style="aspect-ratio:1;border-radius:50%;background:#ffffffc0"></b><b style="aspect-ratio:1;border-radius:50%;background:#ffffffc0"></b><b style="aspect-ratio:1;border-radius:50%;background:#ffffffc0"></b><b style="aspect-ratio:1;border-radius:50%;background:#ffffffc0"></b></div>
+    <div class="t" style="margin-top:10px;font-weight:500">Quick</div><div class="s">Icons, dock, Frequent</div></div>
+   <div style="flex:1;border-radius:20px;border:2px solid var(--line);background:var(--card);padding:14px;box-sizing:border-box">
+    <div style="height:150px;border-radius:12px;background:#000;padding:16px;box-sizing:border-box;color:#ddd;font-size:13px;line-height:22px"><div style="font-size:26px;line-height:34px;margin-bottom:6px">17:37</div>Phone<br>Messages<br>WhatsApp<br>Chrome</div>
+    <div class="t" style="margin-top:10px;font-weight:500">Calm</div><div class="s">Names only, quiet</div></div>
+  </div>
+  <div class="head">CALM</div>
+  <div class="row"><svg class="glyph"><use href="#apps"/></svg><div class="txt"><div class="t">Names</div></div><div class="seg"><span>4</span><span>5</span><span class="on">6</span><span>7</span><span>8</span></div></div>
+  <div class="row"><svg class="glyph"><use href="#size"/></svg><div class="txt"><div class="t">Names on the right</div><div class="s">Easier for the right thumb</div></div><div class="sw"></div></div>
+ </div>
+ <div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div>
+</div>
+
+<!-- 5. ABOUT AND UPDATES, dark -->
+<div class="phone dark" id="about-dark">
+ <div class="status"><span>17:37</span><span>5G ▪ 33</span></div>
+ <div class="bar"><div class="back"><svg width="24" height="24"><use href="#back"/></svg></div><h1>About and updates</h1></div>
+ <div class="list">
+  <div class="row"><svg class="glyph"><use href="#update"/></svg><div class="txt"><div class="t">Automatic updates</div><div class="s">Installs new builds in the background</div></div><div class="sw on"></div></div>
+  <div class="row"><svg class="glyph"><use href="#branch"/></svg><div class="txt"><div class="t">Channel</div><div class="s">Dev gets every build of main</div></div><div class="seg"><span class="on">Dev</span><span>Stable</span></div></div>
+  <div class="row"><svg class="glyph"><use href="#info"/></svg><div class="txt"><div class="t">Version 0.0.14-dev.202612091746</div><div class="s">Up to date, checked 2 minutes ago</div></div><div class="textbtn">Check</div></div>
+  <div class="row"><svg class="glyph"><use href="#code"/></svg><div class="txt"><div class="t">Source and licence</div><div class="s">github.com/debkosh/dlauncher, MIT</div></div></div>
+ </div>
+ <div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div>
+</div>
+
+<!-- 6. MAIN, light -->
+<div class="phone light" id="main-light">
+ <div class="status"><span>17:37</span><span>5G ▪ 33</span></div>
+ <div class="bar big"><h1>Launcher settings</h1></div>
+ <div class="list">
+  <div class="row"><div class="ic" style="background:#4C8DF622;color:#1F63D6"><svg><use href="#home"/></svg></div><div class="txt"><div class="t">Home screen</div><div class="s">Grid, icon size, Frequent page</div></div></div>
+  <div class="row"><div class="ic" style="background:#F5A62326;color:#B86E00"><svg><use href="#apps"/></svg></div><div class="txt"><div class="t">App drawer</div><div class="s">Letter strip, keyboard, hidden apps</div></div></div>
+  <div class="row"><div class="ic" style="background:#A274F222;color:#7240D6"><svg><use href="#palette"/></svg></div><div class="txt"><div class="t">Style</div><div class="s">Quick: icons, dock and Frequent</div></div></div>
+  <div class="row"><div class="ic" style="background:#F06A6A22;color:#C93B3B"><svg><use href="#image"/></svg></div><div class="txt"><div class="t">Wallpaper</div><div class="s">Pick a photo or a system wallpaper</div></div></div>
+  <div class="row"><div class="ic" style="background:#8E929C26;color:#5D6069"><svg><use href="#gear"/></svg></div><div class="txt"><div class="t">Phone settings</div><div class="s">Opens Android settings</div></div></div>
+  <div class="row"><div class="ic" style="background:#3DB66E22;color:#1E8A4A"><svg><use href="#info"/></svg></div><div class="txt"><div class="t">About and updates</div><div class="s">0.0.14 dev, updates automatically</div></div></div>
+ </div>
+ <div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div>
+</div>
+
+</body></html>
