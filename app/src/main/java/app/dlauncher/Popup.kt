@@ -67,31 +67,44 @@ internal class PopupLayer(
         // Every action shows, at 52 dp or more each (popup.md): 280 dp holds five with its
         // 4 dp sides; six widen it to 312 dp, edge to edge.
         val roomy = acts.size * 52 + 8 <= 280
-        val widthDp = if (roomy) 280 else acts.size * 52
-        val actionRow = LinearLayout(home).apply {
+        val side = if (roomy) (8 * d) else 0f
+        // A label never cuts off (a clipped "Uninstall" is a guess): at a large font it shrinks
+        // from 11 sp to 9 sp; if it still won't fit the popup widens, up to the screen less 16 dp;
+        // and if even that is short (a 2x font), the actions wrap into two rows.
+        val measure = android.text.TextPaint()
+        fun widest(sp: Float): Float { measure.textSize = sp * resources.displayMetrics.scaledDensity; return acts.maxOf { measure.measureText(it.label) } }
+        val room = ((if (roomy) 280 else acts.size * 52) * d - side) / acts.size.coerceAtLeast(1) - 4 * d
+        val labelSp = listOf(11f, 10.5f, 10f, 9.5f, 9f).firstOrNull { widest(it) <= room } ?: 9f
+        val maxW = resources.displayMetrics.widthPixels - (16 * d).toInt()
+        val need = ((widest(9f) + 4 * d) * acts.size + side).toInt()
+        val w = if (widest(labelSp) <= room) ((if (roomy) 280 else acts.size * 52) * d).toInt() else need.coerceAtMost(maxW)
+        val perRow = if (need <= maxW || widest(labelSp) <= room) acts.size else (acts.size + 1) / 2
+        val actionRows = (acts.size + perRow - 1) / perRow.coerceAtLeast(1)
+        val actionRow = LinearLayout(home).apply { orientation = LinearLayout.VERTICAL }
+        acts.chunked(perRow.coerceAtLeast(1)).forEach { chunk -> actionRow.addView(LinearLayout(home).apply {
             orientation = LinearLayout.HORIZONTAL
             if (roomy) setPadding((4 * d).toInt(), 0, (4 * d).toInt(), 0)
-            acts.forEach { a ->
+            chunk.forEach { a ->
                 val b = LinearLayout(home).apply {
                     orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                     background = stateLayer(); contentDescription = a.label
                     addView(ImageView(home).apply { setImageResource(a.icon); setColorFilter(fg, PorterDuff.Mode.SRC_IN) },
                         LinearLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt()))
                     addView(TextView(home).apply {
-                        text = a.label; textSize = 11f; setTextColor(variant); maxLines = 1
-                        ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER
+                        text = a.label; textSize = labelSp; setTextColor(variant); maxLines = 1; gravity = Gravity.CENTER
                     }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (4 * d).toInt() })
                     setOnClickListener { Actions.dismiss(); a.run() }
                 }
                 targets += b to { Actions.dismiss(); a.run() }
                 addView(b, LinearLayout.LayoutParams(0, (64 * d).toInt(), 1f))
             }
-        }
+            // A short last row keeps the same button width as the full ones.
+            repeat(perRow - chunk.size) { addView(View(home), LinearLayout.LayoutParams(0, (64 * d).toInt(), 1f)) }
+        }) }
         val divider = View(home).apply { setBackgroundColor(if (dark) 0x1FFFFFFF else 0x1F000000) }
 
         // Where it goes decides the order, so measure one way first.
-        val w = (widthDp * d).toInt()
-        val cardH = ((shortcutRows.size * 52 + 64) * d).toInt() + if (shortcutRows.isEmpty()) 0 else d.toInt().coerceAtLeast(1)
+        val cardH = ((shortcutRows.size * 52 + 64 * actionRows) * d).toInt() + if (shortcutRows.isEmpty()) 0 else d.toInt().coerceAtLeast(1)
         val icon = iconRect()
         val content = contentRect()
         val insetTop = home.root.rootWindowInsets?.systemWindowInsetTop ?: (24 * d).toInt()
