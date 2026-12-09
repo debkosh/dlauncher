@@ -25,6 +25,7 @@ class Launcher : Application() {
     lateinit var icons: Icons; private set
     lateinit var usage: Usage; private set
     var updater: Updater? = null; private set
+    var cadence: UpdateCadence? = null; private set
 
     /** The Frequent page's cells, by app key (null = empty), as last prepared. */
     var frequent: List<String?> = emptyList(); private set
@@ -52,7 +53,8 @@ class Launcher : Application() {
         }
         try {
             // A notification rather than a dialog: an update prompt must never cover home.
-            updater = Amarit.start(this, Amarit.channel(BuildConfig.CHANNEL))
+            updater = Amarit.start(this, Amarit.channel(BuildConfig.CHANNEL), Amarit.interval(UpdateCadence.every(BuildConfig.CHANNEL)))
+                .also { cadence = UpdateCadence(this, it).apply { start() } }
         } catch (e: Exception) {
             android.util.Log.w("dlauncher", "updates off: $e")
         }

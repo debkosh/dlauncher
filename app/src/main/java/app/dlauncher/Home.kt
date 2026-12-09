@@ -59,6 +59,7 @@ class HomeActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (l.apply()) root.refresh()
+        l.cadence?.homeShown()
     }
 
 

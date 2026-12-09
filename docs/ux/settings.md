@@ -9,7 +9,7 @@ It follows Microsoft Launcher's model (a main page of sections, each opening one
 rules in `principles.md` section 8.
 
 Mocks: `mocks/settings.html`, rendered as `mocks/main-dark.png`, `home-dark.png`, `home-undo.png`,
-`icons-dark.png`, `wallpaper-dark.png`, `drawer-dark.png`,
+`icons-dark.png`, `wp-gallery.png`, `drawer-dark.png`,
 `style-dark.png`, `about-dark.png` and `main-light.png`.
 
 ## What makes it feel right
@@ -128,14 +128,14 @@ the shapes and watch them change.
 
 ### Wallpaper
 
-Mock: `wallpaper-dark.png`.
+Mock: `wp-gallery.png` (`wallpapers.md`).
 
-- **Card:** his current wallpaper as a 180 dp strip, with a white phone-shaped window over the part
-  shown on the current page, its page dots inside, and the rest darkened. Under it: "Page 2 of 4:
-  the picture slides a little with each page". When **Moves with pages** is off, the window sits in
-  the middle and the caption reads "The picture stays still".
-- **Change wallpaper:** a 48 dp filled button across the card. It opens the system chooser
-  (`wallpaperPicker`, `Intent.ACTION_SET_WALLPAPER`).
+Top to bottom:
+1. **Now:** his current wallpaper as a 150 dp card.
+2. **Moves with pages:** the switch below.
+3. **Made for you:** six wallpapers drawn by dlauncher in gulal colours (`wallpapers.md`).
+4. **Your photos or the phone's:** a row that opens the system chooser (`wallpaperPicker`,
+   `Intent.ACTION_SET_WALLPAPER`).
 
 | Row | Control | Values, default first | Subtitle | Pref |
 |---|---|---|---|---|
