@@ -1,0 +1,72 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>dlauncher pages view mock</title>
+<style>
+body{margin:0;background:#777;display:flex;gap:24px;padding:24px;font-family:Roboto,Arial,sans-serif}
+.phone{width:411px;height:891px;position:relative;overflow:hidden;background:linear-gradient(165deg,#c9d3ea 0%,#7f98d6 22%,#2c3866 45%,#141a33 70%,#0c0f1f 100%);color:#fff}
+.dimbg{position:absolute;inset:0;background:#0008}
+.status{position:absolute;top:0;left:0;right:0;height:32px;display:flex;justify-content:space-between;align-items:center;padding:0 20px;font-size:13px}
+.page{position:absolute;top:96px;width:291px;height:485px;border-radius:20px;border:1.5px solid #ffffff55;box-sizing:border-box;overflow:hidden}
+.page.cur{border:2px solid #fff}
+.page .g{position:absolute;left:8.5px;right:8.5px;top:6px;bottom:6px;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(6,1fr);justify-items:center;align-items:center}
+.page .g b{width:40px;height:40px;border-radius:50%}
+.hdr{position:absolute;top:44px;height:48px;width:291px;display:flex;align-items:center;justify-content:space-between;font-size:14px;padding:0 4px;box-sizing:border-box}
+.hdr .ib{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:20px}
+.hdr .ib.on{background:#ffffff26}
+.hdr .name{flex:1;text-align:center;font-weight:500}
+.add{display:flex;align-items:center;justify-content:center;border:2px dashed #ffffff66}
+.add span{font-size:40px;color:#ffffffb0}
+.dots{position:absolute;top:593px;left:0;right:0;display:flex;justify-content:center;gap:8px}
+.dots i{width:6px;height:6px;border-radius:50%;background:#fff6}.dots i.on{background:#fff}
+.bar{position:absolute;left:0;right:0;bottom:48px;height:112px;display:flex;justify-content:center;gap:24px;align-items:center}
+.btn{width:88px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px}
+.btn .c{width:56px;height:56px;border-radius:28px;background:#ffffff22;display:flex;align-items:center;justify-content:center}
+.nav{position:absolute;bottom:0;left:0;right:0;height:48px;display:flex;justify-content:space-around;align-items:center;background:#0006}
+.nav i{display:block;width:18px;height:18px;border:2px solid #ddd;box-sizing:border-box}
+.nav i.b{border:none;width:0;height:0;border-top:9px solid transparent;border-bottom:9px solid transparent;border-right:14px solid #ddd}
+.nav i.h{border-radius:50%}.nav i.r{border-radius:3px}
+svg{width:24px;height:24px}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute">
+ <symbol id="home" viewBox="0 0 24 24"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></symbol>
+ <symbol id="homeo" viewBox="0 0 24 24"><path fill="currentColor" d="M12 5.69l5 4.5V18h-2v-6H9v6H7v-7.81l5-4.5M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z"/></symbol>
+ <symbol id="del" viewBox="0 0 24 24"><path fill="currentColor" d="M16 9v10H8V9h8m-1.5-6h-5l-1 1H5v2h14V4h-3.5l-1-1zM18 7H6v12c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7z"/></symbol>
+ <symbol id="image" viewBox="0 0 24 24"><path fill="currentColor" d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></symbol>
+ <symbol id="gear" viewBox="0 0 24 24"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></symbol>
+ <symbol id="leaf" viewBox="0 0 24 24"><path fill="currentColor" d="M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8z"/></symbol>
+ <symbol id="undo" viewBox="0 0 24 24"><path fill="currentColor" d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></symbol>
+</svg>
+<div class="phone" id="pages-view">
+ <div class="dimbg"></div>
+ <div class="status"><span>17:37</span><span>5G ▪ 33</span></div>
+ <!-- prev page (none: home is first); current = home page at x=60; next = Frequent at x=60+291+12 -->
+ <div class="hdr" style="left:60px"><div class="ib on"><svg><use href="#home"/></svg></div><div class="name">Home</div><div class="ib"><svg><use href="#del"/></svg></div></div>
+ <div class="page cur" style="left:60px" id="p1"><div class="g"></div></div>
+ <div class="page" style="left:363px" id="p2"><div class="g"></div></div>
+ <div class="dots"><i class="on"></i><i></i><i></i></div>
+ <div class="bar">
+  <div class="btn"><div class="c"><svg><use href="#image"/></svg></div>Wallpaper</div>
+  <div class="btn"><div class="c"><svg><use href="#leaf"/></svg></div>Calm</div>
+  <div class="btn"><div class="c"><svg><use href="#gear"/></svg></div>Settings</div>
+ </div>
+ <div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div>
+</div>
+<div class="phone" id="pages-view-end">
+ <div class="dimbg"></div>
+ <div class="status"><span>17:37</span><span>5G ▪ 33</span></div>
+ <div class="page" style="left:-243px" id="p3"><div class="g"></div></div>
+ <div class="hdr" style="left:60px"><div class="ib" style="visibility:hidden"></div><div class="name">New page</div><div class="ib" style="visibility:hidden"></div></div>
+ <div class="page add" style="left:60px"><span>+</span></div>
+ <div class="dots"><i></i><i></i><i class="on"></i></div>
+ <div class="bar">
+  <div class="btn"><div class="c"><svg><use href="#image"/></svg></div>Wallpaper</div>
+  <div class="btn"><div class="c"><svg><use href="#leaf"/></svg></div>Calm</div>
+  <div class="btn"><div class="c"><svg><use href="#gear"/></svg></div>Settings</div>
+ </div>
+ <div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div>
+</div>
+<script>
+const C=['#e94235','#34a853','#4285f4','#fbbc04','#a142f4','#00acc1','#ff7043','#5c6bc0','#26a69a','#ec407a','#8d6e63','#7cb342','#29b6f6','#ffca28','#ab47bc','#ef5350','#66bb6a','#42a5f5','#ffa726','#78909c'];
+function fill(id,n){const g=document.querySelector('#'+id+' .g');let h='';for(let i=0;i<30;i++)h+=i<n?`<b style="background:${C[(i*7+n)%20]}"></b>`:'<i></i>';g.innerHTML=h;}
+fill('p1',8);fill('p2',25);fill('p3',25);
+</script>
+</body></html>
