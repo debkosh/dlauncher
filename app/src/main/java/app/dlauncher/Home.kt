@@ -455,13 +455,14 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         refresh()
     }
 
+    private fun columnsOf(c: String) = if (c == Layout.DOCK || c == Layout.ROW) Layout.DOCK_SLOTS else l.layout.columns
     private fun slotsOf(c: String) = if (c == Layout.FREQUENT) l.cells() else if (Layout.isPage(c)) l.pageCells() else Layout.DOCK_SLOTS
 
     /** One placement rule: from a place it moves ([fromC] set), from a list it copies; occupants make room. */
     private fun place(key: String, fromC: String?, fromIndex: Int, toC: String, toIndex: Int) {
         val lay = l.layout
         val same = fromC == toC
-        val after = arrange(lay.slots(toC, slotsOf(toC)), if (same) fromIndex else null, toIndex, key) ?: return
+        val after = arrange(lay.slots(toC, slotsOf(toC)), if (same) fromIndex else null, toIndex, key, columnsOf(toC)) ?: return
         if (fromC != null && !same) lay.setSlot(fromC, fromIndex, null)
         after.forEachIndexed { i, k -> if (lay.slot(toC, i) != k) lay.setSlot(toC, i, k) }
         // A drop on the waiting blank page makes it a page.

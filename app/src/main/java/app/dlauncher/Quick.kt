@@ -673,7 +673,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
             g.outline(listOf(toIndex)); fromC?.let { gridOf(it)?.outline(listOf(fromIndex)) }
         }
         val slots = l.layout.slots(toC, g.childCount)
-        val after = arrange(slots, if (fromC == toC) fromIndex else null, toIndex, key) ?: return
+        val after = arrange(slots, if (fromC == toC) fromIndex else null, toIndex, key, g.columns) ?: return
         slots.forEachIndexed { i, k ->
             if (k == null || k == key) return@forEachIndexed
             val ni = after.indexOf(k)
