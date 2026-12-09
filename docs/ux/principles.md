@@ -61,9 +61,9 @@ Use the system's values where they exist, so his accessibility settings still ap
 | Long press on items and empty space | 0.75 × `longPressTimeout`, 300 ms by default | Launcher3 |
 | Long press then move = drag | 12 dp from the press point, outside the popup | Launcher3 uses 16 |
 | Double tap | `doubleTapTimeout`, 300 ms | Android |
-| Fling (counts as a throw) | 1000 dp/s or more for drawer and pages; short panels 500 dp/s | ours |
+| Fling (counts as a throw) | 500 dp/s or more, the same both ways for the drawer and panels; 1000 dp/s for sideways pages | ours, after the launcher survey |
 | Drawer opens | 25 % of the screen or a fling | ours |
-| Drawer closes | a 72 dp pull or a 300 dp/s flick down, from the list top | Sudipta |
+| Drawer closes | with the list at its top: a 72 dp pull, or a 500 dp/s flick down **starting anywhere on the list**. With the list scrolled, a downward fling scrolls it, and any overscroll past the top carries into the close | Sudipta asked for the light close; the survey found mid-list flicks swallowed |
 | Edge page-flip while dragging | the finger within 24 dp of a side edge for 500 ms; then every 800 ms | Launcher3 |
 | Drag hover reflow | the finger held 150 ms over a filled slot | ours |
 | Drop bar (Remove, App info, Uninstall) | 56 dp tall, directly under the status bar; a target only takes the item once the finger is inside it, and it highlights first | Launcher3 |

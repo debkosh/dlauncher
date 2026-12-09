@@ -10,6 +10,18 @@ newer specs override the older ones on their topics:
 
 Mocks are in `mocks/`, as HTML rendered to PNG at the reference phone's size.
 
+Calls on the launcher survey (`research/launchers.md`), 2026-12-09:
+- **Drawer close stays light** (Sudipta asked), but a flick down anywhere on the list closes it
+  when the list is at its top, and a flick is 500 dp/s both ways (`principles.md` section 3).
+- **Letter strip: only letters that have apps**, spread evenly over the strip's height, with the
+  clock glyph for the recent row at the top. This reverses `drawer.md`'s dimmed letters: a shorter
+  strip gives bigger targets, and a dimmed letter does nothing.
+- **Dock seeded with 5 by role:** dialer, messages, browser, camera, and the system Settings app,
+  only on a fresh install. The dock row starts empty and stays hidden until he adds to it.
+- **Popup actions: all of them, no overflow** (`popup.md`).
+- **Favourites picker on first run: not now.** It belongs to onboarding (`design.md`), which comes
+  later. It must not replace his own home page, which is already set up.
+
 One spec per screen, written in the UX role (`roles/ux.md`) before code. Where the four specs
 disagreed, this is what the build follows:
 
