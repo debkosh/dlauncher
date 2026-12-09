@@ -404,6 +404,8 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         }
         // A 56 dp strip right under the status bar (principles.md §3), clear of the shrunk page.
         bar.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, insetTop + (56 * d).toInt(), Gravity.TOP)
+        // A drag with nothing to drop on up there (a shortcut out of its popup) shows no bar.
+        if (targets.isEmpty()) { bar.visibility = GONE; return bar }
         bar.alpha = 0f
         bar.animate().alpha(1f).setDuration(150).start()
         return bar
