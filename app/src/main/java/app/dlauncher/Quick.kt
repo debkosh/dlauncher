@@ -721,6 +721,9 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
 
     override fun rowTop(): Float = height - insetBottom - gearH - 2f * dockH
     override fun inDockBand(rawY: Float): Boolean {
+        // The dock row stays hidden until he adds to it (a drag held over the dock opens it):
+        // until then a swipe up from the dock opens the drawer like anywhere else.
+        if (l.layout.slots(Layout.ROW, Layout.DOCK_SLOTS).all { it == null }) return false
         val loc = IntArray(2); dock.getLocationOnScreen(loc)
         return rawY >= loc[1] - 12 * d
     }
