@@ -51,7 +51,7 @@ scale), not placeholders.
 | Home button | tap | That page becomes home: the button fills (`#FFFFFF26` circle) and the home button returns there. Exactly one page is home. |
 | Delete | tap | Remove the page, keeping its apps in the drawer, with a 4 s Undo snackbar ("Removed Page 3, 6 apps"). On Frequent it reads "Frequent page off", with Undo, and turns the setting off. Hidden when it is the only page. |
 | Add page | tap | Create an empty page there and zoom in to it. |
-| Wallpaper | tap | `Intent.ACTION_SET_WALLPAPER` chooser. |
+| Wallpaper | tap | Our Wallpaper settings page (`settings.md`, `wallpapers.md`); Back returns to home. Its last row opens Android's chooser. |
 | Calm | tap | Switch to Calm (the view closes into Calm's home). |
 | Settings | tap | Launcher settings (`settings.md`). |
 
