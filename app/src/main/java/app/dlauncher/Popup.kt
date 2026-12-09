@@ -110,8 +110,11 @@ internal class PopupLayer(
         // Horizontal: hug the cell's outer edge on its side of the screen, 8 dp from the screen edges.
         val screenW = resources.displayMetrics.widthPixels
         val cell = Rect(); anchor.getGlobalVisibleRect(cell)
+        // In the drawer the letter strip on the right stays clear (popup.md).
+        val inDrawer = generateSequence(anchor.parent) { it.parent }.any { it is DrawerView }
+        val right = screenW - (8 * d).toInt() - if (inDrawer) (48 * d).toInt() else 0
         val left = (if (cell.centerX() < screenW / 2) cell.left - (8 * d).toInt() else cell.right + (8 * d).toInt() - w)
-            .coerceIn((8 * d).toInt(), screenW - w - (8 * d).toInt())
+            .coerceIn((8 * d).toInt(), right - w)
         val top = if (above) (icon.top - 8 * d - arrowH - cardH).toInt().coerceAtLeast(insetTop + (8 * d).toInt())
             else (content.bottom + 8 * d).toInt()
 
