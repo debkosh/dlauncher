@@ -37,7 +37,7 @@ shows the action row alone.
 | Corners | 20 dp |
 | Surface | dark `#2B2C30`, light `#F3F3F6`; 8 dp elevation shadow |
 | Shortcut row | 52 dp: a 32 dp round icon at 16 dp, 16 dp gap, 16 sp label; a 24 dp drag grip (two lines) at the end in on-surface-variant |
-| Action row | 64 dp, equal-width buttons with a 24 dp glyph over an 11 sp label, at least 52 dp each; a 1 dp divider between it and the shortcuts. All actions show, with no overflow: with 6 actions (Remove on home) the popup widens to 312 dp. An overflow button would hide one tap behind another, and 6 fit. |
+| Action row | 64 dp, equal-width buttons with a 24 dp glyph over an 11 sp label, at least 52 dp each; a 1 dp divider between it and the shortcuts. All actions show, with no overflow: with 6 actions (Remove on home) the popup widens to 312 dp. An overflow button would hide one tap behind another, and 6 fit. Labels never ellipsize: they step down from 11 sp to 9 sp, then the popup widens up to the screen width minus 16 dp, and at very large fonts the actions wrap into two rows of three. |
 | Pressed row | 10 % on-surface state layer |
 | Scrim | none; the page stays visible |
 
