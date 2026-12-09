@@ -641,10 +641,15 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         val r = android.graphics.Rect()
         for (g in grids) {
             if (g.childCount == 0 || !g.getGlobalVisibleRect(r) || !r.contains(rawX.toInt(), rawY.toInt())) continue
+            // Slot centres come from the layout, not from where the preview has slid the icons,
+            // so the drop lands exactly where the hover showed.
+            val loc = IntArray(2); g.getLocationOnScreen(loc)
             var best = -1; var bestD = Float.MAX_VALUE
             for (i in 0 until g.childCount) {
-                if (!g.getChildAt(i).getGlobalVisibleRect(r)) continue
-                val dd = kotlin.math.hypot(r.exactCenterX() - rawX, r.exactCenterY() - rawY)
+                val c = g.getChildAt(i)
+                val cx = loc[0] + (c.left + c.width / 2f) * g.scaleX
+                val cy = loc[1] + (c.top + c.height / 2f) * g.scaleY
+                val dd = kotlin.math.hypot(cx - rawX, cy - rawY)
                 if (dd < bestD) { bestD = dd; best = i }
             }
             if (best >= 0) return containerOfGrid(g)!! to best
