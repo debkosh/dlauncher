@@ -306,7 +306,8 @@ class WidgetHost(private val q: QuickView, private val home: HomeActivity) {
             slots.forEachIndexed { i, k -> if (k != null) { lay.setSlot(to, i, k); lay.setSlot(p.page, i, null) } }
             others.forEach { lay.putWidget(it.copy(page = to)) }
         }
-        lay.putWidget(p.copy(full = true, was = p.span, span = Span(0, 0, cols(), rows(p.page))))
+        val spill = to?.let { Spill(it, slots.withIndex().filter { s -> s.value != null }.map { s -> s.index to s.value!! }, others.map { o -> o.id }) }
+        lay.putWidget(p.copy(full = true, was = p.span, span = Span(0, 0, cols(), rows(p.page)), spill = spill))
         if (to != null) {
             val apps = slots.count { it != null }
             val what = listOfNotNull(
@@ -322,11 +323,26 @@ class WidgetHost(private val q: QuickView, private val home: HomeActivity) {
         }
     }
 
-    /** Shrink: back to the size it had before Fill page. */
+    /**
+     * Shrink: back to the size it had before Fill page, and what Fill page moved comes back, each
+     * app or widget still untouched on the new page and with its old place here free. A new page
+     * left empty goes.
+     */
     private fun shrink(p: Placed) {
+        val lay = l.layout
         val w = live[p.id]?.widget
         val back = p.was ?: WidgetGeometry.firstFit(taken(p.page, p.id), cols(), rows(p.page), (w?.defaultSize?.w ?: 2).coerceAtMost(cols()), w?.defaultSize?.h ?: 2) ?: return
-        l.layout.putWidget(p.copy(full = false, was = null, span = back))
+        lay.putWidget(p.copy(full = false, was = null, span = back, spill = null))
+        val s = p.spill ?: return
+        if (s.page !in lay.pageOrder()) return
+        WidgetGeometry.comeBack(s.apps, lay.slots(s.page, l.pageCells()), lay.slots(p.page, l.pageCells()), back.cells(cols()).toSet())
+            .forEach { (i, k) -> lay.setSlot(s.page, i, null); lay.setSlot(p.page, i, k) }
+        for (id in s.widgets) {
+            val o = lay.widget(id) ?: continue
+            if (o.page == s.page && o.span.cells(cols()).none { it in taken(p.page, o.id) }) lay.putWidget(o.copy(page = p.page))
+        }
+        if (lay.slots(s.page, l.pageCells()).all { it == null } && lay.widgets().none { it.page == s.page })
+            lay.setPageOrder(lay.pageOrder() - s.page)
     }
 
     private fun remove(p: Placed) {

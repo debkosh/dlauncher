@@ -80,4 +80,14 @@ class WidgetModelTest {
     @Test fun refitKeepsAWidgetThatStillFits() = assertEquals(Span(1, 2, 2, 2), WidgetGeometry.refit(Span(1, 2, 2, 2), false, 4, 6))
     @Test fun refitCutsAtTheNewEdge() = assertEquals(Span(0, 0, 4, 2), WidgetGeometry.refit(Span(0, 0, 5, 2), false, 4, 6))
     @Test fun refitFullTakesTheNewPage() = assertEquals(Span(0, 0, 4, 5), WidgetGeometry.refit(Span(0, 0, 5, 6), true, 4, 5))
+
+    // Shrink brings back what Fill page moved, unless he has touched it since.
+    @Test fun comeBackReturnsUntouchedApps() = assertEquals(listOf(0 to "a", 3 to "b"),
+        WidgetGeometry.comeBack(listOf(0 to "a", 3 to "b"), listOf("a", null, null, "b"), listOf(null, null, null, null), emptySet()))
+    @Test fun comeBackLeavesAMovedApp() = assertEquals(listOf(3 to "b"),
+        WidgetGeometry.comeBack(listOf(0 to "a", 3 to "b"), listOf(null, "a", null, "b"), listOf(null, null, null, null), emptySet()))
+    @Test fun comeBackLeavesATakenSlot() = assertEquals(listOf(3 to "b"),
+        WidgetGeometry.comeBack(listOf(0 to "a", 3 to "b"), listOf("a", null, null, "b"), listOf("x", null, null, null), emptySet()))
+    @Test fun comeBackLeavesWhatTheWidgetCovers() = assertEquals(listOf(3 to "b"),
+        WidgetGeometry.comeBack(listOf(0 to "a", 3 to "b"), listOf("a", null, null, "b"), listOf(null, null, null, null), setOf(0, 1)))
 }

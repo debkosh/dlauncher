@@ -56,6 +56,14 @@ object WidgetGeometry {
     }
 
     /**
+     * Shrink after Fill page: of the apps Fill page [moved] (slot to key) to the overflow page, those
+     * that come back. One comes back only if it is still where Fill page put it there, its old
+     * slot here is still empty, and the shrunk widget does not cover it ([covered]).
+     */
+    fun comeBack(moved: List<Pair<Int, String>>, overflow: List<String?>, here: List<String?>, covered: Set<Int>): List<Pair<Int, String>> =
+        moved.filter { (i, k) -> overflow.getOrNull(i) == k && here.getOrNull(i) == null && i !in covered }
+
+    /**
      * A widget's span after the grid becomes [columns] × [rows]: a full-page one takes the new
      * page; any other keeps its row and column, as apps do, and is cut back at the new edges.
      */

@@ -25,7 +25,27 @@ interface Widget {
     fun settings(activity: Activity)
 }
 
-/** A placed widget, as the layout model keeps it. [was] is the size Shrink returns to. */
+/**
+ * What Fill page moved off a widget's page: the new page after it, the apps by slot, and the
+ * other widgets. Shrink brings back those still untouched.
+ */
+data class Spill(val page: String, val apps: List<Pair<Int, String>>, val widgets: List<String>) {
+    fun toJson(): JSONObject = JSONObject().put("page", page)
+        .put("apps", org.json.JSONArray(apps.map { JSONObject().put("i", it.first).put("k", it.second) }))
+        .put("widgets", org.json.JSONArray(widgets))
+
+    companion object {
+        fun from(o: JSONObject?): Spill? {
+            o ?: return null
+            val a = o.optJSONArray("apps"); val w = o.optJSONArray("widgets")
+            return Spill(o.optString("page").ifEmpty { return null },
+                (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it).let { j -> j.optInt("i") to j.optString("k") } },
+                (0 until (w?.length() ?: 0)).map { w!!.getString(it) })
+        }
+    }
+}
+
+/** A placed widget, as the layout model keeps it. [was] is the size Shrink returns to, [spill] what it brings back. */
 data class Placed(
     val id: String,
     val kind: String,
@@ -34,6 +54,7 @@ data class Placed(
     val full: Boolean = false,
     val was: Span? = null,
     val state: JSONObject = JSONObject(),
+    val spill: Spill? = null,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("kind", kind); put("page", page)
@@ -41,6 +62,7 @@ data class Placed(
         if (full) put("full", true)
         was?.let { put("was", "${it.col},${it.row},${it.w},${it.h}") }
         put("state", state)
+        spill?.let { put("spill", it.toJson()) }
     }
 
     companion object {
@@ -49,7 +71,7 @@ data class Placed(
             val was = o.optString("was").split(',').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 4 }?.let { Span(it[0], it[1], it[2], it[3]) }
             return Placed(id, kind, o.optString("page", Layout.PAGE),
                 Span(o.optInt("col"), o.optInt("row"), o.optInt("w", 1), o.optInt("h", 1)),
-                o.optBoolean("full"), was, o.optJSONObject("state") ?: JSONObject())
+                o.optBoolean("full"), was, o.optJSONObject("state") ?: JSONObject(), Spill.from(o.optJSONObject("spill")))
         }
 
         fun newId(): String = "w" + java.lang.Long.toString(System.currentTimeMillis(), 36) + Integer.toString((Math.random() * 1296).toInt(), 36)
