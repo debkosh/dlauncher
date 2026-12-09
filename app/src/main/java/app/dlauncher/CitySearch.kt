@@ -19,17 +19,20 @@ object CitySearch {
             val name = Search.fold(c.name)
             val country = Search.fold(c.country)
             val words = c.name.split(' ', '-', '_').map { Search.fold(it) }
+            // A whole country name comes right after a city's own name, before "Knox, Indiana" for "india".
             val tier = when {
                 name.startsWith(q) -> 0
-                words.any { it.startsWith(q) } -> 1
-                q.length >= 3 && name.contains(q) -> 2
-                country.startsWith(q) -> 3
-                q.length >= 3 && country.contains(q) -> 4
+                country == q -> 1
+                words.any { it.startsWith(q) } -> 2
+                q.length >= 3 && name.contains(q) -> 3
+                country.startsWith(q) -> 4
+                q.length >= 3 && country.contains(q) -> 5
                 else -> return@mapNotNull null
             }
             // Found by its country: a country with one zone is named by the country ("India").
-            val label = if (tier >= 3 && perCountry[c.country] == 1) c.country
-                else if (tier >= 3) "${c.name}, ${c.country}" else c.name
+            val byCountry = tier == 1 || tier >= 4
+            val label = if (byCountry && perCountry[c.country] == 1) c.country
+                else if (byCountry) "${c.name}, ${c.country}" else c.name
             Triple(tier, c, label)
         }.sortedWith(compareBy({ it.first }, { it.third.length }, { it.third })).take(limit).map { CityHit(it.second, it.third) }
     }

@@ -23,6 +23,8 @@ class CitySearchTest {
     @Test fun aCityNameBeforeACountry() = assertEquals(listOf("Indianapolis", "India"), labels("india"))
     @Test fun countryWithSeveralCitiesNamesEach() =
         assertEquals(setOf("New York, United States", "Los Angeles, United States", "Indianapolis, United States"), labels("united s").toSet())
+    @Test fun aWholeCountryBeforeAWordOfACity() = assertEquals(listOf("India", "Knox, Indiana"),
+        CitySearch.search("india", listOf(City("America/Indiana/Knox", "Knox, Indiana", "United States"), City("Asia/Kolkata", "Kolkata", "India"))).map { it.label })
     @Test fun accentsAndCaseFold() = assertEquals(listOf("Zurich"), labels("ZÜRICH"))
     @Test fun nothingForEmpty() = assertEquals(emptyList<String>(), labels("  "))
 
