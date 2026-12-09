@@ -31,9 +31,17 @@ class GulalTest {
             for (call in case["calls"] as List<*>) {
                 call as Map<*, *>
                 val args = call["args"] as List<*>
-                // hue() and shade() ignore hue bands, so they hold in every environment
-                if (bands && call["call"] != "shade") continue
+                // hue(), shade() and scene() with picks ignore hue bands, so they hold in every environment
+                if (bands && call["call"] != "shade" && call["call"] != "scene") continue
                 when (call["call"]) {
+                    "scene" -> {
+                        val at = (call["replay"] as String?)?.substringAfter(";at=")?.toInt() ?: 0
+                        val picks = ((args[1] as Map<*, *>)["picks"] as List<*>?).orEmpty().map { it!! }
+                        val p = envOf(e, at).let { if (picks.isEmpty()) it.fluent((args[0] as Double).toInt()) else it.scene((args[0] as Double).toInt(), picks) }
+                        assertEquals("$e scene $args hex", call["hex"], p.map { it.hex })
+                        assertEquals("$e scene $args css", call["css"], p.map { it.css })
+                        checked++
+                    }
                     "shade" -> {
                         val o = args[2] as Map<*, *>
                         val c = envOf(e).hue(args[0] as Double)

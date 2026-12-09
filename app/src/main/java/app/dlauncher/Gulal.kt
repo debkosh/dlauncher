@@ -11,8 +11,8 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The part of gulal (debkosh/gulal v0.4.0) dlauncher needs: an environment of seed, scheme,
- * background, accent, contrast, text and inks; fromText(); fluent(n); hue(h); a colour's
+ * The part of gulal (debkosh/gulal v0.5.0) dlauncher needs: an environment of seed, scheme,
+ * background, accent, contrast, text and inks; fromText(); fluent(n); scene(n, picks); hue(h); a colour's
  * shade() and mix() for scenes; the seeded stream; and the OKLCH maths. Held to gulal's shared vectors by GulalTest, so a palette made here has
  * the same hex strings as gulal on the web. Hue bands and avoid lists are left out.
  */
@@ -121,6 +121,35 @@ class Gulal(
     /** A colour at hue `h`: no lean, chroma as fluent's, lightness from the page (§3.8). */
     fun hue(h: Double) = Colour(wrap(h), chromaFor(), if (page != null) null else 0.6)
 
+    /**
+     * A scene's palette (§3.9): up to two picks, a colour ("#rrggbb") or a hue (a Double), come
+     * first; the rest are made in harmony with them. With no picks, fluent(n).
+     */
+    fun scene(n: Int, picks: List<Any> = emptyList()): List<Colour> {
+        require(n >= 1 && picks.size <= 2) { "gulal: scene($n, $picks)" }
+        if (picks.isEmpty()) return fluent(n)
+        val ps = picks.map { p ->
+            if (p is String) parse(p).let { c -> lch(c).let { Colour(it[2], it[1], null, fixed = c) } } else hue((p as Number).toDouble())
+        }
+        if (n <= ps.size) return ps.take(n)
+        var sum = 0.0
+        for (p in ps) sum += p.chroma
+        val c = sum / ps.size
+        val a = ps[0].hue
+        val b = ps[ps.size - 1].hue
+        var d = wrap(b - a)
+        if (d > 180) d -= 360
+        val between = ps.size == 2 && abs(d) >= 18.0 * (n - 1)
+        val s = if (d < 0) -30.0 else 30.0
+        val out = ArrayList(ps)
+        for (j in 0 until n - ps.size) {
+            val m = j / 2 + 1
+            val h = if (between) a + d * (j + 1) / (n - 1) else if (j % 2 == 0) b + m * s else a - m * s
+            out += Colour(wrap(h), c, if (page != null) null else 0.6)
+        }
+        return out
+    }
+
     /** The page colours sit on: the background, else the scheme's own, else white. */
     val pageRgb: Int get() = page ?: WHITE
     val dark: Boolean get() = pageDark
@@ -128,9 +157,9 @@ class Gulal(
     private fun score(ink: Int, bg: Int) = if (wcag) wcag2(ink, bg) else apca(ink, bg)
 
     /** A made colour: a hue and a chroma, and a lightness when drawn or fixed. */
-    inner class Colour(val hue: Double, val chroma: Double, private val free: Double?, private val shift: Double = 0.0) {
-        /** The solid fill, as 0xRRGGBB (§5.9). */
-        val rgb: Int by lazy { solid() }
+    inner class Colour(val hue: Double, val chroma: Double, private val free: Double?, private val shift: Double = 0.0, private val fixed: Int? = null) {
+        /** The solid fill, as 0xRRGGBB (§5.9); a colour pick's is the pick itself. */
+        val rgb: Int by lazy { fixed ?: solid() }
         val hex: String get() = hexOf(rgb)
         val css: String
             get() {
