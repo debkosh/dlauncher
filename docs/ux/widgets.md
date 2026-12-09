@@ -11,8 +11,7 @@ Mocks: `mocks/widgets.html`, rendered as:
 - `w-fullphoto.png` and `w-fullclock.png`: the two widgets filling a page.
 
 These are dlauncher's own widgets, plain Views drawn by us. Android app widgets share the same
-picker and gestures; see "Android app widgets" below. Our
-own widgets share every gesture with them, so there is one model.
+picker and every gesture, so there is one model; see "Android app widgets" below.
 
 ## Adding one
 
