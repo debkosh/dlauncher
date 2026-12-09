@@ -68,9 +68,18 @@ Dock row open (slid up):
   across the slots. The gear is always there.
 - **No visible dock handle.** The row's apps are also in the drawer and the gear's settings are
   also in the long-press menu, so the swipe is a shortcut, which the UX role allows hidden.
-- **Labels and status bar icons** take dark or light from the wallpaper
-  (`WallpaperColors` dark-text hint), with a soft shadow for light labels. Dark and light theme
-  follow the system and only change the row panel and menus.
+- **Home ink: labels, page dots, the dock row's hint and status bar icons** are dark or light,
+  one choice for the whole home screen:
+  - **Dark ink** when the wallpaper is one of ours drawn in Light (the recipe knows,
+    `wallpapers.md`), or when the system's `WallpaperColors` carries `HINT_SUPPORTS_DARK_TEXT`.
+    Labels `#1F1F1F` with a soft white glow (2 dp blur, white at 35 %); dark status bar icons
+    (`APPEARANCE_LIGHT_STATUS_BARS`).
+  - **Light ink** otherwise: white labels with a soft black shadow, as now; light status bar icons.
+  - It is re-read on `onColorsChanged`, so a new wallpaper flips it at once.
+  - Measured on our Light scenes (dark labels): Hills min APCA Lc 46, median 76 to 80; Lake min 40
+    to 43, median 66 to 73. White labels on the same scenes scored a median of about 30, which is
+    why one fixed ink can't work.
+  - Dark and light theme follow the system and only change the row panel and menus.
 
 ## The Frequent page
 
