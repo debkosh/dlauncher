@@ -28,7 +28,8 @@ minSdk 26, targetSdk 35. Work runs on one background executor; the main thread o
 - **Catalog:** every launchable activity of every profile (LauncherApps), kept current from
   package events, with icons cached on disk.
 - **Usage:** ranks apps for the Frequent page and the recent row, from Usage Access
-  (`UsageStatsManager` events), read when home comes back to the front, never in the background.
+  (`UsageStatsManager` events), read when home leaves the front and shown at the next return, never
+  in the background.
   Without the permission it counts launches made from the launcher and says the numbers are
   partial. The score favours recent use, so a dropped app fades out within a week or two.
 - **Shortcuts:** app shortcuts and pinned shortcuts (`LauncherApps.PinItemRequest`), such as a
@@ -79,8 +80,8 @@ handles.
   slots that can be pinned so they never move, and an order that only changes while home is not
   in front. Then the person's own pages of apps, shortcuts and widgets (world clocks and the
   like). A five-slot dock with a slide-up row for things needed now and then. The drawer: recent
-  apps on top, A to Z below, an optional letter strip to jump, search at the top with the
-  keyboard up.
+  apps on top, A to Z below, an optional letter strip to jump, search at the top (keyboard down
+  on open, one tap away; a setting brings it up).
 - **Calm** (minimal, inspired by minimalist phone, our own design): app names only on a quiet
   background, the clock as the only extra, hidden apps, an optional short pause before chosen
   apps (for launches from the launcher), and a schedule that switches to Calm, such as work
