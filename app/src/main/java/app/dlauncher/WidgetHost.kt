@@ -102,6 +102,14 @@ class WidgetFrame(context: Context, private val host: WidgetHost, var placed: Pl
         addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
+    /** A full-page widget is drawn under the dots and the dock, but leaves their touches to home:
+     *  a long press on the dots opens the pages view (widgets.md, Full page). */
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        val grid = (parent as? WidgetLayer)?.grid
+        if (placed.full && grid != null && e.actionMasked == MotionEvent.ACTION_DOWN && e.y > grid.height) return false
+        return super.dispatchTouchEvent(e)
+    }
+
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; lifted = false; dragging = false; postDelayed(lift, ViewConfiguration.getLongPressTimeout().toLong()) }
