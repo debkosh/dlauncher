@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.Process
@@ -54,11 +53,18 @@ object Shortcuts {
 
     fun icon(c: Context, s: ShortcutInfo, px: Int): Bitmap? = try {
         c.getSystemService(LauncherApps::class.java).getShortcutIconDrawable(s, c.resources.displayMetrics.densityDpi)?.let { d ->
-            Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888).also { b -> d.setBounds(0, 0, px, px); d.draw(Canvas(b)) }
+            IconShape.render(d, px, IconShape.current())
         }
     } catch (_: Exception) { null }
 
-    fun cached(key: String): Shown? = shown[key]
+    /** The icon shape the shown icons were drawn in; a new one in settings drops them. */
+    private var shownShape = ""
+
+    fun cached(key: String): Shown? {
+        val now = IconShape.current()
+        if (now != shownShape) { shownShape = now; shown.clear() }
+        return shown[key]
+    }
 
     /** Label and icon off the main thread, then [done] on it. */
     fun load(c: Context, key: String, px: Int, done: (Shown) -> Unit) {

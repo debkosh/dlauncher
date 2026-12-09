@@ -226,7 +226,8 @@ class SettingsActivity : Activity() {
         if (frequentOn()) "Frequent page" else null).joinToString(", ")
 
     private fun sizeWord() = when (pref("iconSize", "medium")) { "small" -> "Small"; "large" -> "Large"; else -> "Medium" }
-    private fun iconsSummary() = "${sizeWord()} icons"
+    private fun shapeWord(sh: String = IconShape.current()) = when (sh) { "circle" -> "circle"; "squircle" -> "squircle"; "rounded" -> "rounded"; "square" -> "square"; else -> "phone's shape" }
+    private fun iconsSummary() = "${sizeWord()}, ${shapeWord()}, " + if (pref("iconNames", true)) "names shown" else "no names"
 
     private fun drawerSummary(): String {
         val n = l.layout.hiddenKeys().size
@@ -273,8 +274,26 @@ class SettingsActivity : Activity() {
         val size = Segmented(k, sizes, pref("iconSize", "medium"), widthDp = 48,
             draw = { c, r, s, color -> drawSquare(k, c, r, when (s) { "small" -> 12f; "large" -> 20f; else -> 16f }, color) },
             label = { it.replaceFirstChar { ch -> ch.uppercase() } }) { set("iconSize", it) }
+        // Auto as a word, then each shape drawn at 18 dp.
+        val shape = Segmented(k, IconShape.ALL, IconShape.current(), widthDp = 44,
+            draw = { c, r, sh, color ->
+                if (sh == IconShape.AUTO) {
+                    val tp = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        this.color = color; textSize = 13 * resources.displayMetrics.scaledDensity; textAlign = android.graphics.Paint.Align.CENTER
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    }
+                    c.drawText("Auto", r.centerX(), r.centerY() - (tp.descent() + tp.ascent()) / 2, tp)
+                } else {
+                    val s18 = 18 * d
+                    val path = IconShape.path(sh, s18).apply { offset(r.centerX() - s18 / 2, r.centerY() - s18 / 2) }
+                    c.drawPath(path, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
+                }
+            }, label = { if (it == IconShape.AUTO) "Auto, the phone's shape" else it.replaceFirstChar { ch -> ch.uppercase() } }) { set("iconShape", it) }
+        val names = k.switch(pref("iconNames", true)) { set("iconNames", it) }
         return frame("Icons", null,
             liveRow(R.drawable.ic_size, "Size", null, size),
+            liveRow(R.drawable.ic_squircle, "Shape", null, shape),
+            liveRow(R.drawable.ic_title, "Names under icons", null, names),
         )
     }
 

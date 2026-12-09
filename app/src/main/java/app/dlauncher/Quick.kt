@@ -25,6 +25,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private val side = (12 * d).toInt()
     private val dotsH = (24 * d).toInt()
     private val showDots = l.layout.pref("pageDots", true)
+    private val names = l.layout.pref("iconNames", true)
     private val gearH = (40 * d).toInt()
     private var insetTop = 0
     private var insetBottom = 0
@@ -258,7 +259,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     }
 
     private fun fill(grid: Grid, keys: List<String?>, place: Place, labels: Boolean, container: String? = null) {
-        while (grid.childCount < keys.size) grid.addView(cell(place, labels))
+        // Names under icons off (settings) hides them on his pages and Frequent; the dock has none.
+        while (grid.childCount < keys.size) grid.addView(cell(place, labels && names))
         while (grid.childCount > keys.size) grid.removeViewAt(grid.childCount - 1)
         keys.forEachIndexed { i, k ->
             val c = grid.getChildAt(i) as Cell

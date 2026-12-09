@@ -25,15 +25,25 @@ class Icons(private val context: Context, private val executor: Executor) {
     private val main = Handler(Looper.getMainLooper())
     private val pending = HashMap<String, MutableList<(Bitmap) -> Unit>>()
 
-    private fun stamp(app: App): String {
+    /** The shape the icons in memory were drawn in; a new one in settings drops them all. */
+    @Volatile private var shape = IconShape.current()
+
+    private fun stamp(app: App, shape: String): String {
         val t = try { context.packageManager.getPackageInfo(app.component.packageName, 0).lastUpdateTime } catch (_: Exception) { 0L }
-        return Integer.toHexString((app.key + t).hashCode())
+        return Integer.toHexString((app.key + t + shape).hashCode())
     }
 
-    fun cached(app: App): Bitmap? = memory.get(app.key)
+    /** Main thread: the shape setting moved on since these were drawn. */
+    private fun checkShape() {
+        val now = IconShape.current()
+        if (now != shape) { shape = now; memory.evictAll() }
+    }
+
+    fun cached(app: App): Bitmap? { checkShape(); return memory.get(app.key) }
 
     /** Calls [done] on the main thread; at once when in memory. */
     fun get(app: App, done: (Bitmap) -> Unit) {
+        checkShape()
         memory.get(app.key)?.let { done(it); return }
         synchronized(pending) {
             pending[app.key]?.let { it += done; return }
@@ -51,20 +61,23 @@ class Icons(private val context: Context, private val executor: Executor) {
     /** Background thread: disk, else the system, then saved to disk. */
     fun loadNow(app: App): Bitmap {
         memory.get(app.key)?.let { return it }
-        val f = File(dir, stamp(app) + ".png")
-        val bmp = (if (f.isFile) BitmapFactory.decodeFile(f.path) else null) ?: render(app).also { b ->
+        val sh = shape
+        val f = File(dir, stamp(app, sh) + ".png")
+        val bmp = (if (f.isFile) BitmapFactory.decodeFile(f.path) else null) ?: render(app, sh).also { b ->
             try { f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } catch (_: Exception) {}
         }
         memory.put(app.key, bmp)
         return bmp
     }
 
-    private fun render(app: App): Bitmap {
-        val d: Drawable = app.info.getBadgedIcon(0)
-        if (d is BitmapDrawable && d.bitmap.width == sizePx) return d.bitmap
-        val b = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        d.setBounds(0, 0, sizePx, sizePx)
-        d.draw(Canvas(b))
-        return b
+    /** The app's own icon in [shape], then the work badge on top for a work app. */
+    private fun render(app: App, shape: String): Bitmap {
+        val b = IconShape.render(app.info.getIcon(0), sizePx, shape)
+        if (!app.work) return b
+        val badged: Drawable = context.packageManager.getUserBadgedIcon(BitmapDrawable(context.resources, b), app.user)
+        val out = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        badged.setBounds(0, 0, sizePx, sizePx)
+        badged.draw(Canvas(out))
+        return out
     }
 }
