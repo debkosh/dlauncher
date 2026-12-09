@@ -1,0 +1,117 @@
+package app.dlauncher
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Gulal.kt against gulal's shared vectors (resources/gulal-vectors.json, trimmed from
+ * debkosh/gulal vectors/vectors.json to the fromText and fluent outputs). Environments with hue
+ * bands or avoid lists are skipped: dlauncher's port leaves them out.
+ */
+class GulalTest {
+    private val vectors = Json(javaClass.getResource("/gulal-vectors.json")!!.readText()).parse() as Map<*, *>
+
+    private fun envOf(e: Map<*, *>, at: Int = 0) = Gulal(
+        seed = e["seed"] as String,
+        scheme = e["scheme"] as String?,
+        background = e["background"] as String?,
+        accent = e["accent"] as String?,
+        contrast = (e["contrast"] as String?) ?: "apca",
+        text = (e["text"] as Double?),
+        inks = (e["inks"] as List<*>?)?.map { it as String } ?: emptyList(),
+    ).also { it.at = at }
+
+    @Test
+    fun matchesGulalVectors() {
+        var checked = 0
+        for (case in vectors["cases"] as List<*>) {
+            val e = (case as Map<*, *>)["env"] as Map<*, *>
+            if (e.containsKey("hues") || e.containsKey("avoid")) continue
+            for (call in case["calls"] as List<*>) {
+                call as Map<*, *>
+                val args = call["args"] as List<*>
+                when (call["call"]) {
+                    "fromText" -> {
+                        val c = envOf(e).fromText(args[0] as String)
+                        assertEquals("$e fromText $args", call["hex"], c.hex)
+                        assertEquals("$e fromText $args", call["css"], c.css)
+                        checked++
+                    }
+                    "fluent" -> {
+                        val at = (call["replay"] as String?)?.substringAfter(";at=")?.toInt() ?: 0
+                        val o = args.getOrNull(1) as Map<*, *>?
+                        val p = envOf(e, at).fluent((args[0] as Double).toInt(), o?.get("arc") as Double?, o?.get("from") as String?)
+                        assertEquals("$e fluent hex", call["hex"], p.map { it.hex })
+                        assertEquals("$e fluent css", call["css"], p.map { it.css })
+                        checked++
+                    }
+                }
+            }
+        }
+        assertTrue("checked $checked", checked >= 80)
+    }
+
+    @Test
+    fun streamIsSplitMix32OverTheSeedHash() {
+        val a = Gulal("abc")
+        val b = Gulal("abc")
+        assertEquals(List(5) { a.draw() }, List(5) { b.draw() })
+        assertEquals(5, a.at)
+    }
+}
+
+/** Just enough JSON for the vectors file: objects, arrays, strings, numbers, true/false/null. */
+private class Json(private val s: String) {
+    private var i = 0
+    fun parse(): Any? {
+        ws()
+        return when (val c = s[i]) {
+            '{' -> {
+                i++; val m = LinkedHashMap<String, Any?>(); ws()
+                if (s[i] == '}') { i++; return m }
+                while (true) {
+                    ws(); val k = parse() as String; ws(); i++ // ':'
+                    m[k] = parse(); ws()
+                    if (s[i++] == '}') return m
+                }
+                @Suppress("UNREACHABLE_CODE") m
+            }
+            '[' -> {
+                i++; val l = ArrayList<Any?>(); ws()
+                if (s[i] == ']') { i++; return l }
+                while (true) {
+                    l.add(parse()); ws()
+                    if (s[i++] == ']') return l
+                }
+                @Suppress("UNREACHABLE_CODE") l
+            }
+            '"' -> {
+                i++; val b = StringBuilder()
+                while (s[i] != '"') {
+                    if (s[i] == '\\') {
+                        i++
+                        when (val e = s[i]) {
+                            'n' -> b.append('\n'); 't' -> b.append('\t')
+                            'u' -> { b.append(s.substring(i + 1, i + 5).toInt(16).toChar()); i += 4 }
+                            else -> b.append(e)
+                        }
+                    } else b.append(s[i])
+                    i++
+                }
+                i++; b.toString()
+            }
+            't' -> { i += 4; true }
+            'f' -> { i += 5; false }
+            'n' -> { i += 4; null }
+            else -> {
+                val start = i
+                while (i < s.length && (s[i].isDigit() || s[i] in "+-.eE")) i++
+                if (start == i) error("bad json at $i: $c")
+                s.substring(start, i).toDouble()
+            }
+        }
+    }
+
+    private fun ws() { while (i < s.length && s[i].isWhitespace()) i++ }
+}
