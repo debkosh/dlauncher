@@ -139,7 +139,7 @@ class CustomiseActivity : Activity() {
             addView(sceneColours)
         })
         refresh += {
-            hint.text = if (l.layout.pref("wallpaperKeptOnce", false)) "Kept colours stay when you shuffle" else "Tap a colour to keep it"
+            hint.text = if (l.layout.pref("wallpaperKeptOnce", false)) "Kept colours stay; Shuffle changes the shapes" else "Tap a colour to keep it"
             sceneColours.visibility = if (file.picks.isNotEmpty() && (look.picks != file.picks || look.slots != file.picks.indices.toList())) View.VISIBLE else View.GONE
         }
         col.addView(slider("Hue", { hueNow() / 360 }, { "%.0f°".format(hueNow()) }) {

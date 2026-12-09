@@ -121,7 +121,9 @@ outlined. Below, a sheet built from what the scene declares. The first view is s
   - **Scene colours**, a text button shown only when his kept colours differ from the scene's own,
     goes back to them.
   - One line under the chips: "Tap a colour to keep it" until he has kept one once, then "Kept
-    colours stay when you shuffle".
+    colours stay; Shuffle changes the shapes". When gulal's scene palette takes a seed (asked for),
+    Shuffle will also give the others new companions, and the line becomes "Kept colours stay when
+    you shuffle".
 - **Hue:** with nothing kept, it leans the whole palette (gulal's accent); with one or two kept, it
   turns the first kept colour around the wheel.
 - **Light or dark:**
