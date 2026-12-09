@@ -109,12 +109,21 @@ Home's Wallpaper button opens this page.
 At the top, his home on the scene, with faint icons; under it, the whole picture with home's window
 outlined. Below, a sheet built from what the scene declares. The first view is short:
 
-- **Colours:** five chips of the palette, and **Shuffle** (a new seed: new shapes, and new colours
-  unless he kept some).
-  - Tapping a chip keeps it: up to two kept colours, ringed and first, and gulal makes the rest in
-    harmony with them. Tapping a kept one lets it go.
-  - Shuffle goes back to the scene's own picks, if it has them.
-- **Hue:** a slider that moves the first kept colour around the wheel.
+- **Colours:** five chips of the palette, and **Shuffle**.
+  - Tapping a chip keeps it: ringed, in its own slot (nothing moves under his finger). Up to two are
+    kept; with two kept, tapping a third lets go of the older one. Tapping a kept one lets it go.
+  - gulal's `scene` makes the other slots in harmony with the kept ones; slots that change fade in
+    over 150 ms.
+  - A scene's own picks start out kept and ringed, like his.
+  - **Shuffle** never touches kept colours. It gives new shapes, and new colours in the other slots
+    when nothing is kept. (With kept colours the others follow from them by gulal's rule, which has
+    no randomness.)
+  - **Scene colours**, a text button shown only when his kept colours differ from the scene's own,
+    goes back to them.
+  - One line under the chips: "Tap a colour to keep it" until he has kept one once, then "Kept
+    colours stay when you shuffle".
+- **Hue:** with nothing kept, it leans the whole palette (gulal's accent); with one or two kept, it
+  turns the first kept colour around the wheel.
 - **Light or dark:**
   - **Auto** (the default) follows the phone's dark theme;
   - **Light** and **Dark** stay put;
@@ -157,7 +166,7 @@ Not offered:
 
 The look is one pref, `wallpaperLook`: a JSON object with
 - the scene;
-- seed, picks, scheme and hour;
+- seed, kept colours and their slots, hue, scheme and hour;
 - the option values;
 - start, zoom, dim and blur.
 
