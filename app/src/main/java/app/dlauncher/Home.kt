@@ -183,16 +183,29 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     }
 
     fun refresh() {
-        val want = l.layout.surface
-        if ((want == "calm") != (surface is CalmView)) {
-            // A hand switch: the only motion is a 180 ms crossfade (docs/ux/calm.md).
+        val switched = (l.layout.surface == "calm") != (surface is CalmView)
+        // Size, grid and style are read when views are made, and cells are reused, so a change to
+        // any of them rebuilds the surface and the drawer's cells. Only settings change them.
+        val k = lookKey()
+        if (look.isEmpty()) look = k // the first refresh: the surface was just made with these
+        if (switched || k != look) {
+            look = k
             buildSurface()
-            surface?.view?.alpha = 0f
-            surface?.view?.animate()?.alpha(1f)?.setDuration(180)?.start()
+            drawer.restyle()
+            // A hand switch between Quick and Calm: the only motion is a 180 ms crossfade (docs/ux/calm.md).
+            if (switched) {
+                surface?.view?.alpha = 0f
+                surface?.view?.animate()?.alpha(1f)?.setDuration(180)?.start()
+            }
         }
         surface?.refresh()
         drawer.refresh()
     }
+
+    /** Every pref that changes how home is drawn, as one string. */
+    private fun lookKey() = LOOK.joinToString("|") { l.layout.pref(it, "") }
+    private var look = ""
+    private companion object { val LOOK = listOf("surface", "iconSize", "rows", "columns", "iconShape", "iconNames", "pageDots") }
 
     fun switchSurface() = l.layout.setPref("surface", if (l.layout.surface == "calm") "quick" else "calm")
 

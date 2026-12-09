@@ -160,6 +160,9 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
 
     fun refresh() = rebuild()
 
+    /** Drops every made row, so the next layout makes fresh cells at the current icon size. */
+    fun restyle() { list.adapter = adapter }
+
     /** About to be dragged open: start from the top with an empty query. */
     fun prepare() {
         if (query.text.isNotEmpty()) query.setText("")
