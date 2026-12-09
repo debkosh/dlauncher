@@ -730,17 +730,17 @@ class SettingsActivity : Activity() {
             SAVE_BACKUP -> {
                 val text = l.store.export()
                 val ok = try { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray(Charsets.UTF_8)) }; true } catch (_: Exception) { false }
-                k.snackbar(host, insetBottom, if (ok) "Backed up" else "Couldn't save the backup", null)
+                k.snackbar(host, insetBottom, if (ok) "Backed up" else "Couldn't save the backup", undo = null)
             }
             OPEN_BACKUP -> {
                 val items = try { contentResolver.openInputStream(uri)!!.use { Store.parse(String(it.readBytes(), Charsets.UTF_8)) } } catch (_: Exception) { emptyList() }
-                if (items.isEmpty()) { k.snackbar(host, insetBottom, "That file isn't a dlauncher backup", null); return }
+                if (items.isEmpty()) { k.snackbar(host, insetBottom, "That file isn't a dlauncher backup", undo = null); return }
                 val before = l.store.everything()
                 l.store.replaceAll(items); l.layout.reloaded(); show(null)
                 // 10 s: it replaced his whole home, so he gets a moment to look first (settings.md).
-                k.snackbar(host, insetBottom, "Restored home, widgets and settings", {
+                k.snackbar(host, insetBottom, "Restored home, widgets and settings", ms = 10_000) {
                     l.store.replaceAll(before); l.layout.reloaded(); show(null)
-                }, ms = 10_000)
+                }
             }
         }
     }

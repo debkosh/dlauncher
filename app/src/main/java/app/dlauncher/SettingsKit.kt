@@ -268,7 +268,7 @@ class Backdrop(c: Context, private val color: Int) : FrameLayout(c) {
 }
 
 /** A one-line snackbar at the bottom with an optional Undo, gone after [ms] (4 s; Restore gives 10). */
-fun Kit.snackbar(host: FrameLayout, bottomInset: Int, message: String, undo: (() -> Unit)?, ms: Long = 4000) {
+fun Kit.snackbar(host: FrameLayout, bottomInset: Int, message: String, ms: Long = 4000, undo: (() -> Unit)?) {
     host.findViewWithTag<View>("snackbar")?.let { host.removeView(it) }
     val bar = LinearLayout(c).apply {
         tag = "snackbar"
