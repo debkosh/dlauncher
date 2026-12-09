@@ -110,21 +110,30 @@ class WidgetFrame(context: Context, private val host: WidgetHost, var placed: Pl
 
     /** A full-page widget is drawn under the dots and the dock, but leaves their touches to home:
      *  a long press on the dots opens the pages view (widgets.md, Full page). */
+    /**
+     * Taps and scrolls go to the widget; our long press selects it (widgets.md, Touch). The timer
+     * is kept here rather than in onInterceptTouchEvent: an app widget's list that scrolls stops
+     * our intercept, yet its moves must still cancel the long press. Once the long press fires,
+     * the widget's own views get a cancel and the rest of the gesture is ours.
+     */
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
         val grid = (parent as? WidgetLayer)?.grid
         if (placed.full && grid != null && e.actionMasked == MotionEvent.ACTION_DOWN && e.y > grid.height) return false
-        return super.dispatchTouchEvent(e)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; settle(); taken = false; postDelayed(lift, ViewConfiguration.getLongPressTimeout().toLong()) }
+            MotionEvent.ACTION_MOVE -> if (!lifted && hypot(e.rawX - downX, e.rawY - downY) > slop) removeCallbacks(lift)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> removeCallbacks(lift)
+        }
+        if (!lifted) return super.dispatchTouchEvent(e)
+        if (!taken) {
+            taken = true
+            val c = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
+            super.dispatchTouchEvent(c); c.recycle()
+        }
+        return onTouchEvent(e)
     }
 
-    override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; lifted = false; dragging = false; postDelayed(lift, ViewConfiguration.getLongPressTimeout().toLong()) }
-            MotionEvent.ACTION_MOVE -> if (!lifted && hypot(e.rawX - downX, e.rawY - downY) > slop) removeCallbacks(lift)
-            MotionEvent.ACTION_UP -> { removeCallbacks(lift); if (lifted) { settle(); host.select(placed.id); return true } }
-            MotionEvent.ACTION_CANCEL -> { removeCallbacks(lift); settle() }
-        }
-        return lifted
-    }
+    private var taken = false
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
