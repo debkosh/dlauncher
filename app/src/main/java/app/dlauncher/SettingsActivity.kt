@@ -440,37 +440,33 @@ class SettingsActivity : Activity() {
     // Wallpaper
 
     /**
-     * His wallpaper as a 180 dp strip (the window shows it through), a phone-shaped window over the
-     * part his home page shows, the rest darkened; then Change wallpaper; then Moves with pages.
+     * wallpapers.md, first part: Now, his wallpaper as a 150 dp strip (the window shows it through)
+     * with a phone-shaped window over the part his home page shows; Moves with pages; and the
+     * system picker. The scenes made by dlauncher come later.
      */
     private fun wallpaperPage(): View {
         val pages = l.layout.pageOrder()
         val n = pages.size
         val at = pages.indexOf(l.layout.homePage()).coerceAtLeast(0)
         val strip = WallStrip(n, at)
-        val caption = k.text("", 13f, p.variant).apply { gravity = Gravity.CENTER; setPadding(0, k.px(8), 0, k.px(12)) }
-        live += {
-            val moves = pref("wallpaperScroll", true) && n > 1
-            strip.moves = moves; strip.invalidate()
-            caption.text = if (moves) "Page ${at + 1} of $n: the picture slides a little with each page" else "The picture stays still"
-        }
+        val caption = k.text("Now: your own picture", 13f, p.variant).apply { gravity = Gravity.CENTER; setPadding(0, k.px(8), 0, k.px(4)) }
+        live += { strip.moves = pref("wallpaperScroll", true) && n > 1; strip.invalidate() }
         val card = LinearLayout(this).apply {
+            // No card colour behind the strip: it would cover the hole the wallpaper shows through.
             orientation = LinearLayout.VERTICAL
-            background = roundRect(p.card, 20 * d)
-            setPadding(k.px(12), k.px(12), k.px(12), k.px(12))
-            addView(strip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(180)))
+            addView(strip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(150)))
             addView(caption)
-            addView(k.filledButton("Change wallpaper", R.drawable.ic_image) { wallpaperPicker(this@SettingsActivity) },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(48)))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 val m = k.px(16); setMargins(m, k.px(8), m, k.px(8))
             }
         }
-        hole(strip, 12f)
+        hole(strip, 20f)
         val moves = k.switch(pref("wallpaperScroll", true)) { set("wallpaperScroll", it) }
         changed()
         return frame("Wallpaper", card,
             liveRow(R.drawable.ic_swap, "Moves with pages", { "Slides as you turn pages" }, moves),
+            k.row(R.drawable.ic_image, "Your photos or the phone's", { "Opens the phone's wallpaper picker" },
+                k.glyph(R.drawable.ic_open_new, p.variant, 24)) { wallpaperPicker(this) },
         )
     }
 
@@ -494,7 +490,7 @@ class SettingsActivity : Activity() {
             val x = m + frac * (width - 2 * m - w)
             win.set(x, m, x + w, m + h)
             path.reset()
-            path.addRect(0f, 0f, width.toFloat(), height.toFloat(), android.graphics.Path.Direction.CW)
+            path.addRoundRect(0f, 0f, width.toFloat(), height.toFloat(), 20 * d, 20 * d, android.graphics.Path.Direction.CW)
             path.addRoundRect(win, 12 * d, 12 * d, android.graphics.Path.Direction.CCW)
             c.drawPath(path, dim)
             c.drawRoundRect(win, 12 * d, 12 * d, frame)
