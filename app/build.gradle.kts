@@ -97,4 +97,5 @@ tasks.named("preBuild") { dependsOn(amaritProjectFile) }
 dependencies {
     implementation("com.github.debkosh:amarit:v0.16.0") // update prompts from releases.json
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303") // the real org.json, for JSON-using code under JVM tests
 }

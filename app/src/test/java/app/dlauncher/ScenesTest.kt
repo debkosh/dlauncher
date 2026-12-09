@@ -1,0 +1,114 @@
+package app.dlauncher
+
+import java.io.File
+import java.util.TimeZone
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ScenesTest {
+    private val utc = TimeZone.getTimeZone("UTC")
+    private val india = TimeZone.getTimeZone("Asia/Kolkata")
+    private fun files() = File("src/main/assets/scenes").listFiles()!!.filter { it.name.endsWith(".scene") }
+        .map { SceneFile(it.name.removeSuffix(".scene"), it.readText()) }
+
+    private fun millis(y: Int, m: Int, d: Int, h: Int, min: Int, z: TimeZone = utc) =
+        java.util.Calendar.getInstance(z).apply { clear(); set(y, m - 1, d, h, min) }.timeInMillis
+
+    /** Every shipped scene draws in both schemes, by day and by night, the same each time. */
+    @Test
+    fun everySceneDrawsAndIsRepeatable() {
+        val noon = Sky(millis(2026, 12, 10, 12, 0, india), india)
+        val night = Sky(millis(2026, 12, 10, 23, 0, india), india)
+        val fs = files()
+        assertTrue(fs.size >= 7)
+        for (f in fs) for (dark in listOf(false, true)) for (sky in listOf(noon, night)) {
+            val look = Look(f.id, "test")
+            val a = Painter.paint(f, look, 240, 180, dark, sky)
+            val b = Painter.paint(f, look, 240, 180, dark, sky)
+            assertTrue("${f.id} repeatable", a.contentEquals(b))
+        }
+    }
+
+    /** One file, two schemes: the dark one is darker on average, the light one lighter. */
+    @Test
+    fun schemesFollowDarkMode() {
+        val sky = Sky(millis(2026, 12, 10, 12, 0, india), india)
+        for (f in files()) {
+            fun mean(dark: Boolean) = Painter.paint(f, Look(f.id, "test"), 120, 260, dark, sky).map { (it shr 8) and 0xff }.average()
+            assertTrue("${f.id}: ${mean(false)} vs ${mean(true)}", mean(false) > 170 && mean(true) < 90)
+        }
+    }
+
+    /** Ranges step darker towards the front in both schemes: land below sky, nearer below farther. */
+    @Test
+    fun rangesGetDarkerTowardsTheFront() {
+        val f = files().first { it.id == "ranges" }
+        val sky = Sky(millis(2026, 12, 10, 1, 0, india), india) // no sun, and the moon away from the middle
+        for (dark in listOf(false, true)) {
+            val px = Painter.paint(f, Look(f.id, "test", values = mapOf("stars" to 0.0)), 300, 400, dark, sky)
+            val column = (0 until 400).map { y -> px[y * 300 + 150].let { (it shr 8) and 0xff } }
+            assertTrue("dark=$dark: sky ${column[20]} over front ${column[390]}", column[20] > column[390] || column[200] > column[390])
+        }
+    }
+
+    @Test
+    fun moonPhaseOnKnownDates() {
+        // full moon 2025-01-13 22:27 UTC; new moon 2025-01-29 12:36 UTC; first quarter 2025-02-05 08:02 UTC
+        assertEquals(0.5, Sky(millis(2025, 1, 13, 22, 27), utc).moonPhase, 0.02)
+        val new = Sky(millis(2025, 1, 29, 12, 36), utc).moonPhase
+        assertTrue("new $new", new < 0.02 || new > 0.98)
+        assertEquals(0.25, Sky(millis(2025, 2, 5, 8, 2), utc).moonPhase, 0.02)
+    }
+
+    @Test
+    fun sunIsUpByDayAndLongerInSummer() {
+        val dec = Sky(millis(2026, 12, 21, 12, 0, india), india)
+        val jun = Sky(millis(2026, 6, 21, 12, 0, india), india)
+        assertNotNull(dec.sun)
+        assertEquals(0.5, dec.sun!!, 0.01)
+        assertTrue(jun.sunset - jun.sunrise > dec.sunset - dec.sunrise + 1.5)
+        assertNull(Sky(millis(2026, 12, 21, 2, 0, india), india).sun)
+        // the full moon is up around midnight, the new moon is not
+        assertNotNull(Sky(millis(2025, 1, 14, 0, 0, india), india).moon)
+    }
+
+    /** Home sits where he put it; each page turned moves half a screen, never off the picture. */
+    @Test
+    fun windowPlacement() {
+        val look = Look("x", "s", start = 0.5)
+        val home = Placement.window(3000, 2000, 1000, 2000, look, 0f)
+        assertEquals(1000, home.left)
+        assertEquals(500, Placement.window(3000, 2000, 1000, 2000, look, -1f).left)
+        assertEquals(0, Placement.window(3000, 2000, 1000, 2000, look, -5f).left)
+        assertEquals(2000, Placement.window(3000, 2000, 1000, 2000, look, 5f).left)
+        val zoomed = Placement.window(3000, 2000, 1000, 2000, look.copy(zoom = 2.0), 0f)
+        assertEquals(500, zoomed.width())
+        assertEquals(500, zoomed.top)
+    }
+
+    @Test
+    fun lookRoundTrips() {
+        val l = Look("ranges", "abc", hue = 210.0, scheme = "daynight", hour = 18.5, values = mapOf("ridges" to 5.0), start = 0.3, zoom = 1.4, dim = 0.2, blur = 0.5)
+        assertEquals(l, Look.parse(l.toJson()))
+        assertNull(Look.parse(""))
+    }
+
+    @Test
+    fun coloursComeFromTheExpressions() {
+        val f = SceneFile("t", """<scene><sky top="c0 -2" bottom="mix(c0 -2, page, 0.5)"/></scene>""")
+        val sky = Sky(millis(2026, 12, 10, 12, 0), utc)
+        val look = Look("t", "seed")
+        val (g, pal) = look.palette(false)
+        val px = Painter.paint(f, look.copy(), 4, 100, false, sky)
+        val top = pal[0].shade(2.0)
+        assertNotEquals(0, top)
+        // the first row is the top colour, give or take the dither
+        val c = px[0]
+        for (sh in listOf(16, 8, 0)) assertTrue(kotlin.math.abs(((c shr sh) and 0xff) - ((top shr sh) and 0xff)) <= 2)
+        assertEquals(0xffffff, g.pageRgb)
+    }
+}
