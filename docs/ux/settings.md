@@ -30,7 +30,7 @@ Mocks: `mocks/settings.html`, rendered as `mocks/main-dark.png`, `home-dark.png`
 6. **Each subtitle says the current state**, on the main page and on rows where the title alone
    doesn't. Rows whose control already shows the value have no subtitle.
 7. **Functionally minimal (Sudipta).** A setting earns its row only if he would change it and the
-   launcher can't choose well for him. 15 settings in all. Anything else waits until he asks for it;
+   launcher can't choose well for him. 16 settings in all. Anything else waits until he asks for it;
    see "Cut to stay minimal" below.
 
 ## How to get here
@@ -87,8 +87,9 @@ change on this page or the Icons page. Tapping it does nothing.
 
 | Group | Row | Control | Values, default first | Subtitle | Pref |
 |---|---|---|---|---|---|
-| Layout | Columns | segmented | 4, **5**, 6 | | `columns` |
-| | Rows | segmented | **Auto**, 5, 6, 7 | "Auto fits your screen" | `rows` (0 = Auto) |
+| Layout | Columns | segmented | **Auto**, 4, 5, 6 | "Auto fits your screen" | `columns` (0 = Auto) |
+| | Rows | segmented | **Auto**, 5, 6, 7 | | `rows` (0 = Auto) |
+| | Spacing | segmented | Spacious, **Standard**, Compact | | `spacing` (new) |
 | | Page dots | switch | **on** | | `pageDots` (new) |
 | Frequent | Frequent page | switch | **on** | "Your most used apps, after home" | `frequentPage` |
 | | Usage access | row | | "On: counts every app you open", or "Off: counts only apps opened here"; tap opens `UsageAccess.open` | |
@@ -96,6 +97,8 @@ change on this page or the Icons page. Tapping it does nothing.
 - **Fewer columns or rows:** apps that no longer fit move, in order, to a new page after the last
   one. A snackbar says "4 apps moved to a new page" with **Undo** for 4 seconds; Undo restores the
   old value and every app's place. More columns or rows move nothing, so there is no snackbar.
+- **Auto and Spacing** (`home-spacing.md`): Auto columns and rows are worked out from the screen
+  and the Spacing choice, so Spacing is the one knob for density; a number pins that count.
 - **Page dots off:** the dot strip is gone and its 24 dp go to the grid's bottom margin; the row
   count does not change.
 - **Usage access** shows only while the Frequent page is on.
@@ -110,7 +113,7 @@ the shapes and watch them change.
 
 | Row | Control | Values, default first | Pref |
 |---|---|---|---|
-| Size | visual segmented: three rounded squares at 12, 16 and 20 dp | S 44 dp, **M 52 dp**, L 60 dp | `iconSize` |
+| Size | visual segmented: five rounded squares at 10, 13, 16, 19 and 22 dp | 40, 46, **52**, 58, 64 dp | `iconSize` (dp; old "small", "medium", "large" read as 46, 52, 58) |
 | Shape | visual segmented: "Auto", then a circle, squircle, rounded square and square, each 18 dp | **Auto**, Circle, Squircle, Rounded, Square | `iconShape` (new) |
 | Names under icons | switch | **on** | `iconNames` (new) |
 
@@ -175,7 +178,7 @@ Mock: `about-dark.png`.
 
 | Row | Control | Notes |
 |---|---|---|
-| Automatic updates | switch | "Installs new builds in the background". |
+| Automatic updates | switch | "Dev checks every 5 minutes, Stable every 30". Dev checks every 5 minutes while the phone is awake, and also each time home comes to the front if the last check is over a minute old; Stable checks every 30 minutes. |
 | Channel | segmented Dev, Stable | "Dev gets every build of main" or "Stable gets tested releases". |
 | Version `<full version>` | text button **Check** | "Up to date, checked 2 minutes ago", "Checking…", or "0.0.15 ready, installing". |
 | Source and licence | row | "github.com/debkosh/dlauncher, MIT"; tap opens the URL. |
@@ -217,7 +220,7 @@ Each was in the first draft. Each comes back only if he asks for it.
 
 ## Left out, and why
 
-- **Search:** 15 settings don't need it.
+- **Search:** 16 settings don't need it.
 - **Icon packs:** a long list of third-party formats for little gain; Shape covers the
   common wish for a uniform look. Revisit if he asks.
 - **Drawer sort and columns:** the drawer is A to Z with a recent row; nobody changes it.
@@ -232,5 +235,5 @@ Each was in the first draft. Each comes back only if he asks for it.
 - Glyphs as vector drawables copied from Material Symbols (Apache 2.0), 24 dp, tinted in code.
 - The previews draw with the same `Cell` and `Grid` code as home, at scale, so they can never drift
   from the real thing.
-- New prefs: `pageDots`, `iconShape`, `iconNames`, `wallpaperScroll`. No migration: absent means
+- New prefs: `spacing`, `pageDots`, `iconShape`, `iconNames`, `wallpaperScroll`. No migration: absent means
   the default.

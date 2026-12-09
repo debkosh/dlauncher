@@ -63,6 +63,9 @@ Dock row open (slid up):
   the dock riding on its top edge so the dock keeps its place relative to the row, and a gear
   (24 dp glyph, 48 dp target) at the panel's top right. The panel overlays the bottom of the
   page; the page does not move or dim.
+- **The dock row always slides up, even when empty** (Sudipta). Empty slots show as 1.5 dp
+  dashed rounded squares at icon size, and an empty row says "Drag apps here" in on-surface-variant
+  across the slots. The gear is always there.
 - **No visible dock handle.** The row's apps are also in the drawer and the gear's settings are
   also in the long-press menu, so the swipe is a shortcut, which the UX role allows hidden.
 - **Labels and status bar icons** take dark or light from the wallpaper

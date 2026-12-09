@@ -17,7 +17,7 @@ Calls on the launcher survey (`research/launchers.md`), 2026-12-09:
   clock glyph for the recent row at the top. This reverses `drawer.md`'s dimmed letters: a shorter
   strip gives bigger targets, and a dimmed letter does nothing.
 - **Dock seeded with 5 by role:** dialer, messages, browser, camera, and the system Settings app,
-  only on a fresh install. The dock row starts empty and stays hidden until he adds to it.
+  only on a fresh install. The dock row starts empty but always slides up, showing empty slots (`home-quick.md`).
 - **Popup actions: all of them, no overflow** (`popup.md`).
 - **Favourites picker on first run: not now.** It belongs to onboarding (`design.md`), which comes
   later. It must not replace his own home page, which is already set up.
