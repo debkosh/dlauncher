@@ -10,8 +10,8 @@ Mocks: `mocks/widgets.html`, rendered as:
 - `w-resize.png`: a selected widget with its bar;
 - `w-fullphoto.png` and `w-fullclock.png`: the two widgets filling a page.
 
-These are dlauncher's own widgets, plain Views drawn by us, not Android app widgets. Android app
-widgets keep their spec in `app-actions.md` ("Widgets") and come later through the same picker. Our
+These are dlauncher's own widgets, plain Views drawn by us. Android app widgets share the same
+picker and gestures; see "Android app widgets" below. Our
 own widgets share every gesture with them, so there is one model.
 
 ## Adding one
@@ -117,6 +117,81 @@ Mocks: `w-fullphoto.png`, `w-fullclock.png`.
 - **A photo deleted from the phone** is dropped from the album silently. If none are left, the
   widget shows its empty state.
 
+## Android app widgets
+
+Sudipta: "our widgets do not show android widgets". The widgets every app offers (Calendar, Gmail,
+Keep, weather, music players) sit in the same picker and follow the same gestures as ours. This
+replaces the older picker text in `app-actions.md` ("Widgets"); its binding steps still hold.
+
+### Picker
+
+- **Grouped by app, not one long list.** A long list of 200 widget previews is hard to scan; people
+  look for the app first.
+- **dlauncher** comes first, expanded, with World clock and Photos. Then one row per app that has
+  widgets, A to Z: 40 dp icon, name, and a count ("3 widgets"), collapsed.
+- **Tap an app row:** it expands in place (150 ms) to show its widgets as cards: the preview
+  (`previewLayout` on Android 12 and up, else `previewImage`, else the app icon on a plain card),
+  the widget's label, its description if it has one (Android 12 and up), and a size chip in our
+  cells ("4×2"). Only one app is open at a time; opening another closes the last.
+- **Search field** at the top, keyboard down until tapped. It filters by app name or widget label;
+  while it has text, every matching app is shown expanded.
+- **From an app's popup, Widgets** opens the picker with only that app, expanded.
+- **Tap a card:** placed as for ours: first free area that fits on the centred page, else a new page
+  after it.
+
+### Placing: allow and configure
+
+1. The first time for each provider, Android asks "Allow dlauncher to create widgets and access
+   their data?" (`ACTION_APPWIDGET_BIND`), with "Always allow". Deny places nothing.
+2. If the widget has a configure screen, it opens next. Cancel places nothing and frees the id.
+3. While the widget loads, its cells show the preview, dimmed to 50 %. It is then selected, as ours
+   are.
+
+### Size
+
+- Default size: `targetCellWidth` and `targetCellHeight` on Android 12 and up. Otherwise, take
+  `minWidth` and `minHeight` and round up to our cells.
+- Resize follows `resizeMode`, `minResizeWidth/Height` and, on Android 12 and up, `maxResizeWidth/
+  Height`.
+- Report every size change with `updateAppWidgetSize` (a list of sizes on Android 12 and up), so
+  responsive widgets pick the right layout.
+- **Fill page** shows only when the provider's limits allow the whole grid.
+
+### Look
+
+- **No frame of ours.** App widgets draw their own background and corners. On Android 12 and up,
+  when the widget marks its background (`@android:id/background`), clip it to the system's widget
+  radius, as Launcher3 does. Older widgets draw as they are, with an 8 dp inset inside their cells
+  so they don't touch their neighbours.
+- Home ink does not apply; app widgets follow the system theme and its dynamic colours.
+
+### Failure states
+
+- **Can't load** (the provider throws, or the host gets the error view): a card in our clock-card
+  style with the app icon, "Can't load Gmail widget", and "Tap to try again". The tap rebinds it.
+  The long press still selects it, so it can be removed.
+- **App uninstalled:** the widget is removed, with "Removed the Gmail widget" and no Undo (the app
+  is gone).
+- **App disabled or on unmounted storage:** the same card, reading "Not available", greyed; it
+  comes back on its own when the app does.
+
+### Touch
+
+- Taps, scrolls and buttons go to the widget.
+- A long press anywhere on it selects it (frame, handles, bar), as with ours. Its scrolling lists
+  still scroll, because only a still press becomes a long press.
+- A sideways swipe turns the page, unless the widget scrolls sideways itself.
+- The bar's settings button ("Settings") appears only when the widget is reconfigurable
+  (`WIDGET_FEATURE_RECONFIGURABLE`); it opens its configure screen.
+
+### Building notes
+
+- One `AppWidgetHost`. It starts listening in `onStart` and stops in `onStop`.
+- The layout model stores the `appWidgetId` and the provider. On start, a stored id with no bound
+  provider is dropped.
+- App widgets are the second implementation of the `Widget` interface, behind the same select,
+  resize and drag code.
+
 ## Gestures summary
 
 | Where | Gesture | Result |
@@ -145,7 +220,7 @@ Mocks: `w-fullphoto.png`, `w-fullclock.png`.
   state: cities, or photo URIs plus order and position.
 - `onShown()` fires from the page scroll's settle and from home's onResume, only for the page in
   view.
-- Android app widgets later add a second implementation behind the same interface.
+- Android app widgets are the second implementation behind the same interface (see above).
 
 ## Left out
 
