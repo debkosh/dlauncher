@@ -110,3 +110,33 @@ data class Rotation(val order: List<Int>, val pos: Int) {
         }
     }
 }
+
+/** An Android app widget's sizes in our cells, and whether it may fill a page. */
+data class AppSizing(val default: Size, val min: Size, val resizeW: Boolean, val resizeH: Boolean, val canFill: Boolean)
+
+/**
+ * Android app widgets in our cells (widgets.md, "Android app widgets", Size). All lengths in dp.
+ * A cell is [pitchW] × [pitchH]; a widget is drawn [gapW] × [gapH] smaller than its cells.
+ */
+object AppWidgetCells {
+    /** How many cells [dp] needs: (dp + gap) / pitch, rounded up, 1 to [max]. */
+    fun cells(dp: Int, pitch: Float, gap: Float, max: Int): Int =
+        kotlin.math.ceil((dp + gap) / pitch).toInt().coerceIn(1, max.coerceAtLeast(1))
+
+    fun sizing(
+        minW: Int, minH: Int, minResizeW: Int, minResizeH: Int, maxResizeW: Int, maxResizeH: Int,
+        targetW: Int, targetH: Int, resizeW: Boolean, resizeH: Boolean,
+        pitchW: Float, pitchH: Float, gapW: Float, gapH: Float, columns: Int, rows: Int,
+    ): AppSizing {
+        // Android 12's target cells when the provider gives them, else its minimum rounded up.
+        val w = if (targetW > 0) targetW.coerceIn(1, columns) else cells(minW, pitchW, gapW, columns)
+        val h = if (targetH > 0) targetH.coerceIn(1, rows) else cells(minH, pitchH, gapH, rows)
+        // It shrinks only along the axes it resizes on, to its minResize size.
+        val mw = if (resizeW) cells(if (minResizeW > 0) minResizeW else minW, pitchW, gapW, columns).coerceAtMost(w) else w
+        val mh = if (resizeH) cells(if (minResizeH > 0) minResizeH else minH, pitchH, gapH, rows).coerceAtMost(h) else h
+        // Fill page only when it resizes both ways and no maximum stops short of the page.
+        val fillW = resizeW && (maxResizeW <= 0 || maxResizeW >= columns * pitchW - gapW)
+        val fillH = resizeH && (maxResizeH <= 0 || maxResizeH >= rows * pitchH - gapH)
+        return AppSizing(Size(w, h), Size(mw, mh), resizeW, resizeH, fillW && fillH)
+    }
+}

@@ -90,4 +90,17 @@ class WidgetModelTest {
         WidgetGeometry.comeBack(listOf(0 to "a", 3 to "b"), listOf("a", null, null, "b"), listOf("x", null, null, null), emptySet()))
     @Test fun comeBackLeavesWhatTheWidgetCovers() = assertEquals(listOf(3 to "b"),
         WidgetGeometry.comeBack(listOf(0 to "a", 3 to "b"), listOf("a", null, null, "b"), listOf(null, null, null, null), setOf(0, 1)))
+
+    // App widgets in cells of 80 x 100 dp, drawn 16 dp smaller each way, on a 5 x 6 page.
+    private fun app(minW: Int, minH: Int, rW: Int = 0, rH: Int = 0, maxW: Int = 0, maxH: Int = 0, tW: Int = 0, tH: Int = 0, resizeW: Boolean = true, resizeH: Boolean = true) =
+        AppWidgetCells.sizing(minW, minH, rW, rH, maxW, maxH, tW, tH, resizeW, resizeH, 80f, 100f, 16f, 16f, 5, 6)
+
+    @Test fun appMinimumRoundsUpToCells() = assertEquals(Size(4, 2), app(250, 110).default)
+    @Test fun appTargetCellsWin() = assertEquals(Size(3, 3), app(250, 110, tW = 3, tH = 3).default)
+    @Test fun appTargetNeverPastThePage() = assertEquals(Size(5, 6), app(40, 40, tW = 9, tH = 9).default)
+    @Test fun appShrinksToItsMinResize() = assertEquals(Size(2, 1), app(250, 110, rW = 110, rH = 40).min)
+    @Test fun appFixedAxisKeepsItsSize() = assertEquals(Size(4, 1), app(250, 110, rW = 110, rH = 40, resizeW = false).min)
+    @Test fun appWithNoMaximumMayFill() = assertEquals(true, app(250, 110).canFill)
+    @Test fun appWhoseMaximumStopsShortMayNotFill() = assertEquals(false, app(250, 110, maxW = 300).canFill)
+    @Test fun appThatDoesNotResizeMayNotFill() = assertEquals(false, app(250, 110, resizeH = false).canFill)
 }
