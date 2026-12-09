@@ -234,7 +234,7 @@ class SettingsActivity : Activity() {
     // Summaries: each section's current state, on the main page.
 
     private fun rowsNow(): Int = pref("rows", 0).takeIf { it in 5..7 }
-        ?: QuickView.autoRows(resources.displayMetrics.heightPixels.coerceAtLeast(host.height), insetTop, insetBottom, d)
+        ?: QuickView.autoRows(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels.coerceAtLeast(host.height), insetTop, insetBottom, d)
     private fun frequentOn() = Layout.FREQUENT in l.layout.pageOrder()
 
     private fun homeSummary() = listOfNotNull("${l.layout.columns} × ${rowsNow()} grid", if (pref("pageDots", true)) "page dots" else null,
@@ -258,11 +258,12 @@ class SettingsActivity : Activity() {
     // Home screen
 
     /**
-     * Columns, rows or spacing changed (settings.md): every app keeps its row and column while
+     * Columns, rows, spacing, or icon size and names (which move auto rows) changed (settings.md):
+     * every app keeps its row and column while
      * both still exist; the ones past the new edge move, in reading order, to new pages at the end,
      * never dropped. Undo for 4 s puts the setting, the pages and every slot back as they were.
      */
-    private fun resize(name: String, value: Any) {
+    private fun resize(name: String, value: Any, old: Any? = null) {
         val lay = l.layout
         val oldCols = pref("columns", 0)
         val oldRows = pref("rows", 0)
@@ -303,6 +304,7 @@ class SettingsActivity : Activity() {
             lay.setPageOrder(order)
             widgetsBefore.forEach { lay.putWidget(it) }
             lay.setPref("columns", oldCols); lay.setPref("rows", oldRows); lay.setPref("spacing", oldSpacing)
+            if (old != null) lay.setPref(name, old)
             show(null)
         }
     }
@@ -434,7 +436,7 @@ class SettingsActivity : Activity() {
         // Five squares, 10 to 22 dp, for 40 to 64 dp icons.
         val size = Segmented(k, Cell.SIZES, Cell.iconDp(), widthDp = 40,
             draw = { c, r, s, color -> drawSquare(k, c, r, 10f + (s - 40) / 2f, color) },
-            label = { "$it dp" }) { set("iconSize", it) }
+            label = { "$it dp" }) { resize("iconSize", it, Cell.iconDp()) }
         // Auto as a word, then each shape drawn at 18 dp.
         val shape = Segmented(k, IconShape.ALL, IconShape.current(), widthDp = 44,
             draw = { c, r, sh, color ->
@@ -450,7 +452,7 @@ class SettingsActivity : Activity() {
                     c.drawPath(path, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
                 }
             }, label = { if (it == IconShape.AUTO) "Auto, the phone's shape" else it.replaceFirstChar { ch -> ch.uppercase() } }) { set("iconShape", it) }
-        val names = k.switch(pref("iconNames", true)) { set("iconNames", it) }
+        val names = k.switch(pref("iconNames", true)) { resize("iconNames", it, pref("iconNames", true)) }
         return frame("Icons", iconsPreview(),
             liveRow(R.drawable.ic_size, "Size", null, size),
             liveRow(R.drawable.ic_squircle, "Shape", null, shape),

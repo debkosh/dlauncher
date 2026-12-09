@@ -61,3 +61,14 @@ fun regrid(slots: List<String?>, oldCols: Int, newCols: Int, newRows: Int): Pair
     }
     return out.toList() to moved
 }
+
+/**
+ * Auto rows (home-spacing.md): the gap under an icon's label equals the gap beside the icon, so a
+ * row's pitch is the column's width plus the label. As many such rows as fit [gridH], rounded to
+ * the nearest, at least 4, and never so many that the gap drops under [minGap].
+ */
+fun equalGapRows(gridH: Float, cellW: Float, iconPx: Float, labelPx: Float, minGap: Float): Int {
+    var rows = Math.round(gridH / (cellW + labelPx)).coerceAtLeast(4)
+    while (rows > 4 && gridH / rows < iconPx + labelPx + minGap) rows--
+    return rows
+}

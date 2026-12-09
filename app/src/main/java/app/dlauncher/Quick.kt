@@ -122,12 +122,13 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         /** The dock band: the icon plus 12 dp above and below (home-spacing.md), 76 dp at 52 dp icons. */
         fun dockBand(d: Float): Int = ((Cell.iconDp() + 24) * d).toInt()
 
-        /** Auto rows: as many of Spacing's smallest cells as fit between the status bar and the dot
-         *  strip, 5 to 7, or 8 on Compact (home-spacing.md). Settings asks too, to show the grid home will have. */
-        fun autoRows(h: Int, insetTop: Int, insetBottom: Int, d: Float): Int {
-            val s = Launcher.instance.layout.spacing
+        /** Auto rows: the gap down equals the gap across (equalGapRows), between the status bar and
+         *  the dot strip. Settings asks too, to show the grid home will have. */
+        fun autoRows(w: Int, h: Int, insetTop: Int, insetBottom: Int, d: Float): Int {
+            val lay = Launcher.instance.layout
             val gridH = h - insetBottom - dockBand(d) - (DOTS_DP * d).toInt() - insetTop - (8 * d).toInt()
-            return (gridH / (s.cellH * d)).toInt().coerceIn(5, s.maxRows)
+            val cellW = (w - 2 * lay.spacing.margin * d) / lay.columns
+            return equalGapRows(gridH.toFloat(), cellW, Cell.iconDp() * d, Cell.labelPx(), 8 * d)
         }
     }
 
@@ -204,10 +205,10 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         // The grid runs from under the status bar to the dot strip, in a fixed number of rows:
-        // his setting, else as many 104 dp rows as fit, 5 to 7 (home-spacing.md).
+        // his setting, else as many as keep the gaps equal both ways (home-spacing.md).
         val gridBottom = h - insetBottom - dockH - dotsH
         val set = l.layout.pref("rows", 0)
-        val rows = if (set in 5..7) set else autoRows(h, insetTop, insetBottom, d)
+        val rows = if (set in 5..7) set else autoRows(w, h, insetTop, insetBottom, d)
         (listOf(frequent) + own.values + listOfNotNull(spare)).forEach { g -> g.rows = rows; (g.layoutParams as LayoutParams).height = gridBottom }
         post { placePages() }
         // Frequent fills all rows but the last, so there is always empty space to press.
