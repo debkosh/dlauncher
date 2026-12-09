@@ -102,9 +102,28 @@ class AppWidget(private val wid: String, private val model: Layout, private val 
 
     /** Its provider may have come or gone (disabled, storage, updated): show what is true now. */
     override fun changed() {
+        if (info == null && rebind()) return
         val available = info != null
         if (available && (hosted == null || failed)) show()
         else if (!available && hosted != null) show()
+    }
+
+    /**
+     * Android deletes a widget's id when its app is disabled, so when the app is back the widget
+     * is bound again under a new id, as Launcher3 does (allowed once he said "always allow").
+     * The new record redraws it.
+     */
+    private fun rebind(): Boolean {
+        val p = model.widget(wid) ?: return false
+        val want = provider() ?: return false
+        val u = user() ?: return false
+        val i = try { mgr.getInstalledProvidersForProfile(u).firstOrNull { it.provider == want } } catch (_: Exception) { null } ?: return false
+        val id = l.widgetHost.allocateAppWidgetId()
+        if (!mgr.bindAppWidgetIdIfAllowed(id, u, want, null)) { l.widgetHost.deleteAppWidgetId(id); return false }
+        val old = appWidgetId
+        if (old >= 0 && mgr.getAppWidgetInfo(old) == null) l.widgetHost.deleteAppWidgetId(old)
+        model.putWidget(p.copy(state = JSONObject(p.state.toString()).put("appWidgetId", id).put("label", i.loadLabel(l.packageManager))))
+        return true
     }
 
     private fun show() {
@@ -141,7 +160,7 @@ class AppWidget(private val wid: String, private val model: Layout, private val 
         val label = s?.optString("label").orEmpty().ifEmpty { s?.optString("app").orEmpty() }
         return LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            background = roundRect(0x2E000000, 24 * d)
+            background = roundRect(0x8C1E2025.toInt(), 24 * d)
             setPadding((12 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
             addView(ImageView(c).apply { setImageDrawable(appIcon(c)) }, LinearLayout.LayoutParams((32 * d).toInt(), (32 * d).toInt()))
             addView(TextView(c).apply {
@@ -151,7 +170,7 @@ class AppWidget(private val wid: String, private val model: Layout, private val 
             if (cantLoad) {
                 addView(TextView(c).apply { text = "Tap to try again"; textSize = 12f; setTextColor(0xCCFFFFFF.toInt()); gravity = Gravity.CENTER })
                 setOnClickListener { failed = false; show() }
-            } else alpha = 0.5f
+            } else alpha = 0.7f
         }
     }
 
@@ -217,7 +236,8 @@ class AppWidget(private val wid: String, private val model: Layout, private val 
 
         /**
          * On start: ids the host holds that no placed widget uses are freed, and a placed widget
-         * whose id the host no longer holds, or holds for another provider, is dropped.
+         * whose id is bound to another provider is dropped. One whose id is gone stays while its
+         * app is installed (disabled, say), to be bound again when it is back.
          */
         fun prune(l: Launcher) {
             val host = l.widgetHost
@@ -227,7 +247,7 @@ class AppWidget(private val wid: String, private val model: Layout, private val 
             for (p in placed) {
                 val id = p.state.optInt("appWidgetId", -1)
                 val bound = mgr.getAppWidgetInfo(id)?.provider?.flattenToString()
-                if (id !in ids || (bound != null && bound != p.state.optString("provider"))) l.layout.removeWidget(p.id)
+                if (bound != null && bound != p.state.optString("provider")) l.layout.removeWidget(p.id)
             }
             val held = l.layout.widgets().filter { it.kind == KIND }.map { it.state.optInt("appWidgetId", -1) }.toSet()
             for (id in ids) if (id !in held && id !in pending) host.deleteAppWidgetId(id)
