@@ -18,7 +18,7 @@ import java.util.concurrent.Executors
  */
 class Launcher : Application() {
     val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "dlauncher-bg").apply { priority = Thread.NORM_PRIORITY - 1 } }
-    private val main = Handler(Looper.getMainLooper())
+    val main = Handler(Looper.getMainLooper())
     lateinit var store: Store; private set
     lateinit var layout: Layout; private set
     lateinit var catalog: Catalog; private set

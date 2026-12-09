@@ -85,6 +85,12 @@ class HomeActivity : Activity() {
 
     /** Launches [key] from [from]; a placeholder opens its Play Store page. */
     fun launch(from: View, key: String) {
+        if (Shortcuts.isKey(key)) {
+            val r = android.graphics.Rect(); from.getGlobalVisibleRect(r)
+            val opts = ActivityOptions.makeScaleUpAnimation(from, 0, 0, from.width, from.height).toBundle()
+            if (!Shortcuts.launch(this, key, r, opts)) android.widget.Toast.makeText(this, "This shortcut isn't available", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         val app = l.catalog.byKey[key]
         if (app == null) {
             val pkg = key.substringBefore('/')
@@ -287,7 +293,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     // Drag and drop (docs/ux/app-actions.md): the app follows the finger over home; the drop
     // lands it in a Frequent cell (pinned), the dock or the dock's row, or on a target in the top bar.
 
-    private class Drag(val key: String, val from: Place, val fromIndex: Int, val source: Cell, val ghost: android.widget.ImageView, val bar: android.widget.LinearLayout)
+    private class Drag(val key: String, val from: Place, val fromIndex: Int, val ghost: android.widget.ImageView, val bar: android.widget.LinearLayout)
     private var drag: Drag? = null
     private var hoverDockSince = 0L
     private var edgeSince = 0L
@@ -295,24 +301,29 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
 
     fun startDrag(cell: Cell, rawX: Float, rawY: Float) {
         val key = cell.key ?: return
+        startDrag(key, cell.place, cell.slot, cell.iconBitmap, cell.iconSizePx, rawX, rawY)
+        // Moving from a place leaves a gap; copying from a list leaves the original.
+        cell.alpha = if (cell.place == Place.PAGE || cell.place == Place.DOCK || cell.place == Place.ROW) 0f else 1f
+    }
+
+    /** Starts dragging [key] from [from], drawn as [bitmap]; a shortcut from a popup comes in here. */
+    fun startDrag(key: String, from: Place, fromIndex: Int, bitmap: android.graphics.Bitmap?, sizePx: Int, rawX: Float, rawY: Float) {
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         if (drawer.visibility == VISIBLE) {
             drawer.animate().alpha(0f).setDuration(150).withEndAction {
                 drawer.visibility = INVISIBLE; drawer.alpha = 1f; drawer.translationY = height.toFloat()
             }.start()
         }
-        val size = (cell.iconSizePx * 1.1f).toInt()
+        val size = (sizePx * 1.1f).toInt()
         val ghost = android.widget.ImageView(home).apply {
-            setImageBitmap(cell.iconBitmap); elevation = 12 * d
+            setImageBitmap(bitmap); elevation = 12 * d
             layoutParams = LayoutParams(size, size)
         }
         addView(ghost)
-        val bar = dropBar(cell.place, key)
+        val bar = dropBar(from, key)
         addView(bar)
-        drag = Drag(key, cell.place, cell.slot, cell, ghost, bar)
+        drag = Drag(key, from, fromIndex, ghost, bar)
         surface?.dragging(true)
-        // Moving from a place leaves a gap; copying from a list leaves the original.
-        cell.alpha = if (cell.place == Place.PAGE || cell.place == Place.DOCK || cell.place == Place.ROW) 0f else 1f
         dragMove(rawX, rawY)
     }
 
@@ -429,12 +440,23 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         after.forEachIndexed { i, k -> if (lay.slot(toC, i) != k) lay.setSlot(toC, i, k) }
         // A docked app is one tap away already: it leaves Frequent's pins.
         if (toC == Layout.DOCK || toC == Layout.ROW) lay.removeFrom(Layout.FREQUENT, l.cells(), key)
+        if (Shortcuts.isKey(key)) Shortcuts.syncPins(home, key, placed())
+    }
+
+    /** Everything placed by hand: the dock, its row and his page. */
+    private fun placed(): List<String?> = l.layout.slots(Layout.DOCK, Layout.DOCK_SLOTS) +
+        l.layout.slots(Layout.ROW, Layout.DOCK_SLOTS) + l.layout.slots(Layout.PAGE, l.cells())
+
+    /** Takes [key] off slot [i] of [container]; a shortcut no longer anywhere is unpinned. */
+    fun clearSlot(container: String, i: Int, key: String) {
+        l.layout.setSlot(container, i, null)
+        if (Shortcuts.isKey(key)) Shortcuts.syncPins(home, key, placed())
     }
 
     private fun remove(key: String, from: Place, fromIndex: Int) {
         val lay = l.layout
         when (from) {
-            Place.DOCK, Place.ROW, Place.PAGE -> lay.setSlot(containerOf(from)!!, fromIndex, null)
+            Place.DOCK, Place.ROW, Place.PAGE -> clearSlot(containerOf(from)!!, fromIndex, key)
             Place.FREQUENT -> if (lay.pins()[fromIndex] == key) lay.setSlot(Layout.FREQUENT, fromIndex, null) else lay.setFlag(key, "exclude", true)
             else -> {}
         }

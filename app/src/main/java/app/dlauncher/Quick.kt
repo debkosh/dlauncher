@@ -196,7 +196,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
             c.bind(if (keep) app else null, if (keep) k else null, k?.let { l.layout.label(it) })
             c.tag = i; c.place = place; c.slot = i
             c.translationX = 0f; c.translationY = 0f
-            c.alpha = if (keep && app == null) 0.4f else 1f
+            c.alpha = if (keep && app == null && !Shortcuts.isKey(k)) 0.4f else 1f
         }
     }
 

@@ -45,15 +45,20 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
 
     fun bind(app: App?, key: String?, label: String?) {
         this.app = app; this.key = key
-        placeholder = app == null && key != null
-        this.label = label ?: app?.label ?: ""
+        val shortcut = Shortcuts.isKey(key)
+        placeholder = app == null && key != null && !shortcut
+        val sc = if (shortcut) Shortcuts.cached(key!!) else null
+        this.label = label ?: app?.label ?: sc?.label ?: ""
         contentDescription = when {
             app == null && key == null -> null
             placeholder -> "${this.label}, not installed, opens Play Store"
             app?.work == true -> "${this.label}, work"
             else -> this.label
         }
-        icon = null
+        icon = sc?.icon
+        if (shortcut && sc == null) Shortcuts.load(context, key!!, iconPx) { v ->
+            if (this.key == key) { icon = v.icon; this.label = label ?: v.label; contentDescription = this.label; invalidate() }
+        }
         val a = app
         if (a != null) {
             val l = Launcher.instance

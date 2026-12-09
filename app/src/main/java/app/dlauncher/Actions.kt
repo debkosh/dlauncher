@@ -49,6 +49,13 @@ object Actions {
         val reRank = { l.prepare { l.apply(); home.root.refresh() } }
 
         val acts = ArrayList<Act>()
+        if (Shortcuts.isKey(key)) {
+            // A placed shortcut: it can only be taken off, or dragged elsewhere.
+            val c = when (place) { Place.DOCK -> Layout.DOCK; Place.ROW -> Layout.ROW; else -> Layout.PAGE }
+            acts += Act(R.drawable.ic_remove, "Remove") { home.root.clearSlot(c, index, key) }
+            popup(home, anchor, emptyList(), acts)
+            return
+        }
         val dock = layout.slots(Layout.DOCK, Layout.DOCK_SLOTS)
         val row = layout.slots(Layout.ROW, Layout.DOCK_SLOTS)
         when (place) {
@@ -114,6 +121,27 @@ object Actions {
                     text = s.shortLabel ?: s.id; textSize = 14f; setTextColor(fg)
                     maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                 })
+                // Touch a shortcut and move 12 dp: the popup fades and the shortcut follows the
+                // finger, to be dropped on home like an app. The popup keeps the gesture until lift.
+                var downX = 0f; var downY = 0f; var dragging = false
+                setOnTouchListener { v, e ->
+                    when (e.actionMasked) {
+                        android.view.MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; dragging = false; false }
+                        android.view.MotionEvent.ACTION_MOVE -> {
+                            if (!dragging && kotlin.math.hypot(e.rawX - downX, e.rawY - downY) > 12 * d) {
+                                dragging = true
+                                v.isPressed = false; v.cancelLongPress()
+                                card.animate().alpha(0f).setDuration(120).start()
+                                val px = (Cell.iconDp() * d).toInt()
+                                home.root.startDrag(Shortcuts.key(home, s), Place.DRAWER, -1, Shortcuts.icon(home, s, px), px, e.rawX, e.rawY)
+                            } else if (dragging) home.root.dragMove(e.rawX, e.rawY)
+                            dragging
+                        }
+                        android.view.MotionEvent.ACTION_UP -> if (dragging) { home.root.drop(e.rawX, e.rawY); pop.dismiss(); true } else false
+                        android.view.MotionEvent.ACTION_CANCEL -> if (dragging) { home.root.cancelDrag(); pop.dismiss(); true } else false
+                        else -> dragging
+                    }
+                }
                 setOnClickListener {
                     pop.dismiss()
                     try {
