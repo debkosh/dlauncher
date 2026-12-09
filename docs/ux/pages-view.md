@@ -55,7 +55,7 @@ scale), not placeholders.
 | Calm | tap | Switch to Calm (the view closes into Calm's home). |
 | Settings | tap | Launcher settings (`settings.md`). |
 
-When widgets ship, a **Widgets** button joins the bar, first in the row.
+A **Widgets** button joins the bar, first in the row: Widgets, Wallpaper, Calm, Settings. It opens the widget picker (`widgets.md`).
 
 ## Motion
 

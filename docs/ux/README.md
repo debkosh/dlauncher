@@ -3,6 +3,7 @@
 **`principles.md` is the rulebook.** Where any spec below disagrees with it, the principles win. The
 newer specs override the older ones on their topics:
 - `settings.md`: launcher settings.
+- `widgets.md`: dlauncher's own widgets (World clock, Photos), added from the pages view, resizable up to a whole page.
 - `wallpapers.md`: six soothing wallpapers drawn by code, coloured by gulal.
 - `home-spacing.md`: the home grid, margins and empty space; it overrides home-quick's "rows to fit".
 - `popup.md`: the long-press popup's placement, order and look; it overrides app-actions.

@@ -1,0 +1,150 @@
+# dlauncher's own widgets
+
+Sudipta: "we need some widgets like stuff which we can add from page edit screen... first few
+widgets are world clock... show image single or a list which gets rotated on each home page
+show... widgets can be expanded into the whole page".
+
+Mocks: `mocks/widgets.html`, rendered as:
+- `w-picker.png`: the picker from the pages view;
+- `w-home.png`: a clock and a photo on a page;
+- `w-resize.png`: a selected widget with its bar;
+- `w-fullphoto.png` and `w-fullclock.png`: the two widgets filling a page.
+
+These are dlauncher's own widgets, plain Views drawn by us, not Android app widgets. Android app
+widgets keep their spec in `app-actions.md` ("Widgets") and come later through the same picker. Our
+own widgets share every gesture with them, so there is one model.
+
+## Adding one
+
+- The pages view's bottom bar gains **Widgets**, first in the row (`pages-view.md` planned this):
+  Widgets, Wallpaper, Calm, Settings.
+- It opens a sheet, **Add a widget**, with one card per widget: a live preview, a name, a line on
+  what it does, and its sizes as chips ("2×1  4×1  5×2  Page").
+- **Tap a card:** the widget goes on the centred page at its default size, in the first free area
+  that fits, top-left first. If none fits, it goes on a new page after it. The view zooms in to
+  that page, and the widget is selected (see Selected) so he can resize it at once.
+- **Hold and drag a card:** the sheet fades out (150 ms) and the widget is in the drag state over
+  the thumbnails, with the same rules as an app (`pages-view.md`). A drop snaps it to cells.
+- Each widget that needs a choice asks right after it lands: the clock opens its city list, and
+  Photos opens the system photo picker. Backing out of that choice still leaves the widget, in its
+  empty state, which explains itself ("Tap to pick photos").
+
+## Selected (resize and actions)
+
+Mock: `w-resize.png`.
+
+- **Long press a widget:** tick, lift. Moving 12 dp starts a drag; releasing in place selects it.
+  This is the same as `app-actions.md`.
+- **Selected** shows:
+  - a 2 dp white frame with four 18 dp handles;
+  - a bar above the frame (below it when the widget is in the top rows), holding:
+    - **Fill page** (filled button);
+    - the widget's settings: "Cities" for the clock, "Photos" for Photos;
+    - **Remove**.
+- **Drag a handle:** the frame snaps to whole cells with a light tick per cell. It stops at the
+  widget's minimum size, at the page edge, and at occupied cells; nothing is pushed.
+- **Fill page:** the widget grows to the whole page.
+  - If apps or widgets are in the way, they move, in order, to a new page after this one.
+  - The Undo bar says "3 apps moved to a new page", and Undo puts it all back.
+  - On a page that is already full-page, the button reads **Shrink** and returns to the last
+    size.
+- Tap outside, Back or Home deselects it.
+
+## Full page
+
+Mocks: `w-fullphoto.png`, `w-fullclock.png`.
+
+- A full-page widget takes the whole grid area. It is drawn **edge to edge**: under the status bar,
+  the page dots and the dock, which stay on top. The page is the widget.
+- A full-page Photos page is a photo frame. The photo fills the screen, so it works like a
+  wallpaper for that one page.
+- The page still behaves as a page:
+  - swiping turns it;
+  - a long press anywhere on it selects the widget, since there is no empty space left, and the
+    bar offers Shrink;
+  - a long press on the page dots or the dock band opens the pages view.
+
+## World clock
+
+| Size | Shows |
+|---|---|
+| 2×1 | One city: time, name. |
+| 4×1 | Up to 3 cities in a row: time, name. |
+| 5×2 (default) | His local time large (44 sp, light), "Bengaluru · Wed 9 Dec", then up to 4 cities: time, name, and the difference ("+3:30", "−10:30"). |
+| Page | Up to 6 rows: name, "Today · 5 h 30 m behind" or "Tomorrow · 3 h 30 m ahead", and a 46 sp time on the right. His local time is first, marked "here". |
+
+- **Cities** (the bar's settings button, or the first add) opens a full-screen list:
+  - his cities in order, each with a drag handle and a remove ✕;
+  - an **Add city** search at the top. It searches city names from the time-zone database (ICU's
+    exemplar cities for each `ZoneId`) and accepts country names as well ("india" finds Kolkata
+    and lists it as "India").
+- Up to 4 cities on 5×2, 6 on Page; extra cities show on the larger size only.
+- **Look:** white text on a 18 % black, 8 dp-blurred card with 24 dp corners. It has no card at Page
+  size, where text sits straight on the wallpaper with a soft shadow. 12- or 24-hour format follows
+  the phone's setting.
+- **Tap:** opens the phone's clock app (`AlarmClock.ACTION_SHOW_ALARMS`).
+- **Updates** on each minute tick (`ACTION_TIME_TICK` while home is in front), and when the time
+  zone or the time changes.
+
+## Photos
+
+| Size | Shows |
+|---|---|
+| 2×2 (default) | The photo cropped to fill, 24 dp corners. |
+| 5×3, any size | The same, at that size. |
+| Page | The photo edge to edge, no corners. With more than one photo, a small position strip (5 dots at most) sits above the page dots for 1.5 s after it changes. |
+
+- **Photos** (the bar's settings button, or the first add) opens Android's photo picker
+  (`PickMultipleVisualMedia`, images only).
+  - It needs no storage permission. Keep each pick with `takePersistableUriPermission`.
+  - One photo shows that photo; several make an album.
+  - Settings for an album, in a small sheet:
+    - **Order:** Shuffle (default) or In order;
+    - **Change photos:** opens the picker again, with the current ones kept.
+- **Rotation, his words: "a list which gets rotated on each home page show":**
+  - The next photo is chosen each time the page comes into view: home comes to the front on that
+    page, or he swipes to it.
+  - The change happens while the page is out of view, so he never watches it switch; the new photo
+    is simply there when he arrives.
+  - Shuffle never shows the same photo twice in a row, and goes through them all before repeating.
+- **Tap:** opens the photo in the gallery (`ACTION_VIEW` on its URI).
+- **Decoding:** at the widget's pixel size with `ImageDecoder` and a target size, off the main
+  thread; the next photo is decoded ahead so the change costs nothing.
+- **A photo deleted from the phone** is dropped from the album silently. If none are left, the
+  widget shows its empty state.
+
+## Gestures summary
+
+| Where | Gesture | Result |
+|---|---|---|
+| Widget | tap | Its action: clock app, or the photo in the gallery. |
+| Widget | long press, release | Select: frame, handles, bar. |
+| Widget | long press, move 12 dp | Drag, as an app (edge-flip, drop bar with Remove). |
+| Handle | drag | Resize in whole cells. |
+| Bar | Fill page / Shrink | Whole page, or back to the last size, with Undo when apps move. |
+| Full-page widget | swipe sideways | Turn the page, as always. |
+
+## Motion
+
+- Select: the frame and bar fade in, 150 ms.
+- Resize: the frame snaps cell to cell, 100 ms per step, standard easing.
+- Fill page and Shrink: 250 ms, emphasized. Moved apps fade out in 150 ms.
+
+## Building notes
+
+- One `Widget` interface for our own widgets:
+  - `kind`, `minSize`, `defaultSize`;
+  - `view(context)`;
+  - `onShown()`, which Photos uses to advance;
+  - `settings(activity)`.
+- The layout model records a widget as a placed item with its span and a small JSON of its own
+  state: cities, or photo URIs plus order and position.
+- `onShown()` fires from the page scroll's settle and from home's onResume, only for the page in
+  view.
+- Android app widgets later add a second implementation behind the same interface.
+
+## Left out
+
+- **Weather, calendar, notes:** later; each is a card in the same picker when it ships.
+- **Analog clock faces:** digital reads faster; one look keeps the page calm.
+- **Rotation on a timer:** he asked for "on each home page show", which also costs no battery.
