@@ -23,6 +23,20 @@ class SettingsActivity : Activity() {
         l = application as Launcher
         box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, (16 * d).toInt(), 0, (32 * d).toInt()) }
         setContentView(ScrollView(this).apply { addView(box); fitsSystemWindows = true })
+        // Opened from the app icon before dlauncher is home: ask for home at once, then show it.
+        if (savedInstanceState == null && !isHome()) makeHome()
+    }
+
+    private fun isHome() = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+        ?.activityInfo?.packageName == packageName
+
+    @Deprecated("RoleManager answers through the activity result")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 1 && isHome()) {
+            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish()
+        }
     }
 
     override fun onResume() {
@@ -34,11 +48,17 @@ class SettingsActivity : Activity() {
         box.removeAllViews()
         val layout = l.layout
         title("dlauncher")
+        if (!isHome()) {
+            box.addView(android.widget.Button(this).apply {
+                text = "Make dlauncher your home"; textSize = 17f
+                setOnClickListener { makeHome() }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (56 * d).toInt()).apply {
+                val m = (24 * d).toInt(); setMargins(m, (8 * d).toInt(), m, (8 * d).toInt())
+            })
+        }
 
         section("Setup")
-        val isHome = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
-            ?.activityInfo?.packageName == packageName
-        row("Default home", if (isHome) "dlauncher is your home" else "Tap to make dlauncher your home") { makeHome() }
+        row("Default home", if (isHome()) "dlauncher is your home" else "Tap to make dlauncher your home") { makeHome() }
         row("Usage access", if (l.usage.granted()) "Allowed: Frequent and recent use every app you open"
             else "Off: only apps opened here are counted") {
             startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))

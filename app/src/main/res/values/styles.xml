@@ -10,5 +10,5 @@
         <item name="android:enforceNavigationBarContrast" tools:targetApi="29" xmlns:tools="http://schemas.android.com/tools">false</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
-    <style name="Settings" parent="android:Theme.Material.Light" />
+    <style name="Settings" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>
