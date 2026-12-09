@@ -222,7 +222,8 @@ class SettingsActivity : Activity() {
     private fun rowsNow(): Int = pref("rows", 0).takeIf { it in 5..7 } ?: (l.pageCells() / l.layout.columns).coerceIn(5, 7)
     private fun frequentOn() = Layout.FREQUENT in l.layout.pageOrder()
 
-    private fun homeSummary() = listOfNotNull("${l.layout.columns} × ${rowsNow()} grid", if (frequentOn()) "Frequent page" else null).joinToString(", ")
+    private fun homeSummary() = listOfNotNull("${l.layout.columns} × ${rowsNow()} grid", if (pref("pageDots", true)) "page dots" else null,
+        if (frequentOn()) "Frequent page" else null).joinToString(", ")
 
     private fun sizeWord() = when (pref("iconSize", "medium")) { "small" -> "Small"; "large" -> "Large"; else -> "Medium" }
     private fun iconsSummary() = "${sizeWord()} icons"
@@ -258,6 +259,7 @@ class SettingsActivity : Activity() {
             k.header("Layout"),
             liveRow(R.drawable.ic_grid, "Columns", null, cols),
             liveRow(R.drawable.ic_grid, "Rows", { "Auto fits your screen" }, rows),
+            liveRow(R.drawable.ic_dots, "Page dots", null, k.switch(pref("pageDots", true)) { set("pageDots", it) }),
             k.header("Frequent"),
             liveRow(R.drawable.ic_trending, "Frequent page", { "Your most used apps, after home" }, freq),
             usage,

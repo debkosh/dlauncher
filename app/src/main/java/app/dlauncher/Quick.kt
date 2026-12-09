@@ -24,6 +24,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private val dockH get() = maxOf((96 * d).toInt(), ((Cell.iconDp() + 24) * d).toInt())
     private val side = (12 * d).toInt()
     private val dotsH = (24 * d).toInt()
+    private val showDots = l.layout.pref("pageDots", true)
     private val gearH = (40 * d).toInt()
     private var insetTop = 0
     private var insetBottom = 0
@@ -214,6 +215,9 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         for (i in 0 until dots.childCount) dots.getChildAt(i).alpha = if (i == current) 1f else 0.4f
         // In the pages view the dots sit just under the thumbnails.
         if (dots.height > 0) dots.translationY = ov * (96 * d + pageH * THUMB + 12 * d - dots.top)
+        // Page dots off (settings): gone from home, their strip left as the grid's bottom margin;
+        // the pages view still shows them under the thumbnails.
+        dots.alpha = if (showDots) 1f else ov
         if (ovOpen) placeHeaders(all)
     }
 
