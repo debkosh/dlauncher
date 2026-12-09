@@ -11,9 +11,9 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The part of gulal (debkosh/gulal, spec.md version 1) dlauncher needs: an environment of seed,
- * scheme, background, accent, contrast, text and inks; fromText(); fluent(n); the seeded stream;
- * and the OKLCH maths. Held to gulal's shared vectors by GulalTest, so a palette made here has
+ * The part of gulal (debkosh/gulal v0.4.0) dlauncher needs: an environment of seed, scheme,
+ * background, accent, contrast, text and inks; fromText(); fluent(n); hue(h); a colour's
+ * shade() and mix() for scenes; the seeded stream; and the OKLCH maths. Held to gulal's shared vectors by GulalTest, so a palette made here has
  * the same hex strings as gulal on the web. Hue bands and avoid lists are left out.
  */
 class Gulal(
@@ -118,6 +118,13 @@ class Gulal(
         }
     }
 
+    /** A colour at hue `h`: no lean, chroma as fluent's, lightness from the page (§3.8). */
+    fun hue(h: Double) = Colour(wrap(h), chromaFor(), if (page != null) null else 0.6)
+
+    /** The page colours sit on: the background, else the scheme's own, else white. */
+    val pageRgb: Int get() = page ?: WHITE
+    val dark: Boolean get() = pageDark
+
     private fun score(ink: Int, bg: Int) = if (wcag) wcag2(ink, bg) else apca(ink, bg)
 
     /** A made colour: a hue and a chroma, and a lightness when drawn or fixed. */
@@ -130,6 +137,17 @@ class Gulal(
                 val p = lch(rgb)
                 return "oklch(%.3f %.3f %.1f)".format(java.util.Locale.ROOT, p[0], p[1], p[2])
             }
+
+        /**
+         * Depth tones (gulal 0.4): this hue and chroma,
+         * `steps` steps of 0.06 OKLab lightness down from `from` (the page by default), or up.
+         */
+        fun shade(steps: Double, from: Int = pageRgb, up: Boolean = false): Int {
+            val ref = lch(from)[0]
+            val L = soft(ref + (if (up) 1 else -1) * steps * 0.06)
+            val C = min(chroma, 0.35 * min(L, 1 - L))
+            return oklch(L, C, hue)
+        }
 
         private fun solid(): Int {
             var l0 = if (free != null || page == null) free ?: 0.6 else {
@@ -177,6 +195,32 @@ class Gulal(
         }
 
         fun hexOf(c: Int) = "#%06x".format(c and 0xffffff)
+
+        /** Lightness kept off the ends: linear in the middle, easing towards 0.10 and 0.98. */
+        fun soft(t: Double): Double = when {
+            t < 0.3 -> 0.1 + 0.2 * kotlin.math.exp((t - 0.3) / 0.2)
+            t > 0.88 -> 0.98 - 0.1 * kotlin.math.exp((0.88 - t) / 0.1)
+            else -> t
+        }
+
+        /** Two colours mixed in OKLab at t (0 is a, 1 is b), fitted to sRGB as oklch() does. */
+        fun mix(a: Int, b: Int, t: Double): Int {
+            val k = min(1.0, max(0.0, t))
+            fun lab(c: Int): DoubleArray {
+                val p = lch(c)
+                val r = p[2] * Math.PI / 180
+                return doubleArrayOf(p[0], p[1] * cos(r), p[1] * sin(r))
+            }
+            val p = lab(a)
+            val q = lab(b)
+            val L = p[0] + (q[0] - p[0]) * k
+            val A = p[1] + (q[1] - p[1]) * k
+            val B = p[2] + (q[2] - p[2]) * k
+            val C = sqrt(A * A + B * B)
+            var H = if (C < 1e-4) 0.0 else atan2(B, A) * 180 / Math.PI
+            if (H < 0) H += 360
+            return oklch(L, C, H)
+        }
 
         /** FNV-1a over the UTF-8 bytes (and one extra byte when given), then murmur3's finaliser. */
         fun hash(text: String, extra: Int? = null): Int {

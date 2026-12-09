@@ -27,11 +27,20 @@ class GulalTest {
         var checked = 0
         for (case in vectors["cases"] as List<*>) {
             val e = (case as Map<*, *>)["env"] as Map<*, *>
-            if (e.containsKey("hues") || e.containsKey("avoid")) continue
+            val bands = e.containsKey("hues") || e.containsKey("avoid")
             for (call in case["calls"] as List<*>) {
                 call as Map<*, *>
                 val args = call["args"] as List<*>
+                // hue() and shade() ignore hue bands, so they hold in every environment
+                if (bands && call["call"] != "shade") continue
                 when (call["call"]) {
+                    "shade" -> {
+                        val o = args[2] as Map<*, *>
+                        val c = envOf(e).hue(args[0] as Double)
+                        val out = Gulal.hexOf(c.shade(args[1] as Double, (o["from"] as String?)?.let { Gulal.parse(it) } ?: envOf(e).pageRgb, o["up"] == true))
+                        assertEquals("$e shade $args", call["out"], out)
+                        checked++
+                    }
                     "fromText" -> {
                         val c = envOf(e).fromText(args[0] as String)
                         assertEquals("$e fromText $args", call["hex"], c.hex)
@@ -49,7 +58,12 @@ class GulalTest {
                 }
             }
         }
-        assertTrue("checked $checked", checked >= 80)
+        for (m in vectors["mix"] as List<*>) {
+            val args = (m as Map<*, *>)["args"] as List<*>
+            assertEquals("mix $args", m["out"], Gulal.hexOf(Gulal.mix(Gulal.parse(args[0] as String), Gulal.parse(args[1] as String), args[2] as Double)))
+            checked++
+        }
+        assertTrue("checked $checked", checked >= 2000)
     }
 
     @Test
