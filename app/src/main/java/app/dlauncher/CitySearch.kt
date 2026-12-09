@@ -2,19 +2,19 @@ package app.dlauncher
 
 /**
  * Finding a city for the world clock (docs/ux/widgets.md): city names from the time-zone
- * database, and country names too, so "india" finds Kolkata. Pure, so it is tested on the JVM;
+ * database, and country names too, so "japan" finds Tokyo. What is added is always the city,
+ * named as itself; the list shows its country under it. Pure, so it is tested on the JVM;
  * [WorldClock.cities] builds the list from ICU on the phone.
  */
 data class City(val zone: String, val name: String, val country: String)
 
-/** A search result: the city, and the name to show and keep for it. */
+/** A search result: the city, and the name to show and keep for it (the city's own). */
 data class CityHit(val city: City, val label: String)
 
 object CitySearch {
     fun search(query: String, cities: List<City>, limit: Int = 30): List<CityHit> {
         val q = Search.fold(query)
         if (q.isEmpty()) return emptyList()
-        val perCountry = cities.groupingBy { it.country }.eachCount()
         return cities.mapNotNull { c ->
             val name = Search.fold(c.name)
             val country = Search.fold(c.country)
@@ -29,11 +29,7 @@ object CitySearch {
                 q.length >= 3 && country.contains(q) -> 5
                 else -> return@mapNotNull null
             }
-            // Found by its country: a country with one zone is named by the country ("India").
-            val byCountry = tier == 1 || tier >= 4
-            val label = if (byCountry && perCountry[c.country] == 1) c.country
-                else if (byCountry) "${c.name}, ${c.country}" else c.name
-            Triple(tier, c, label)
+            Triple(tier, c, c.name)
         }.sortedWith(compareBy({ it.first }, { it.third.length }, { it.third })).take(limit).map { CityHit(it.second, it.third) }
     }
 
