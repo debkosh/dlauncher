@@ -636,10 +636,18 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
             val p = pages().getOrNull(current)
             if (p is Grid && p !== frequent) add(p)
         }
+        // Over a grid, the drop goes to the cell whose centre is nearest, so a gutter never misses.
+        // Visible bounds, so a page shrunk for the drag or in the pages view is hit where it is drawn.
         val r = android.graphics.Rect()
-        for (g in grids) for (i in 0 until g.childCount) {
-            // Visible bounds, so a page shrunk for the drag is hit where it is drawn.
-            if (g.getChildAt(i).getGlobalVisibleRect(r) && r.contains(rawX.toInt(), rawY.toInt())) return containerOfGrid(g)!! to i
+        for (g in grids) {
+            if (g.childCount == 0 || !g.getGlobalVisibleRect(r) || !r.contains(rawX.toInt(), rawY.toInt())) continue
+            var best = -1; var bestD = Float.MAX_VALUE
+            for (i in 0 until g.childCount) {
+                if (!g.getChildAt(i).getGlobalVisibleRect(r)) continue
+                val dd = kotlin.math.hypot(r.exactCenterX() - rawX, r.exactCenterY() - rawY)
+                if (dd < bestD) { bestD = dd; best = i }
+            }
+            if (best >= 0) return containerOfGrid(g)!! to best
         }
         return null
     }
