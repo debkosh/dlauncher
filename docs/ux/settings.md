@@ -113,7 +113,7 @@ the shapes and watch them change.
 
 | Row | Control | Values, default first | Pref |
 |---|---|---|---|
-| Size | visual segmented: five rounded squares at 10, 13, 16, 19 and 22 dp | 40, 46, **52**, 58, 64 dp | `iconSize` (dp; old "small", "medium", "large" read as 46, 52, 58) |
+| Size | visual segmented: five rounded squares at 10, 13, 16, 19 and 22 dp | 40, 46, **52**, 58, 64 dp | `iconSize` (dp; any other value means 52) |
 | Shape | visual segmented: "Auto", then a circle, squircle, rounded square and square, each 18 dp | **Auto**, Circle, Squircle, Rounded, Square | `iconShape` (new) |
 | Names under icons | switch | **on** | `iconNames` (new) |
 
