@@ -24,6 +24,7 @@ import android.widget.ScrollView
  * motion. Every change is a layout-model command and applies at once; there is no Save.
  */
 class SettingsActivity : Activity() {
+    companion object { const val PAGE = "page" }
     private lateinit var l: Launcher
     private lateinit var p: Palette
     private lateinit var k: Kit
@@ -51,7 +52,8 @@ class SettingsActivity : Activity() {
         window.navigationBarColor = Color.TRANSPARENT
         host = Backdrop(this, p.bg)
         setContentView(host)
-        stack.addAll(savedInstanceState?.getStringArrayList("stack") ?: arrayListOf("main"))
+        // Opened on one page from home (PAGE): that page alone, so Back goes straight home.
+        stack.addAll(savedInstanceState?.getStringArrayList("stack") ?: arrayListOf(intent.getStringExtra(PAGE) ?: "main"))
         host.setOnApplyWindowInsetsListener { _, insets ->
             @Suppress("DEPRECATION") val t = insets.systemWindowInsetTop
             @Suppress("DEPRECATION") val b = insets.systemWindowInsetBottom

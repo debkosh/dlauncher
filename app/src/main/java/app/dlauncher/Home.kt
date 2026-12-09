@@ -719,8 +719,9 @@ fun homeBar(c: android.content.Context, items: List<Triple<Int, String, () -> Un
     }
 }
 
+/** Home's Wallpaper button: our Wallpaper settings page, with the scenes and the way to Android's chooser (wallpapers.md). */
 fun wallpaperPicker(a: android.app.Activity) {
-    try { a.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")) } catch (_: Exception) {}
+    a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "wallpaper"))
 }
 
 fun roundRect(color: Int, radiusPx: Float, topOnly: Boolean = false) = GradientDrawable().apply {
