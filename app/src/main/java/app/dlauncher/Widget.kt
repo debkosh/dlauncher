@@ -58,11 +58,12 @@ data class Placed(
 
 /** The widgets there are, by kind; the picker lists them in this order. */
 object Widgets {
-    val kinds = listOf(WorldClock.KIND)
+    val kinds = listOf(WorldClock.KIND, Photos.KIND)
 
     /** A live widget for a placed one. */
     fun make(p: Placed, layout: Layout): Widget? = when (p.kind) {
         WorldClock.KIND -> WorldClock(p.id, layout)
+        Photos.KIND -> Photos(p.id, layout)
         else -> null
     }
 }

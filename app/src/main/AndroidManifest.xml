@@ -56,7 +56,7 @@
             android:theme="@style/SettingsPage"
             tools:ignore="LockedOrientationActivity" />
 
-        <!-- Our own widgets' choices: the clock's cities. -->
+        <!-- Our own widgets' choices: the clock's cities, and the photo picker for Photos. -->
         <activity
             android:name=".CitiesActivity"
             android:exported="false"
@@ -65,5 +65,10 @@
             android:screenOrientation="portrait"
             android:theme="@style/SettingsPage"
             tools:ignore="LockedOrientationActivity" />
+        <activity
+            android:name=".PhotoPickActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>
