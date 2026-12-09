@@ -180,6 +180,8 @@ Mock: `about-dark.png`.
 |---|---|---|
 | Automatic updates | switch | "Dev checks every 5 minutes, Stable every 30". Dev checks every 5 minutes while the phone is awake, and also each time home comes to the front if the last check is over a minute old; Stable checks every 30 minutes. |
 | Channel | segmented Dev, Stable | "Dev gets every build of main" or "Stable gets tested releases". |
+| Back up | row | "Saves home, widgets and settings to a file". Opens the system save picker with `dlauncher-YYYY-MM-DD.jsonl` (one synckosh item per line); then the snackbar "Backed up". |
+| Restore | row | "Puts back home, widgets and settings from a backup". Opens the system open picker; the launcher's items become exactly the file's. The snackbar "Restored home, widgets and settings" carries **Undo** for 10 seconds, not 4, since it replaces everything. A wrong file: "That file isn't a dlauncher backup", and nothing changes. |
 | Version `<full version>` | text button **Check** | "Up to date, checked 2 minutes ago", "Checking…", or "0.0.15 ready, installing". |
 | Source and licence | row | "github.com/debkosh/dlauncher, MIT"; tap opens the URL. |
 
@@ -224,8 +226,9 @@ Each was in the first draft. Each comes back only if he asks for it.
 - **Icon packs:** a long list of third-party formats for little gain; Shape covers the
   common wish for a uniform look. Revisit if he asks.
 - **Drawer sort and columns:** the drawer is A to Z with a recent row; nobody changes it.
-- **Backup and restore, Calm schedule, Reset:** not built. Each gets its row when it ships (Backup
-  goes in About), with no placeholder before.
+- **Calm schedule, Reset:** not built. Each gets its row when it ships, with no placeholder before.
+- **A passphrase on the backup file and live sync** (synckosh): next steps; their rows join About
+  when they ship.
 - **Dock settings:** the dock is five slots filled by role, changed by dragging; no settings yet.
 
 ## Build notes
