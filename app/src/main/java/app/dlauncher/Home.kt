@@ -492,6 +492,8 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     // Gestures
 
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+        // A drag owns its touch to the end, whichever view started it (a cell, a popup shortcut).
+        if (drag != null) return false
         if (drawer.visibility == VISIBLE) return false
         val s = surface ?: return false
         when (e.actionMasked) {
