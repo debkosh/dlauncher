@@ -1,9 +1,7 @@
 package app.dlauncher
 
 import android.app.Activity
-import android.app.role.RoleManager
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -23,21 +21,9 @@ class SettingsActivity : Activity() {
         l = application as Launcher
         box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, (16 * d).toInt(), 0, (32 * d).toInt()) }
         setContentView(ScrollView(this).apply { addView(box); fitsSystemWindows = true })
-        // Opened from the app icon before dlauncher is home: ask for home at once, then show it.
-        if (savedInstanceState == null && !isHome()) makeHome()
     }
 
-    private fun isHome() = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
-        ?.activityInfo?.packageName == packageName
-
-    @Deprecated("RoleManager answers through the activity result")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 1 && isHome()) {
-            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            finish()
-        }
-    }
+    private fun isHome() = DefaultHome.held(this)
 
     override fun onResume() {
         super.onResume()
@@ -68,6 +54,11 @@ class SettingsActivity : Activity() {
         row("Surface", if (layout.surface == "calm") "Calm: names only" else "Quick: icons, dock and Frequent") {
             layout.setPref("surface", if (layout.surface == "calm") "quick" else "calm"); build()
         }
+        val sizes = listOf("small", "medium", "large")
+        val size = layout.pref("iconSize", "medium")
+        row("Icon size", size.replaceFirstChar { it.uppercase() }) {
+            layout.setPref("iconSize", sizes[(sizes.indexOf(size) + 1) % sizes.size]); build()
+        }
         row("Columns", "${layout.columns}") { layout.setPref("columns", if (layout.columns >= 6) 4 else layout.columns + 1); build() }
         toggle("Letter strip in the drawer", layout.pref("strip", true)) { layout.setPref("strip", it) }
         toggle("Keyboard up when the drawer opens", layout.pref("keyboardOnOpen", false)) { layout.setPref("keyboardOnOpen", it) }
@@ -88,15 +79,7 @@ class SettingsActivity : Activity() {
         }
     }
 
-    private fun makeHome() {
-        if (Build.VERSION.SDK_INT >= 29) {
-            val rm = getSystemService(RoleManager::class.java)
-            if (rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
-                startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_HOME), 1); return
-            }
-        }
-        startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
-    }
+    private fun makeHome() = DefaultHome.request(this)
 
     private fun title(t: String) = box.addView(TextView(this).apply {
         text = t; textSize = 28f; setPadding((24 * d).toInt(), (16 * d).toInt(), (24 * d).toInt(), (8 * d).toInt())

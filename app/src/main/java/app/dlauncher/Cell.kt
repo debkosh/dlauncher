@@ -29,9 +29,11 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
         set(v) { field = v; invalidate() }
 
     private val d = resources.displayMetrics.density
-    private val iconPx = (52 * d).toInt()
+    // Small, medium or large (settings); labels follow the icon so a row keeps its rhythm.
+    private val iconDp = Cell.iconDp()
+    private val iconPx = (iconDp * d).toInt()
     private val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = 12 * resources.displayMetrics.scaledDensity
+        textSize = (if (iconDp < 48) 11 else 12) * resources.displayMetrics.scaledDensity
         color = labelColor
         textAlign = Paint.Align.CENTER
         if (Color.luminance(labelColor) > 0.5f) setShadowLayer(3 * d, 0f, d, 0x99000000.toInt())
@@ -63,17 +65,61 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val h = (if (showLabel) 88 else 72) * d
+        val h = (if (showLabel) iconDp + 36 else iconDp + 20) * d
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(h.toInt(), heightMeasureSpec))
+    }
+
+    /** Where this cell sits, for drag and drop. */
+    var place = Place.DRAWER
+    var slot = -1
+    val iconBitmap: Bitmap? get() = icon
+    val iconSizePx get() = iconPx
+
+    // After a long press the same touch can turn into a drag (docs/ux/app-actions.md): past
+    // 12 dp from where the press was recognised the popup closes and the app follows the finger.
+    private var armed = false
+    private var dragging = false
+    private var lastX = 0f
+    private var lastY = 0f
+    private var armX = 0f
+    private var armY = 0f
+
+    /** Called by the long-press handler: keep this touch, it may become a drag. */
+    fun arm() {
+        armed = true; dragging = false; armX = lastX; armY = lastY
+        parent?.requestDisallowInterceptTouchEvent(true)
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        lastX = event.rawX; lastY = event.rawY
+        if (armed) {
+            val root = (context as HomeActivity).root
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    if (!dragging && kotlin.math.hypot(lastX - armX, lastY - armY) > 12 * d) {
+                        dragging = true
+                        Actions.dismiss()
+                        alpha = 0.3f
+                        root.startDrag(this, lastX, lastY)
+                    } else if (dragging) root.dragMove(lastX, lastY)
+                }
+                MotionEvent.ACTION_UP -> { if (dragging) root.drop(lastX, lastY); disarm() }
+                MotionEvent.ACTION_CANCEL -> { if (dragging) root.cancelDrag(); disarm() }
+            }
+            return true
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> if (key != null) { alpha = 0.85f }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> alpha = if (placeholder) 0.4f else 1f
         }
         return super.onTouchEvent(event)
+    }
+
+    private fun disarm() {
+        armed = false; dragging = false
+        alpha = if (placeholder) 0.4f else 1f
+        isPressed = false
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -91,6 +137,12 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
             text.alpha = if (placeholder) 102 else 255
             val t = TextUtils.ellipsize(label, text, width - 8 * d, TextUtils.TruncateAt.END)
             canvas.drawText(t, 0, t.length, cx.toFloat(), top + iconPx + 16 * d, text)
+        }
+    }
+
+    companion object {
+        fun iconDp(): Int = when (Launcher.instance.layout.pref("iconSize", "medium")) {
+            "small" -> 44; "large" -> 60; else -> 52
         }
     }
 }

@@ -44,6 +44,18 @@ class HomeActivity : Activity() {
         l.layout.onChange { root.refresh() }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Opened as an app while another launcher is home: a quiet offer, once per start.
+        if (!DefaultHome.held(this)) root.offerHome() else root.hideHomeOffer()
+    }
+
+    @Deprecated("RoleManager answers through the activity result")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == DefaultHome.REQUEST && DefaultHome.held(this)) root.hideHomeOffer()
+    }
+
     override fun onResume() {
         super.onResume()
         resumed = true
@@ -205,19 +217,200 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     }
 
     fun homePressed() {
+        hideHomeOffer()
         if (drawer.visibility == VISIBLE) closeDrawer()
         surface?.home()
     }
 
     fun backPressed() {
+        if (offer != null) { hideHomeOffer(); return }
         if (drawer.visibility == VISIBLE) { if (!drawer.back()) closeDrawer() ; return }
+        // Not the home app: back with nothing open leaves, like any app.
+        if (surface?.rowOpen != true && !DefaultHome.held(home)) { home.moveTaskToBack(true); return }
         surface?.back()
+    }
+
+    // The offer to become home: a small sheet at the bottom, gone with back or a tap outside.
+
+    private var offer: View? = null
+
+    fun offerHome() {
+        if (offer != null) return
+        val dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val fg = if (dark) Color.WHITE else 0xFF1B1B1D.toInt()
+        val scrim = FrameLayout(home).apply {
+            isClickable = true
+            setOnClickListener { hideHomeOffer() }
+        }
+        val card = android.widget.LinearLayout(home).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = roundRect(if (dark) 0xFF2A2A2E.toInt() else Color.WHITE, 20 * d)
+            elevation = 6 * d
+            isClickable = true // taps on the card don't dismiss it
+            val p = (16 * d).toInt(); setPadding((20 * d).toInt(), p, (8 * d).toInt(), p)
+            addView(TextView(home).apply { text = "Use dlauncher as your home screen?"; textSize = 15f; setTextColor(fg) },
+                android.widget.LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            addView(TextView(home).apply {
+                text = "Set"; textSize = 15f; setTextColor(0xFF3A8DDE.toInt()); gravity = Gravity.CENTER
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                minWidth = (64 * d).toInt(); minHeight = (48 * d).toInt()
+                setOnClickListener { DefaultHome.request(home) }
+            })
+        }
+        scrim.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
+            val m = (12 * d).toInt(); setMargins(m, 0, m, insetBottom + (96 * d).toInt())
+        })
+        addView(scrim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        card.translationY = 48 * d; card.alpha = 0f
+        card.animate().translationY(0f).alpha(1f).setDuration(200).setInterpolator(DecelerateInterpolator()).start()
+        offer = scrim
+    }
+
+    fun hideHomeOffer() {
+        val o = offer ?: return
+        offer = null
+        o.animate().alpha(0f).setDuration(150).withEndAction { removeView(o) }.start()
     }
 
     /** Home has left the front: the next return starts closed, on the first page. */
     fun resetForReturn() {
         closeDrawer(animate = false)
         surface?.reset()
+    }
+
+    // Drag and drop (docs/ux/app-actions.md): the app follows the finger over home; the drop
+    // lands it in a Frequent cell (pinned), the dock or the dock's row, or on a target in the top bar.
+
+    private class Drag(val key: String, val from: Place, val fromIndex: Int, val source: Cell, val ghost: android.widget.ImageView, val bar: android.widget.LinearLayout)
+    private var drag: Drag? = null
+    private var hoverDockSince = 0L
+    private var hoverTarget: Pair<Place, Int>? = null
+
+    fun startDrag(cell: Cell, rawX: Float, rawY: Float) {
+        val key = cell.key ?: return
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        if (drawer.visibility == VISIBLE) {
+            drawer.animate().alpha(0f).setDuration(150).withEndAction {
+                drawer.visibility = INVISIBLE; drawer.alpha = 1f; drawer.translationY = height.toFloat()
+            }.start()
+        }
+        val size = (cell.iconSizePx * 1.1f).toInt()
+        val ghost = android.widget.ImageView(home).apply {
+            setImageBitmap(cell.iconBitmap); elevation = 12 * d
+            layoutParams = LayoutParams(size, size)
+        }
+        addView(ghost)
+        val bar = dropBar(cell.place, key)
+        addView(bar)
+        drag = Drag(key, cell.place, cell.slot, cell, ghost, bar)
+        dragMove(rawX, rawY)
+    }
+
+    private fun dropBar(from: Place, key: String): android.widget.LinearLayout {
+        val bar = android.widget.LinearLayout(home).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            setPadding(0, insetTop, 0, 0)
+            background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xCC000000.toInt(), 0x66000000))
+        }
+        val targets = buildList {
+            if (from != Place.DRAWER && from != Place.CALM) add("Remove")
+            if (l.catalog.byKey[key] != null) { add("App info"); add("Uninstall") }
+        }
+        targets.forEach { t ->
+            bar.addView(TextView(home).apply {
+                text = t; tag = t; textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            }, android.widget.LinearLayout.LayoutParams(0, (64 * d).toInt(), 1f))
+        }
+        bar.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, insetTop + (64 * d).toInt(), Gravity.TOP)
+        bar.alpha = 0f
+        bar.animate().alpha(1f).setDuration(150).start()
+        return bar
+    }
+
+    private fun barTarget(rawX: Float, rawY: Float): String? {
+        val dr = drag ?: return null
+        if (rawY > insetTop + 64 * d) return null
+        for (i in 0 until dr.bar.childCount) {
+            val c = dr.bar.getChildAt(i); val loc = IntArray(2); c.getLocationOnScreen(loc)
+            if (rawX >= loc[0] && rawX < loc[0] + c.width) return c.tag as String
+        }
+        return null
+    }
+
+    fun dragMove(rawX: Float, rawY: Float) {
+        val dr = drag ?: return
+        val loc = IntArray(2); getLocationOnScreen(loc)
+        val size = dr.ghost.layoutParams.width
+        dr.ghost.translationX = rawX - loc[0] - size / 2f
+        dr.ghost.translationY = rawY - loc[1] - size / 2f
+        for (i in 0 until dr.bar.childCount) {
+            val c = dr.bar.getChildAt(i) as TextView
+            c.setTextColor(if (c.tag == barTarget(rawX, rawY)) 0xFFFF8A80.toInt() else Color.WHITE)
+        }
+        val t = surface?.dropTarget(rawX, rawY)
+        if (t != hoverTarget) { hoverTarget = t; if (t != null) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+        // Holding over the dock for 400 ms opens its row, like holding at an edge.
+        if (t?.first == Place.DOCK) {
+            if (hoverDockSince == 0L) hoverDockSince = android.os.SystemClock.uptimeMillis()
+            else if (android.os.SystemClock.uptimeMillis() - hoverDockSince > 400) surface?.openRowForDrag()
+        } else hoverDockSince = 0L
+    }
+
+    fun drop(rawX: Float, rawY: Float) {
+        val dr = drag ?: return
+        val bar = barTarget(rawX, rawY)
+        val app = l.catalog.byKey[dr.key]
+        when {
+            bar == "Remove" -> remove(dr.key, dr.from, dr.fromIndex)
+            bar == "App info" && app != null -> l.catalog.appInfo(app)
+            bar == "Uninstall" -> home.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:" + dr.key.substringBefore('/'))))
+            else -> surface?.dropTarget(rawX, rawY)?.let { (to, i) -> place(dr.key, dr.from, dr.fromIndex, to, i) }
+        }
+        endDrag()
+    }
+
+    fun cancelDrag() = endDrag()
+
+    private fun endDrag() {
+        val dr = drag ?: return
+        drag = null; hoverTarget = null; hoverDockSince = 0L
+        removeView(dr.ghost); removeView(dr.bar)
+        if (drawer.visibility != VISIBLE) drawer.reset()
+        l.prepare { l.apply(); refresh() }
+        refresh()
+    }
+
+    private fun containerOf(p: Place) = when (p) {
+        Place.DOCK -> Layout.DOCK; Place.ROW -> Layout.ROW; Place.FREQUENT -> Layout.FREQUENT; else -> null
+    }
+
+    private fun slotsOf(c: String) = if (c == Layout.FREQUENT) l.cells() else Layout.DOCK_SLOTS
+
+    /** One placement rule: from a place it moves (swapping within one container), from a list it copies. */
+    private fun place(key: String, from: Place, fromIndex: Int, to: Place, toIndex: Int) {
+        val lay = l.layout
+        val toC = containerOf(to) ?: return
+        val pinnedHere = from == Place.FREQUENT && lay.pins()[fromIndex] == key
+        val fromC = if (from == Place.DOCK || from == Place.ROW || pinnedHere) containerOf(from) else null
+        if (fromC == toC && fromIndex == toIndex) return
+        val occupant = lay.slot(toC, toIndex)
+        if (fromC != null) lay.setSlot(fromC, fromIndex, null)
+        lay.removeFrom(toC, slotsOf(toC), key)
+        // A docked app is one tap away already: it leaves Frequent's pins.
+        if (toC != Layout.FREQUENT) lay.removeFrom(Layout.FREQUENT, l.cells(), key)
+        lay.setSlot(toC, toIndex, key)
+        if (occupant != null && occupant != key && fromC == toC) lay.setSlot(fromC, fromIndex, occupant)
+    }
+
+    private fun remove(key: String, from: Place, fromIndex: Int) {
+        val lay = l.layout
+        when (from) {
+            Place.DOCK, Place.ROW -> lay.setSlot(containerOf(from)!!, fromIndex, null)
+            Place.FREQUENT -> if (lay.pins()[fromIndex] == key) lay.setSlot(Layout.FREQUENT, fromIndex, null) else lay.setFlag(key, "exclude", true)
+            else -> {}
+        }
     }
 
     // Gestures
@@ -319,6 +512,9 @@ interface Surface {
     /** True while a gesture of the surface's own (a press on a cell) must not become a home swipe. */
     fun busy(): Boolean = false
     fun setInsets(top: Int, bottom: Int)
+    /** The slot under a dragged app, or null. */
+    fun dropTarget(rawX: Float, rawY: Float): Pair<Place, Int>? = null
+    fun openRowForDrag() {}
     fun refresh()
     fun home() {}
     fun back() {}

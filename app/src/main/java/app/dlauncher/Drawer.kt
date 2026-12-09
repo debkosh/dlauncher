@@ -46,6 +46,7 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
     private val clear = TextView(home)
     private val menu = TextView(home)
     private val listWrap = FrameLayout(home)
+    private val navBand = View(home)
     private val list = ListView(home)
     private val strip = LetterStrip(home, fg, dim)
     private val swipe = Swipe(home)
@@ -110,13 +111,15 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
         listWrap.addView(strip, FrameLayout.LayoutParams((48 * d).toInt(), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END))
         strip.onLetter = { i -> jump(i) }
         addView(listWrap, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        // A solid band under the list, so the navigation buttons never sit on top of icons.
+        addView(navBand, LayoutParams(LayoutParams.MATCH_PARENT, 0))
     }
+
 
     fun setInsets(top: Int, bottom: Int) {
         setPadding(0, top, 0, 0)
-        list.setPadding(0, 0, 0, bottom)
-        list.clipToPadding = false
-        (strip.layoutParams as FrameLayout.LayoutParams).bottomMargin = bottom
+        navBand.layoutParams.height = bottom
+        navBand.requestLayout()
     }
 
     fun refresh() = rebuild()
@@ -168,11 +171,8 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
         val c = cols()
         if (q.isBlank()) {
             if (!calm) {
-                val skip = HashSet<String>(hidden).apply {
-                    addAll(l.layout.slots(Layout.DOCK, Layout.DOCK_SLOTS).filterNotNull())
-                    addAll(l.frequent.filterNotNull())
-                }
-                val recent = l.recent.filter { it !in skip && l.catalog.byKey.containsKey(it) }.take(c)
+                // One row of the apps opened most recently, whatever else shows them (his ask).
+                val recent = l.recent.filter { it !in hidden && l.catalog.byKey.containsKey(it) }.take(c)
                 if (recent.isNotEmpty()) { out += Row(ROW_APPS, recent); out += Row(ROW_DIVIDER) }
             }
             letterRow[0] = 0

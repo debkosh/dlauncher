@@ -19,8 +19,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     override val view: View get() = this
     private val l = home.l
     private val d = resources.displayMetrics.density
-    private val cellH = (88 * d).toInt()
-    private val dockH = (72 * d).toInt()
+    private val cellH get() = ((Cell.iconDp() + 36) * d).toInt()
+    private val dockH get() = ((Cell.iconDp() + 20) * d).toInt()
     private val gearH = (40 * d).toInt()
     private var insetTop = 0
     private var insetBottom = 0
@@ -36,7 +36,17 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private var rowProgress = 0f
     override val rowOpen get() = rowProgress == 1f
 
+    // Soft shades behind the status and navigation bars, so their icons read on any wallpaper.
+    private val topShade = View(home).apply {
+        background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x47000000, 0))
+    }
+    private val bottomShade = View(home).apply {
+        background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0x59000000, 0))
+    }
+
     init {
+        addView(topShade, LayoutParams(LayoutParams.MATCH_PARENT, (64 * d).toInt(), Gravity.TOP))
+        addView(bottomShade, LayoutParams(LayoutParams.MATCH_PARENT, (160 * d).toInt(), Gravity.BOTTOM))
         addView(frequent)
         partial.apply {
             text = "Frequent is partial. Allow usage access   ✕"
@@ -64,6 +74,9 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
 
     override fun setInsets(top: Int, bottom: Int) {
         insetTop = top; insetBottom = bottom
+        topShade.layoutParams.height = top + (32 * d).toInt()
+        bottomShade.layoutParams.height = bottom + dockH + (48 * d).toInt()
+        dock.layoutParams.height = dockH; row.layoutParams.height = dockH
         (dock.layoutParams as LayoutParams).bottomMargin = bottom
         panel.layoutParams.height = gearH + dockH + dockH + bottom
         frequent.setPadding(0, top + (8 * d).toInt(), 0, 0)
@@ -101,7 +114,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
             // An unpinned Frequent app that is gone is skipped, never a placeholder.
             val keep = shown != null && (app != null || place != Place.FREQUENT || l.layout.pins()[i] == k)
             c.bind(if (keep) app else null, if (keep) k else null, k?.let { l.layout.label(it) })
-            c.tag = i
+            c.tag = i; c.place = place; c.slot = i
             c.alpha = if (keep && app == null) 0.4f else 1f
         }
     }
@@ -123,6 +136,22 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         row.visibility = if (rowProgress == 0f) INVISIBLE else VISIBLE
         gear.visibility = row.visibility
     }
+
+    override fun dropTarget(rawX: Float, rawY: Float): Pair<Place, Int>? {
+        val grids = buildList {
+            add(dock to Place.DOCK)
+            if (rowProgress > 0.5f) add(row to Place.ROW)
+            add(frequent to Place.FREQUENT)
+        }
+        val loc = IntArray(2)
+        for ((g, p) in grids) for (i in 0 until g.childCount) {
+            val c = g.getChildAt(i); c.getLocationOnScreen(loc)
+            if (rawX >= loc[0] && rawX < loc[0] + c.width && rawY >= loc[1] && rawY < loc[1] + c.height) return p to i
+        }
+        return null
+    }
+
+    override fun openRowForDrag() { if (rowProgress == 0f) settleRow(1f) }
 
     override fun rowTop(): Float = height - insetBottom - dockH - rowSpan()
     override fun inDockBand(rawY: Float): Boolean {
