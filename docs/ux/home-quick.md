@@ -70,8 +70,9 @@ Dock row open (slid up):
   also in the long-press menu, so the swipe is a shortcut, which the UX role allows hidden.
 - **Home ink: labels, page dots, the dock row's hint and status bar icons** are dark or light,
   one choice for the whole home screen:
-  - **Dark ink** when the wallpaper is one of ours drawn in Light (the recipe knows,
-    `wallpapers.md`), or when the system's `WallpaperColors` carries `HINT_SUPPORTS_DARK_TEXT`.
+  - **Dark ink** when the system's `WallpaperColors` carries `HINT_SUPPORTS_DARK_TEXT`. Our own
+    scenes report it themselves on the light scheme (`wallpapers.md`), so there is one mechanism
+    for every wallpaper.
     Labels `#1F1F1F` with a soft white glow (2 dp blur, white at 35 %); dark status bar icons
     (`APPEARANCE_LIGHT_STATUS_BARS`).
   - **Light ink** otherwise: white labels with a soft black shadow, as now; light status bar icons.
