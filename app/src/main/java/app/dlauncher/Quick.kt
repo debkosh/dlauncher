@@ -692,7 +692,11 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
      *  drop bar, and a blank page waits after the last for a new page. */
     override fun dragging(on: Boolean) {
         // In the pages view an app moves only between the pages there; no spare page, no shrink.
-        if (ovOpen) return
+        if (ovOpen) {
+            // The drop bar takes the top; the page headers under it step aside.
+            headers.animate().alpha(if (on) 0f else 1f).setDuration(100).start()
+            return
+        }
         if (on && spare == null) {
             spareName = l.layout.newPageName()
             spare = newPage().also { (it.layoutParams as LayoutParams).height = frequent.layoutParams.height }
