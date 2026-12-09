@@ -71,6 +71,9 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
 
     private var rowProgress = 0f
 
+    /** Every page's height, taken from the layout so it holds while Frequent is hidden. */
+    private val pageH get() = frequent.layoutParams.height
+
     private companion object { const val THUMB = 0.71f }
 
     // Soft shades behind the status and navigation bars, so their icons read on any wallpaper.
@@ -193,18 +196,20 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         if (current > last) current = last
         val s = 1f - (1f - THUMB) * ov
         val step = w * THUMB + 12 * d
-        val ty = ov * (96 * d - frequent.height / 2f * (1f - THUMB))
+        val ty = ov * (96 * d - pageH / 2f * (1f - THUMB))
         val all = if (ovOpen) ps + addThumb else ps
         all.forEachIndexed { i, v ->
             val normal = (i - current) * w + pageOffset
             val zoomed = (i - current) * step + pageOffset
-            v.pivotX = w / 2f; v.pivotY = frequent.height / 2f
+            v.pivotX = w / 2f; v.pivotY = pageH / 2f
             v.scaleX = s; v.scaleY = s
             v.translationX = normal + (zoomed - normal) * ov
             v.translationY = ty
         }
         own[l.layout.homePage()]?.let { hint.translationX = it.translationX; hint.alpha = 1f - ov }
-        for (i in 0 until dots.childCount) dots.getChildAt(i).alpha = (if (i == current) 1f else 0.4f) * (1f - ov)
+        for (i in 0 until dots.childCount) dots.getChildAt(i).alpha = if (i == current) 1f else 0.4f
+        // In the pages view the dots sit just under the thumbnails.
+        if (dots.height > 0) dots.translationY = ov * (96 * d + pageH * THUMB + 12 * d - dots.top)
         if (ovOpen) placeHeaders(all)
     }
 
@@ -285,7 +290,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         addView(dim, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addThumb.addView(TextView(home).apply { text = "+"; textSize = 40f; setTextColor(Color.WHITE); gravity = Gravity.CENTER },
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        addView(addThumb, indexOfChild(frequent) + 1, LayoutParams(LayoutParams.MATCH_PARENT, frequent.height))
+        addView(addThumb, indexOfChild(frequent) + 1, LayoutParams(LayoutParams.MATCH_PARENT, pageH))
         addView(catcher, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(headers, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         ovBar.orientation = LinearLayout.HORIZONTAL; ovBar.gravity = Gravity.CENTER
@@ -322,7 +327,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         ovSetup()
         ovOpen = true
         catcher.visibility = VISIBLE; headers.visibility = VISIBLE; ovBar.visibility = VISIBLE; addThumb.visibility = VISIBLE
-        addThumb.layoutParams.height = frequent.height
+        addThumb.layoutParams.height = pageH
         val dashed = android.graphics.drawable.GradientDrawable().apply {
             setColor(0); cornerRadius = 20 * d / THUMB; setStroke((2 * d / THUMB).toInt(), 0x99FFFFFF.toInt(), 8 * d / THUMB, 6 * d / THUMB)
         }
@@ -467,13 +472,71 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private inner class Catcher : View(home) {
         private val swipe = Swipe(home)
         private var moving = false
+        /** The page being reordered, by its index in the order, or -1. */
+        private var lifted = -1
+        private var liftStartX = 0f
+        private var downIndex = -1
+        private val longPress = Runnable {
+            if (moving || downIndex !in pages().indices) return@Runnable
+            lifted = downIndex; liftStartX = swipe.downX
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            pages()[lifted].animate().scaleX(THUMB * 1.04f).scaleY(THUMB * 1.04f).setDuration(100).start()
+            pages()[lifted].elevation = 8 * d
+        }
+
+        private fun thumbAt(x: Float, y: Float): Int {
+            val step = width * THUMB + 12 * d
+            val top = 96 * d; val bottom = top + pageH * THUMB
+            val i = current + kotlin.math.round((x - width / 2f) / step).toInt()
+            val inThumb = y in top..bottom && kotlin.math.abs(x - (width / 2f + (i - current) * step)) < width * THUMB / 2
+            return if (inThumb) i else -1
+        }
+
+        /** Moves the lifted page to the slot under the finger; the others slide aside. */
+        private fun reorderMove(x: Float) {
+            val step = width * THUMB + 12 * d
+            val ps = pages()
+            val v = ps[lifted]
+            val home0 = (lifted - current) * step
+            v.translationX = home0 + (x - liftStartX)
+            val target = (current + kotlin.math.round((x - width / 2f) / step).toInt()).coerceIn(0, ps.size - 1 - if (spare != null) 1 else 0)
+            if (target == lifted) return
+            val order = l.layout.pageOrder().toMutableList()
+            order.add(target, order.removeAt(lifted))
+            l.layout.setPageOrder(order)
+            liftStartX += (target - lifted) * step
+            lifted = target
+            pages().forEachIndexed { i, p -> if (p !== v) p.animate().translationX((i - current) * step).setDuration(150).start() }
+            buildHeaders(); placeHeaders(pages() + addThumb)
+        }
+
+        private fun drop() {
+            val v = pages().getOrNull(lifted) ?: return
+            lifted = -1
+            v.elevation = 0f
+            v.animate().scaleX(THUMB).scaleY(THUMB).translationX((pages().indexOf(v) - current) * (width * THUMB + 12 * d)).setDuration(150)
+                .withEndAction { frames(true); placePages() }.start()
+        }
+
         init { visibility = GONE }
         override fun onTouchEvent(e: MotionEvent): Boolean {
             val step = width * THUMB + 12 * d
+            if (lifted >= 0) {
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_MOVE -> reorderMove(e.x)
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { drop(); swipe.end() }
+                }
+                return true
+            }
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { swipe.down(e); moving = false; anim?.takeIf { it.isRunning && ov == 1f }?.cancel() }
+                MotionEvent.ACTION_DOWN -> {
+                    swipe.down(e); moving = false; anim?.takeIf { it.isRunning && ov == 1f }?.cancel()
+                    downIndex = thumbAt(e.x, e.y)
+                    postDelayed(longPress, (android.view.ViewConfiguration.getLongPressTimeout() * 0.75f).toLong())
+                }
                 MotionEvent.ACTION_MOVE -> {
                     swipe.move(e)
+                    if (kotlin.math.hypot(swipe.dx, swipe.dy) > swipe.slop) removeCallbacks(longPress)
                     if (swipe.axis == Swipe.HORIZONTAL) {
                         moving = true
                         val last = pages().size
@@ -482,6 +545,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
                     }
                 }
                 MotionEvent.ACTION_UP -> {
+                    removeCallbacks(longPress)
                     if (moving) {
                         val v = swipe.velocityX(e); val last = pages().size
                         val target = when {
@@ -492,7 +556,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
                         goTo(target); frames(true)
                     } else {
                         // A tap on a page zooms in to it; on the add page, makes one; elsewhere, the centred page.
-                        val top = 96 * d; val bottom = top + frequent.height * THUMB
+                        val top = 96 * d; val bottom = top + pageH * THUMB
                         val i = current + kotlin.math.round((e.x - width / 2f) / step).toInt()
                         val inThumb = e.y in top..bottom && kotlin.math.abs(e.x - (width / 2f + (i - current) * step)) < width * THUMB / 2
                         when {
@@ -503,7 +567,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
                     }
                     swipe.end()
                 }
-                MotionEvent.ACTION_CANCEL -> { if (moving) goTo(current); swipe.end() }
+                MotionEvent.ACTION_CANCEL -> { removeCallbacks(longPress); if (moving) goTo(current); swipe.end() }
             }
             return true
         }
