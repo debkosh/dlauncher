@@ -737,9 +737,10 @@ class SettingsActivity : Activity() {
                 if (items.isEmpty()) { k.snackbar(host, insetBottom, "That file isn't a dlauncher backup", null); return }
                 val before = l.store.everything()
                 l.store.replaceAll(items); l.layout.reloaded(); show(null)
-                k.snackbar(host, insetBottom, "Restored home, widgets and settings") {
+                // 10 s: it replaced his whole home, so he gets a moment to look first (settings.md).
+                k.snackbar(host, insetBottom, "Restored home, widgets and settings", {
                     l.store.replaceAll(before); l.layout.reloaded(); show(null)
-                }
+                }, ms = 10_000)
             }
         }
     }

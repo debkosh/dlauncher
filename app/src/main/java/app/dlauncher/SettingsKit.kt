@@ -267,8 +267,8 @@ class Backdrop(c: Context, private val color: Int) : FrameLayout(c) {
     }
 }
 
-/** A one-line snackbar at the bottom with an optional Undo, gone after 4 s. */
-fun Kit.snackbar(host: FrameLayout, bottomInset: Int, message: String, undo: (() -> Unit)?) {
+/** A one-line snackbar at the bottom with an optional Undo, gone after [ms] (4 s; Restore gives 10). */
+fun Kit.snackbar(host: FrameLayout, bottomInset: Int, message: String, undo: (() -> Unit)?, ms: Long = 4000) {
     host.findViewWithTag<View>("snackbar")?.let { host.removeView(it) }
     val bar = LinearLayout(c).apply {
         tag = "snackbar"
@@ -288,7 +288,7 @@ fun Kit.snackbar(host: FrameLayout, bottomInset: Int, message: String, undo: (()
         val m = px(16); setMargins(m, 0, m, bottomInset + m)
     })
     bar.alpha = 0f; bar.animate().alpha(1f).setDuration(150).start()
-    bar.postDelayed({ remove() }, 4000)
+    bar.postDelayed({ remove() }, ms)
 }
 
 /** A Material 3 switch, drawn: a 52 × 32 dp track, filled when on and outlined when off; the thumb grows from 16 to 24 dp as it slides. */
