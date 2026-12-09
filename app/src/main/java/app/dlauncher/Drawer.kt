@@ -39,6 +39,17 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
         set(v) { field = v; rebuild() }
     private val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     private val fg = if (dark) Color.WHITE else 0xFF1B1B1D.toInt()
+
+    // A light drawer needs dark status and navigation icons while it shows; Quick's home keeps
+    // light ones (light Calm sets its own, so closing over Calm leaves them dark).
+    override fun setVisibility(v: Int) {
+        super.setVisibility(v)
+        if (dark || !isAttachedToWindow) return
+        val flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        @Suppress("DEPRECATION")
+        rootView.systemUiVisibility = if (v == VISIBLE) rootView.systemUiVisibility or flags
+            else if (!calm) rootView.systemUiVisibility and flags.inv() else rootView.systemUiVisibility
+    }
     private val dim = if (dark) 0x99FFFFFF.toInt() else 0x99000000.toInt()
 
     private val bar = LinearLayout(home)
@@ -91,6 +102,17 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
             contentDescription = "Drawer menu"; setOnClickListener { drawerMenu(it) } }
         bar.addView(query, LayoutParams(0, (48 * d).toInt(), 1f))
         bar.addView(clear, LayoutParams((48 * d).toInt(), (48 * d).toInt()))
+        // Phone settings and launcher settings, one tap from the drawer.
+        fun barIcon(res: Int, what: String, open: () -> Unit) = android.widget.ImageView(home).apply {
+            setImageResource(res); setColorFilter(fg, android.graphics.PorterDuff.Mode.SRC_IN)
+            scaleType = android.widget.ImageView.ScaleType.CENTER; contentDescription = what
+            background = with(android.util.TypedValue()) { home.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, this, true); home.getDrawable(resourceId) }
+            setOnClickListener { open() }
+        }
+        bar.addView(barIcon(R.drawable.ic_phone, "Phone settings") {
+            try { home.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
+        }, LayoutParams((44 * d).toInt(), (48 * d).toInt()))
+        bar.addView(barIcon(R.drawable.ic_gear, "Launcher settings") { home.openSettings() }, LayoutParams((44 * d).toInt(), (48 * d).toInt()))
         bar.addView(menu, LayoutParams((48 * d).toInt(), (48 * d).toInt()))
         addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, (48 * d).toInt()).apply {
             val m = (16 * d).toInt(); setMargins(m, (12 * d).toInt(), m, (8 * d).toInt())
@@ -141,12 +163,9 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
         list.setSelection(0)
     }
 
-    /** Back: true when it only put the keyboard down. */
-    fun back(): Boolean {
-        val imm = context.getSystemService(InputMethodManager::class.java)
-        if (query.hasFocus() && imm.isActive(query)) { hideKeyboard(); query.clearFocus(); return true }
-        return false
-    }
+    /** Back closes the drawer at once. The keyboard, when up, takes the first back by itself
+     *  (the system does that), so the drawer never asks for a second or third press. */
+    fun back(): Boolean = false
 
     private fun showKeyboard() {
         query.requestFocus()
@@ -226,7 +245,6 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
         items += Menu.Item(if (l.layout.pref("keyboardOnOpen", false)) "Keyboard on open: on" else "Keyboard on open: off") {
             l.layout.setPref("keyboardOnOpen", !l.layout.pref("keyboardOnOpen", false))
         }
-        items += Menu.Item("Launcher settings") { home.openSettings() }
         Menu.show(anchor, 0f, anchor.height.toFloat(), items)
     }
 

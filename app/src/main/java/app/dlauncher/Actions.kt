@@ -34,13 +34,13 @@ object Actions {
 
     private class Act(val icon: Int, val label: String, val run: () -> Unit)
 
-    fun show(home: HomeActivity, cell: Cell, place: Place, index: Int) {
+    fun show(home: HomeActivity, cell: Cell, place: Place, index: Int, container: String? = null) {
         val key = cell.key ?: return
         cell.arm()
-        showFor(home, cell, key, place, index)
+        showFor(home, cell, key, place, index, container)
     }
 
-    fun showFor(home: HomeActivity, anchor: View, key: String, place: Place, index: Int) {
+    fun showFor(home: HomeActivity, anchor: View, key: String, place: Place, index: Int, container: String? = null) {
         anchor.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         val l = home.l
         val layout = l.layout
@@ -51,8 +51,7 @@ object Actions {
         val acts = ArrayList<Act>()
         if (Shortcuts.isKey(key)) {
             // A placed shortcut: it can only be taken off, or dragged elsewhere.
-            val c = when (place) { Place.DOCK -> Layout.DOCK; Place.ROW -> Layout.ROW; else -> Layout.PAGE }
-            acts += Act(R.drawable.ic_remove, "Remove") { home.root.clearSlot(c, index, key) }
+            container?.let { c -> acts += Act(R.drawable.ic_remove, "Remove") { home.root.clearSlot(c, index, key) } }
             popup(home, anchor, emptyList(), acts)
             return
         }
@@ -64,7 +63,7 @@ object Actions {
                 if (layout.pins()[index] == key) acts += Act(R.drawable.ic_pin, "Unpin") { layout.setSlot(Layout.FREQUENT, index, null); reRank() }
                 acts += Act(R.drawable.ic_remove, "Not here") { layout.setFlag(key, "exclude", true); reRank() }
             }
-            Place.PAGE -> acts += Act(R.drawable.ic_remove, "Remove") { layout.setSlot(Layout.PAGE, index, null) }
+            Place.PAGE -> acts += Act(R.drawable.ic_remove, "Remove") { home.root.clearSlot(container ?: Layout.PAGE, index, key) }
             Place.DOCK -> acts += Act(R.drawable.ic_remove, "Remove") { layout.removeFrom(Layout.DOCK, Layout.DOCK_SLOTS, key); reRank() }
             Place.ROW -> acts += Act(R.drawable.ic_remove, "Remove") { layout.removeFrom(Layout.ROW, Layout.DOCK_SLOTS, key) }
             else -> {}
@@ -133,7 +132,7 @@ object Actions {
                                 v.isPressed = false; v.cancelLongPress()
                                 card.animate().alpha(0f).setDuration(120).start()
                                 val px = (Cell.iconDp() * d).toInt()
-                                home.root.startDrag(Shortcuts.key(home, s), Place.DRAWER, -1, Shortcuts.icon(home, s, px), px, e.rawX, e.rawY)
+                                home.root.startDrag(Shortcuts.key(home, s), Place.DRAWER, null, -1, Shortcuts.icon(home, s, px), px, e.rawX, e.rawY)
                             } else if (dragging) home.root.dragMove(e.rawX, e.rawY)
                             dragging
                         }

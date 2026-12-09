@@ -26,13 +26,39 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private var insetBottom = 0
 
     private val frequent = Grid(home, l.layout.columns, spreadRows = true)
-    private val page = Grid(home, l.layout.columns, spreadRows = true)
+    /** His own pages, page1 (home) first; while an app is dragged, a blank one waits after the last. */
+    private val own = ArrayList<Grid>()
+    private var spare: Grid? = null
+    private val page get() = own[0]
     private val hint = TextView(home)
     private val dots = LinearLayout(home)
     private var current = 0
     private var pageOffset = 0f
     /** The pages in order; the first is home. Frequent is a page he can turn off. */
-    private fun pages(): List<View> = if (l.layout.pref("frequentPage", true)) listOf(page, frequent) else listOf(page)
+    private fun pages(): List<View> = buildList {
+        add(own[0])
+        if (l.layout.pref("frequentPage", true)) add(frequent)
+        addAll(own.drop(1))
+        spare?.let { add(it) }
+    }
+
+    private fun newPage(): Grid = Grid(home, l.layout.columns, spreadRows = true).also { g ->
+        g.setPadding(0, insetTop + (8 * d).toInt(), 0, 0)
+        addView(g, indexOfChild(frequent), LayoutParams(LayoutParams.MATCH_PARENT, frequent.layoutParams?.height ?: 0))
+    }
+
+    /** One grid per own page, matching the layout's count. */
+    private fun syncOwn() {
+        val n = l.layout.ownPages()
+        while (own.size < n) own += newPage()
+        while (own.size > n) removeView(own.removeAt(own.size - 1))
+    }
+
+    private fun containerOfGrid(g: View): String? = when {
+        g === dock -> Layout.DOCK; g === row -> Layout.ROW
+        g === spare -> Layout.page(own.size + 1)
+        else -> own.indexOf(g).takeIf { it >= 0 }?.let { Layout.page(it + 1) }
+    }
     private val partial = TextView(home)
     private val dock = Grid(home, Layout.DOCK_SLOTS)
     private val panel = FrameLayout(home)
@@ -54,8 +80,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     init {
         addView(topShade, LayoutParams(LayoutParams.MATCH_PARENT, (64 * d).toInt(), Gravity.TOP))
         addView(bottomShade, LayoutParams(LayoutParams.MATCH_PARENT, (160 * d).toInt(), Gravity.BOTTOM))
-        addView(page)
         addView(frequent)
+        own += newPage()
         hint.apply {
             text = "Your home page\nLong-press an app in the drawer and drag it here"
             setTextColor(0xCCFFFFFF.toInt()); textSize = 14f; gravity = Gravity.CENTER
@@ -100,7 +126,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         (row.layoutParams as LayoutParams).topMargin = gearH + dockH
         panel.layoutParams.height = gearH + dockH + dockH + bottom
         frequent.setPadding(0, top + (8 * d).toInt(), 0, 0)
-        page.setPadding(0, top + (8 * d).toInt(), 0, 0)
+        (own + listOfNotNull(spare)).forEach { it.setPadding(0, top + (8 * d).toInt(), 0, 0) }
         (dots.layoutParams as LayoutParams).bottomMargin = bottom + dockH + (4 * d).toInt()
         (partial.layoutParams as LayoutParams).bottomMargin = bottom + dockH + (16 * d).toInt()
         requestLayout()
@@ -113,7 +139,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         val rows = Grid.rowsThatFit(avail, cellH)
         val gridH = rows * cellH + insetTop + (8 * d).toInt() + (rows * 4 * d).toInt()
         (frequent.layoutParams as LayoutParams).height = gridH
-        (page.layoutParams as LayoutParams).height = gridH
+        (own + listOfNotNull(spare)).forEach { (it.layoutParams as LayoutParams).height = gridH }
         post { placePages() }
         val cells = rows * l.layout.columns
         if (cells != l.cells()) post { l.layout.setPref("frequentCells", cells); l.prepare { if (l.apply()) refresh() } }
@@ -123,10 +149,14 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     override fun refresh() {
         frequent.columns = l.layout.columns
         fill(frequent, l.frequent.take(l.cells()), Place.FREQUENT, labels = true)
-        page.columns = l.layout.columns
-        val own = l.layout.slots(Layout.PAGE, l.cells())
-        fill(page, own, Place.PAGE, labels = true)
-        hint.visibility = if (own.all { it == null } && l.catalog.apps.isNotEmpty()) VISIBLE else GONE
+        syncOwn()
+        own.forEachIndexed { i, g ->
+            g.columns = l.layout.columns
+            fill(g, l.layout.slots(Layout.page(i + 1), l.cells()), Place.PAGE, labels = true, container = Layout.page(i + 1))
+        }
+        spare?.let { it.columns = l.layout.columns; fill(it, List(l.cells()) { null }, Place.PAGE, labels = true, container = Layout.page(own.size + 1)) }
+        val home1 = l.layout.slots(Layout.PAGE, l.cells())
+        hint.visibility = if (home1.all { it == null } && l.catalog.apps.isNotEmpty()) VISIBLE else GONE
         if (current >= pages().size) current = 0
         dots.removeAllViews()
         if (pages().size > 1) pages().indices.forEach { i ->
@@ -134,8 +164,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
                 LinearLayout.LayoutParams((6 * d).toInt(), (6 * d).toInt()).apply { val m = (4 * d).toInt(); setMargins(m, 0, m, 0) })
         }
         placePages()
-        fill(dock, l.layout.slots(Layout.DOCK, Layout.DOCK_SLOTS), Place.DOCK, labels = false)
-        fill(row, l.layout.slots(Layout.ROW, Layout.DOCK_SLOTS), Place.ROW, labels = false)
+        fill(dock, l.layout.slots(Layout.DOCK, Layout.DOCK_SLOTS), Place.DOCK, labels = false, container = Layout.DOCK)
+        fill(row, l.layout.slots(Layout.ROW, Layout.DOCK_SLOTS), Place.ROW, labels = false, container = Layout.ROW)
         partial.visibility = if (l.usagePartial && !l.layout.pref("partialDismissed", false) && pages().getOrNull(current) == frequent) VISIBLE else GONE
     }
 
@@ -145,6 +175,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         val ps = pages()
         val w = width.toFloat()
         frequent.visibility = if (frequent in ps) VISIBLE else GONE
+        if (current > ps.size - 1) current = ps.size - 1
         ps.forEachIndexed { i, v -> v.translationX = (i - current) * w + pageOffset }
         hint.translationX = page.translationX
         for (i in 0 until dots.childCount) dots.getChildAt(i).alpha = if (i == current) 1f else 0.4f
@@ -183,7 +214,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         if (t in pages().indices) goTo(t)
     }
 
-    private fun fill(grid: Grid, keys: List<String?>, place: Place, labels: Boolean) {
+    private fun fill(grid: Grid, keys: List<String?>, place: Place, labels: Boolean, container: String? = null) {
         while (grid.childCount < keys.size) grid.addView(cell(place, labels))
         while (grid.childCount > keys.size) grid.removeViewAt(grid.childCount - 1)
         keys.forEachIndexed { i, k ->
@@ -194,7 +225,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
             // An unpinned Frequent app that is gone is skipped, never a placeholder.
             val keep = shown != null && (app != null || place != Place.FREQUENT || l.layout.pins()[i] == k)
             c.bind(if (keep) app else null, if (keep) k else null, k?.let { l.layout.label(it) })
-            c.tag = i; c.place = place; c.slot = i
+            c.tag = i; c.place = place; c.slot = i; c.container = container
             c.translationX = 0f; c.translationY = 0f
             c.alpha = if (keep && app == null && !Shortcuts.isKey(k)) 0.4f else 1f
         }
@@ -204,7 +235,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         setOnClickListener { v -> key?.let { home.launch(v, it) }; if (place == Place.ROW) postDelayed({ closeRow() }, 300) }
         setOnLongClickListener { v ->
             val k = key
-            if (k != null) Actions.show(home, v as Cell, place, tag as Int) else home.root.homeMenu(v, v.width / 2f, v.height / 2f)
+            if (k != null) Actions.show(home, v as Cell, place, tag as Int, (v as Cell).container) else home.root.homeMenu(v, v.width / 2f, v.height / 2f)
             true
         }
     }
@@ -222,33 +253,37 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         gear.visibility = row.visibility
     }
 
-    override fun dropTarget(rawX: Float, rawY: Float): Pair<Place, Int>? {
-        val grids = buildList {
-            add(dock to Place.DOCK)
-            if (rowProgress > 0.5f) add(row to Place.ROW)
+    override fun dropTarget(rawX: Float, rawY: Float): Pair<String, Int>? {
+        val grids = buildList<Grid> {
+            add(dock)
+            if (rowProgress > 0.5f) add(row)
             // Frequent is ranked, not arranged: it takes no drops.
-            if (pages().getOrNull(current) == page) add(page to Place.PAGE)
+            val p = pages().getOrNull(current)
+            if (p is Grid && p !== frequent) add(p)
         }
         val r = android.graphics.Rect()
-        for ((g, p) in grids) for (i in 0 until g.childCount) {
+        for (g in grids) for (i in 0 until g.childCount) {
             // Visible bounds, so a page shrunk for the drag is hit where it is drawn.
-            if (g.getChildAt(i).getGlobalVisibleRect(r) && r.contains(rawX.toInt(), rawY.toInt())) return p to i
+            if (g.getChildAt(i).getGlobalVisibleRect(r) && r.contains(rawX.toInt(), rawY.toInt())) return containerOfGrid(g)!! to i
         }
         return null
     }
 
-    private fun gridOf(p: Place) = when (p) { Place.DOCK -> dock; Place.ROW -> row; Place.PAGE -> page; else -> null }
-    private fun containerOf(p: Place) = when (p) { Place.DOCK -> Layout.DOCK; Place.ROW -> Layout.ROW; else -> Layout.PAGE }
-    private fun slotCount(p: Place) = if (p == Place.PAGE) l.cells() else Layout.DOCK_SLOTS
+    private fun gridOf(c: String): Grid? = when {
+        c == Layout.DOCK -> dock; c == Layout.ROW -> row
+        c == Layout.page(own.size + 1) -> spare
+        Layout.isPage(c) -> own.getOrNull(c.removePrefix("page").toInt() - 1)
+        else -> null
+    }
 
     /** While an app hovers over a slot, the others slide to where the drop would put them. */
-    override fun preview(to: Place, toIndex: Int, key: String, from: Place, fromIndex: Int) {
+    override fun preview(toC: String, toIndex: Int, key: String, fromC: String?, fromIndex: Int) {
         clearPreview()
-        val g = gridOf(to) ?: return
-        val slots = l.layout.slots(containerOf(to), slotCount(to))
-        val after = arrange(slots, if (from == to) fromIndex else null, toIndex, key) ?: return
+        val g = gridOf(toC) ?: return
+        val slots = l.layout.slots(toC, g.childCount)
+        val after = arrange(slots, if (fromC == toC) fromIndex else null, toIndex, key) ?: return
         slots.forEachIndexed { i, k ->
-            if (k == null || k == key || i >= g.childCount) return@forEachIndexed
+            if (k == null || k == key) return@forEachIndexed
             val ni = after.indexOf(k)
             if (ni == i || ni < 0 || ni >= g.childCount) return@forEachIndexed
             val c = g.getChildAt(i); val t = g.getChildAt(ni)
@@ -257,15 +292,24 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     }
 
     override fun clearPreview() {
-        for (g in listOf(dock, row, page)) for (i in 0 until g.childCount) {
+        for (g in listOf(dock, row) + own + listOfNotNull(spare)) for (i in 0 until g.childCount) {
             val c = g.getChildAt(i)
             if (c.translationX != 0f || c.translationY != 0f) c.animate().translationX(0f).translationY(0f).setDuration(150).start()
         }
     }
 
-    /** While an app is dragged the pages shrink a little toward the dock, clearing room for the drop bar. */
+    /** While an app is dragged the pages shrink a little toward the dock, clearing room for the
+     *  drop bar, and a blank page waits after the last for a new page. */
     override fun dragging(on: Boolean) {
-        for (v in listOf(page, frequent)) {
+        if (on && spare == null) {
+            spare = newPage().also { (it.layoutParams as LayoutParams).height = frequent.layoutParams.height }
+            refresh()
+        } else if (!on && spare != null) {
+            removeView(spare); spare = null
+            l.layout.compactPages(l.cells())
+            refresh()
+        }
+        for (v in pages()) {
             v.pivotX = width / 2f; v.pivotY = v.height.toFloat()
             v.animate().scaleX(if (on) 0.86f else 1f).scaleY(if (on) 0.86f else 1f).setDuration(180).start()
         }

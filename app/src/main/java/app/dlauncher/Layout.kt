@@ -86,6 +86,18 @@ class Layout(private val store: Store) {
     fun pref(name: String, default: Int): Int = prefsObj().optInt(name, default)
     fun pref(name: String, default: Boolean): Boolean = prefsObj().optBoolean(name, default)
 
+    /** How many own pages there are. */
+    fun ownPages(): Int = pref("ownPages", 1).coerceAtLeast(1)
+
+    /** Drops empty own pages after the first, moving later ones down, so no blank page lingers. */
+    fun compactPages(cells: Int) {
+        val n = ownPages()
+        val kept = (2..n).map { slots(page(it), cells) }.filter { p -> p.any { it != null } }
+        kept.forEachIndexed { i, p -> p.forEachIndexed { j, k -> if (slot(page(i + 2), j) != k) setSlot(page(i + 2), j, k) } }
+        for (pg in kept.size + 2..n) for (j in 0 until cells) if (slot(page(pg), j) != null) setSlot(page(pg), j, null)
+        if (kept.size + 1 != n) setPref("ownPages", kept.size + 1)
+    }
+
     fun setPref(name: String, value: Any) {
         store.put(C, "prefs", "prefs", prefsObj().put(name, value))
         changed()
@@ -99,8 +111,10 @@ class Layout(private val store: Store) {
         const val DOCK = "dock"
         const val ROW = "row"
         const val FREQUENT = "frequent"
-        /** His own home page. */
+        /** His own pages: "page1" (home) and on. */
         const val PAGE = "page1"
+        fun page(n: Int) = "page$n"
+        fun isPage(c: String) = c.startsWith("page")
         const val DOCK_SLOTS = 5
     }
 }

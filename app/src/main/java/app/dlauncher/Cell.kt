@@ -77,6 +77,8 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
     /** Where this cell sits, for drag and drop. */
     var place = Place.DRAWER
     var slot = -1
+    /** The layout container it sits in ("dock", "row", "page2"); null in a list. */
+    var container: String? = null
     val iconBitmap: Bitmap? get() = icon
     val iconSizePx get() = iconPx
 
@@ -91,6 +93,7 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
 
     /** Called by the long-press handler: keep this touch, it may become a drag. */
     fun arm() {
+        animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(100).start()
         armed = true; dragging = false; armX = lastX; armY = lastY
         parent?.requestDisallowInterceptTouchEvent(true)
     }
@@ -114,15 +117,18 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
             }
             return true
         }
+        // Press feedback: the icon sinks a little the instant the finger lands, and springs back.
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> if (key != null) { alpha = 0.85f }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> alpha = if (placeholder) 0.4f else 1f
+            MotionEvent.ACTION_DOWN -> if (key != null) animate().scaleX(0.92f).scaleY(0.92f).alpha(0.8f).setDuration(80).start()
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                animate().scaleX(1f).scaleY(1f).alpha(if (placeholder) 0.4f else 1f).setDuration(120).start()
         }
         return super.onTouchEvent(event)
     }
 
     private fun disarm() {
         armed = false; dragging = false
+        animate().cancel(); scaleX = 1f; scaleY = 1f
         alpha = if (placeholder) 0.4f else 1f
         isPressed = false
     }
