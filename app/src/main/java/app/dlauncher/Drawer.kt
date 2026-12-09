@@ -391,10 +391,14 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
  * and a tick for each letter that has apps; dimmed letters keep their place.
  */
 @SuppressLint("ViewConstructor")
-class LetterStrip(context: Context, private val fg: Int, private val dim: Int) : View(context) {
+/** Only the letters that have apps, spread evenly down the strip, the recent row's clock on top
+ *  (docs/ux/README.md, "Calls on the launcher survey"): fewer letters, bigger targets. */
+class LetterStrip(context: Context, private val fg: Int, @Suppress("unused") private val dim: Int) : View(context) {
     var onLetter: (Int) -> Unit = {}
     var present = BooleanArray(28) { true }
-        set(v) { field = v; invalidate() }
+        set(v) { field = v; shown = v.indices.filter { v[it] }; invalidate() }
+    /** Indices into [letters] that are drawn, in order. */
+    private var shown: List<Int> = (0 until 28).toList()
     private val d = resources.displayMetrics.density
     private val letters = listOf("◷") + ('A'..'Z').map { it.toString() } + "#"
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 11 * resources.displayMetrics.scaledDensity }
@@ -406,12 +410,11 @@ class LetterStrip(context: Context, private val fg: Int, private val dim: Int) :
     init { contentDescription = "Letters" }
 
     override fun onDraw(canvas: Canvas) {
-        val step = height / letters.size.toFloat()
+        if (shown.isEmpty()) return
+        val step = height / shown.size.toFloat()
         val x = width - 14 * d
-        letters.forEachIndexed { i, s ->
-            paint.color = if (present[i]) fg else dim and 0x55FFFFFF
-            canvas.drawText(s, x, step * i + step / 2 + paint.textSize / 3, paint)
-        }
+        paint.color = fg
+        shown.forEachIndexed { slot, i -> canvas.drawText(letters[i], x, step * slot + step / 2 + paint.textSize / 3, paint) }
         if (current >= 0) {
             val cy = fingerY.coerceIn(32 * d, height - 32 * d)
             val cx = width - 14 * d - 72 * d
@@ -428,10 +431,11 @@ class LetterStrip(context: Context, private val fg: Int, private val dim: Int) :
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
                 parent.requestDisallowInterceptTouchEvent(true)
                 fingerY = e.y
-                val i = (e.y / (height / letters.size.toFloat())).toInt().coerceIn(0, letters.size - 1)
+                if (shown.isEmpty()) return true
+                val i = shown[(e.y / (height / shown.size.toFloat())).toInt().coerceIn(0, shown.size - 1)]
                 if (i != current) {
                     current = i
-                    if (present[i]) { onLetter(i); performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+                    onLetter(i); performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 }
                 invalidate()
             }
