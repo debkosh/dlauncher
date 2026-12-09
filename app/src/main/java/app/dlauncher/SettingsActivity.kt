@@ -247,9 +247,47 @@ class SettingsActivity : Activity() {
 
     // Home screen
 
+    /**
+     * Columns or rows changed (settings.md): when his pages get fewer cells, the apps past the new
+     * count on each page move, in order, to new pages at the end, never dropped; Undo for 4 s puts
+     * the setting, the pages and every slot back as they were.
+     */
+    private fun resize(name: String, value: Int) {
+        val lay = l.layout
+        val oldCols = lay.columns
+        val oldRows = pref("rows", 0)
+        val before = rowsNow() * oldCols
+        set(name, value)
+        val after = rowsNow() * lay.columns
+        if (after >= before) return
+        val order = lay.pageOrder()
+        val own = lay.ownPageNames()
+        val saved = own.associateWith { lay.slots(it, before) }
+        val moved = own.flatMap { n -> saved.getValue(n).drop(after).filterNotNull() }
+        if (moved.isEmpty()) return
+        own.forEach { n -> (after until before).forEach { i -> if (saved.getValue(n)[i] != null) lay.setSlot(n, i, null) } }
+        val added = ArrayList<String>()
+        moved.chunked(after).forEach { chunk ->
+            val n = lay.newPageName()
+            (0 until before).forEach { i -> if (lay.slot(n, i) != null) lay.setSlot(n, i, null) }
+            chunk.forEachIndexed { i, key -> lay.setSlot(n, i, key) }
+            lay.setPageOrder(lay.pageOrder() + n)
+            added += n
+        }
+        changed()
+        val where = if (added.size == 1) "a new page" else "${added.size} new pages"
+        k.snackbar(host, insetBottom, "${moved.size} ${if (moved.size == 1) "app" else "apps"} moved to $where") {
+            added.forEach { n -> (0 until after).forEach { i -> if (lay.slot(n, i) != null) lay.setSlot(n, i, null) } }
+            saved.forEach { (n, keys) -> keys.forEachIndexed { i, key -> if (lay.slot(n, i) != key) lay.setSlot(n, i, key) } }
+            lay.setPageOrder(order)
+            lay.setPref("columns", oldCols); lay.setPref("rows", oldRows)
+            show(null)
+        }
+    }
+
     private fun homePage(): View {
-        val cols = Segmented(k, listOf(4, 5, 6), l.layout.columns) { set("columns", it) }
-        val rows = Segmented(k, listOf(0, 5, 6, 7), pref("rows", 0).takeIf { it in 5..7 } ?: 0, label = { if (it == 0) "Auto" else "$it" }) { set("rows", it) }
+        val cols = Segmented(k, listOf(4, 5, 6), l.layout.columns) { resize("columns", it) }
+        val rows = Segmented(k, listOf(0, 5, 6, 7), pref("rows", 0).takeIf { it in 5..7 } ?: 0, label = { if (it == 0) "Auto" else "$it" }) { resize("rows", it) }
         val order = l.layout.pageOrder()
         val freq = k.switch(Layout.FREQUENT in order) { on ->
             val o = l.layout.pageOrder()
