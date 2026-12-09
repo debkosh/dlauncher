@@ -89,6 +89,22 @@ class WorldClock(private val wid: String, private val model: Layout) : Widget {
         }
 
         private fun fmt(t: ZonedDateTime) = t.format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm"))
+        private val half = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        /**
+         * A time, with a small AM or PM after it (60 %) when the phone keeps 12-hour time. Drawn from
+         * [x], or ending at [right] when that is set.
+         */
+        private fun drawTime(c: Canvas, t: ZonedDateTime, x: Float, y: Float, p: Paint, right: Float? = null) {
+            val main = fmt(t)
+            val mark = if (DateFormat.is24HourFormat(context)) "" else t.format(DateTimeFormatter.ofPattern("a", Locale.getDefault()))
+            half.set(p); half.textSize = p.textSize * 0.6f
+            val gap = if (mark.isEmpty()) 0f else p.textSize * 0.12f
+            val w = p.measureText(main) + gap + half.measureText(mark)
+            val left = if (right != null) right - w else x
+            c.drawText(main, left, y, p)
+            if (mark.isNotEmpty()) c.drawText(mark, left + p.measureText(main) + gap, y, half)
+        }
 
         override fun onDraw(c: Canvas) {
             val p = model.widget(wid) ?: return
@@ -123,7 +139,7 @@ class WorldClock(private val wid: String, private val model: Layout) : Widget {
         /** 5×2: his time large, his place and date, then up to four cities with their difference. */
         private fun drawLarge(c: Canvas, now: ZonedDateTime, here: ZoneId, cities: List<Pair<ZoneId, String>>, pad: Float) {
             var y = pad - big.ascent() - 4 * d
-            c.drawText(fmt(now), pad, y, big)
+            drawTime(c, now, pad, y, big)
             val date = now.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
             y += 8 * d + name.textSize
             c.drawText("${cityName(here)} · $date", pad, y, name)
@@ -133,9 +149,13 @@ class WorldClock(private val wid: String, private val model: Layout) : Widget {
             val base = height - pad
             shown.forEachIndexed { i, (z, n) ->
                 val x = pad + i * colW
-                c.drawText(fmt(now.withZoneSameInstant(z)), x, base - name.textSize * 2 - 8 * d, time)
+                val t = now.withZoneSameInstant(z)
+                drawTime(c, t, x, base - name.textSize * 2 - 8 * d, time)
                 c.drawText(ellipsize(n, name, colW - 8 * d), x, base - name.textSize - 4 * d, name)
-                c.drawText(CitySearch.difference(offsetMinutes(z, now)), x, base, name)
+                // Another day there: its weekday after the difference, "+3:30 · Thu".
+                val diff = CitySearch.difference(offsetMinutes(z, now))
+                val other = t.toLocalDate() != now.toLocalDate()
+                c.drawText(ellipsize(if (other) "$diff · ${t.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault()))}" else diff, name, colW - 4 * d), x, base, name)
             }
         }
 
@@ -154,8 +174,7 @@ class WorldClock(private val wid: String, private val model: Layout) : Widget {
                 val day = when (t.toLocalDate().compareTo(today).coerceIn(-1, 1)) { -1 -> "Yesterday"; 1 -> "Tomorrow"; else -> "Today" }
                 val line = if (i == 0) "here" else "$day · ${CitySearch.spoken(offsetMinutes(z, now))}"
                 c.drawText(line, 24 * d, y + name.textSize + 4 * d, name)
-                val s = fmt(t)
-                c.drawText(s, width - 24 * d - pageTime.measureText(s), y + pageTime.textSize * 0.35f, pageTime)
+                drawTime(c, t, 0f, y + pageTime.textSize * 0.35f, pageTime, right = width - 24 * d)
             }
         }
 
