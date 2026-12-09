@@ -47,7 +47,7 @@ scale), not placeholders.
 |---|---|---|
 | Page | swipe sideways | Scroll the thumbnails and snap one to the centre. Uses paging slop and a 1000 dp/s fling. |
 | Page | long press (on the page itself, not an app on it) | Lift the page to 1.04 with a haptic; drag sideways to reorder, and the others slide aside in 150 ms. Frequent stays where he puts it; any page can come first. |
-| App on a thumbnail | long press | Lift the app out at its full size under the finger. Dragging over another thumbnail, held 500 ms, centres that page; it drops into the cell under the finger, or the first free cell. Dropping off the pages cancels. |
+| App on a thumbnail | long press | Lift the app out at its full size under the finger. Dragging over another thumbnail, held 500 ms, centres that page. It drops into the nearest cell (by cell centre, never missing in a gutter), making room if that cell is full. Dropping off the pages cancels. While dragging, the page headers fade out (100 ms) and the drop bar (Remove, App info, Uninstall) takes their place. |
 | Home button | tap | That page becomes home: the button fills (`#FFFFFF26` circle) and the home button returns there. Exactly one page is home. |
 | Delete | tap | Remove the page, keeping its apps in the drawer, with a 4 s Undo snackbar ("Removed Page 3, 6 apps"). On Frequent it reads "Frequent page off", with Undo, and turns the setting off. Hidden when it is the only page. |
 | Add page | tap | Create an empty page there and zoom in to it. |
