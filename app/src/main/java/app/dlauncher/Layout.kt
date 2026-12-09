@@ -17,6 +17,7 @@ import org.json.JSONObject
 class Layout(private val store: Store) {
     private val listeners = ArrayList<() -> Unit>()
     fun onChange(l: () -> Unit) { listeners += l }
+    fun removeOnChange(l: () -> Unit) { listeners -= l }
     private fun changed() = listeners.forEach { it() }
 
     // Slots

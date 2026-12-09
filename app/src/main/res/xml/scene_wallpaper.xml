@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- dlauncher's scenes as a wallpaper: chosen and customised in the launcher's own settings. -->
+<wallpaper xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/scene_wallpaper_description"
+    android:settingsActivity="app.dlauncher.CustomiseActivity"
+    android:thumbnail="@mipmap/ic_launcher" />

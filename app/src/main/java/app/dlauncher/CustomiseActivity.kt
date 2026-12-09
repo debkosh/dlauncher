@@ -1,0 +1,369 @@
+package app.dlauncher
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.WallpaperManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import java.util.TimeZone
+import java.util.concurrent.Executors
+import kotlin.math.roundToInt
+
+/**
+ * Customising one scene (docs/ux/wallpapers.md, "Customise"): his home screen on the scene at
+ * the top, the whole picture under it with the window home shows, and the scene's choices below.
+ * The sheet is built from what the scene declares: colours and light or dark for every scene,
+ * the time of day for scenes with a sun or moon, then the scene's own options; dim and blur
+ * for all. Drag the picture to move where home sits; pinch to zoom. Set saves and, if our
+ * scenes aren't the wallpaper yet, hands over to Android's own confirmation.
+ */
+class CustomiseActivity : Activity() {
+    private lateinit var l: Launcher
+    private lateinit var p: Palette
+    private lateinit var k: Kit
+    private lateinit var file: SceneFile
+    private lateinit var look: Look
+    private lateinit var preview: Preview
+    private lateinit var strip: Strip
+    private val chips = ArrayList<View>()
+    private val main = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor()
+    private var asked = 0
+    private val refresh = ArrayList<() -> Unit>()
+    private val sw get() = resources.displayMetrics.widthPixels
+    private val sh get() = resources.displayMetrics.heightPixels
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        l = application as Launcher
+        p = Palette.of(this)
+        k = Kit(this, p)
+        val saved = SceneWallpaper.current(l)
+        val id = intent.getStringExtra(SCENE) ?: saved?.scene ?: SceneLibrary.all(this).first().id
+        file = SceneLibrary.get(this, id) ?: SceneLibrary.all(this).first()
+        look = savedInstanceState?.getString("look")?.let { Look.parse(it) }
+            ?: saved?.takeIf { it.scene == file.id }
+            ?: Look(file.id, newSeed(), values = file.options.associate { it.id to it.value })
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or (if (p.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(p.bg))
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        setContentView(root)
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            @Suppress("DEPRECATION") v.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
+            insets
+        }
+        root.addView(bar(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(56)))
+        preview = Preview(this)
+        root.addView(preview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (sh * 0.36f).toInt()))
+        strip = Strip(this)
+        root.addView(strip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(64)).apply { topMargin = k.px(8) })
+        root.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(sheet()) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(k.filledButton("Set wallpaper") { set() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(48)).apply {
+            setMargins(k.px(16), k.px(8), k.px(16), k.px(12))
+        })
+        changed()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("look", look.toJson())
+    }
+
+    override fun onDestroy() {
+        worker.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun newSeed() = "%08x".format(java.util.Random().nextInt())
+
+    private fun bar() = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        setPadding(k.px(4), 0, k.px(16), 0)
+        addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_back); imageTintList = android.content.res.ColorStateList.valueOf(p.onSurface)
+            scaleType = ImageView.ScaleType.CENTER; background = k.ripple(24f); contentDescription = "Back"
+            setOnClickListener { finish() }
+        }, LinearLayout.LayoutParams(k.px(48), k.px(48)))
+        addView(k.text(file.name, 22f, p.onSurface).apply { setPadding(k.px(8), 0, 0, 0) })
+    }
+
+    // The sheet
+
+    private fun sheet(): View {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, k.px(8), 0, k.px(8)) }
+        col.addView(k.header("Colours"))
+        col.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(k.px(56), 0, k.px(8), 0)
+            repeat(5) {
+                val chip = View(context)
+                chips += chip
+                addView(chip, LinearLayout.LayoutParams(k.px(32), k.px(32)).apply { marginEnd = k.px(8) })
+            }
+            addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(k.textButton("Shuffle") { update(look.copy(seed = newSeed(), hue = null)) })
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(56)))
+        col.addView(slider("Hue", { hueNow() / 360 }, { "%.0f°".format(hueNow()) }) { update(look.copy(hue = it * 360.0)) })
+        col.addView(k.row(null, "Light or dark", null, Segmented(k, listOf("auto", "light", "dark", "daynight"), look.scheme, widthDp = 64,
+            label = { when (it) { "auto" -> "Auto"; "light" -> "Light"; "dark" -> "Dark"; else -> "Sun" } }) { update(look.copy(scheme = it)) }))
+        col.addView(k.text("Auto follows the phone's dark theme; Sun is light while the sun is up.", 13f, p.variant).apply { setPadding(k.px(56), 0, k.px(16), k.px(8)) })
+        if (file.usesTime) {
+            col.addView(k.header("Sun and moon"))
+            val hour = slider("Time of day", { (look.hour ?: 12.0) / 24 }, { look.hour?.let { "%d:%02d".format(it.toInt(), ((it % 1) * 60).toInt()) } ?: "" }) {
+                update(look.copy(hour = (it * 24 * 4).roundToInt() / 4.0))
+            }
+            col.addView(k.row(null, "Follows the time of day", { "The sun and moon are where they are now, the moon in its phase" },
+                k.switch(look.hour == null) { on -> update(look.copy(hour = if (on) null else 18.0)) }))
+            col.addView(hour)
+            refresh += { hour.visibility = if (look.hour == null) View.GONE else View.VISIBLE }
+        }
+        if (file.options.isNotEmpty()) col.addView(k.header(file.name))
+        for (o in file.options) col.addView(option(o))
+        col.addView(k.header("For your icons"))
+        col.addView(slider("Dim", { look.dim / 0.6 }, { "${(look.dim * 100).roundToInt()} %" }) { update(look.copy(dim = it * 0.6)) })
+        col.addView(slider("Blur", { look.blur }, { if (look.blur < 0.01) "Off" else "${(look.blur * 100).roundToInt()} %" }) { update(look.copy(blur = it.toDouble())) })
+        col.addView(k.text("Drag the picture to choose where home sits; pinch to zoom.", 13f, p.variant).apply { setPadding(k.px(56), k.px(12), k.px(16), 0) })
+        return col
+    }
+
+    private fun option(o: SceneFile.Option): View {
+        fun value() = look.values[o.id] ?: o.value
+        fun put(v: Double) = update(look.copy(values = look.values + (o.id to v)))
+        return when (o.type) {
+            "choice" -> k.row(null, o.label, null, Segmented(k, o.choices.map { it.second }, value(), widthDp = 72,
+                label = { v -> o.choices.first { it.second == v }.first }) { put(it) })
+            "switch" -> k.row(null, o.label, null, k.switch(value() > 0) { put(if (it) 1.0 else 0.0) })
+            else -> slider(o.label, { (value() - o.min) / (o.max - o.min) }, { "%.0f".format(value()) }) {
+                put(o.min + ((it * (o.max - o.min)) / o.step).roundToInt() * o.step)
+            }
+        }
+    }
+
+    /** A titled slider row: the title and value above a full-width track. */
+    private fun slider(title: String, get: () -> Double, shows: () -> String, set: (Float) -> Unit): View {
+        val value = k.text("", 14f, p.variant)
+        val s = Slider(this, k, get().toFloat(), set)
+        refresh += { value.text = shows(); s.at = get().toFloat(); s.invalidate() }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(k.px(56), k.px(8), k.px(16), 0)
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(k.text(title, 16f, p.onSurface), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(value)
+            })
+            addView(s, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(40)))
+        }
+    }
+
+    private fun hueNow(): Double = look.hue ?: look.palette(dark()).second[0].hue
+
+    private fun sky() = look.sky(System.currentTimeMillis(), TimeZone.getDefault())
+    private fun dark() = look.dark(SceneWallpaper.phoneDark(this), sky())
+
+    private fun update(next: Look) {
+        look = next
+        changed()
+    }
+
+    /** Re-reads every control, recolours the chips and draws the preview again, the last ask winning. */
+    private fun changed() {
+        refresh.forEach { it() }
+        val pal = look.palette(dark()).second
+        chips.forEachIndexed { i, v -> v.background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xff000000.toInt() or pal[i].rgb) } }
+        strip.invalidate(); preview.invalidate()
+        val ask = ++asked
+        val now = look
+        main.removeCallbacksAndMessages(null)
+        main.postDelayed({
+            worker.execute {
+                val sky = now.sky(System.currentTimeMillis(), TimeZone.getDefault())
+                val bmp = SceneWallpaper.render(file, now, sw, sh, now.dark(SceneWallpaper.phoneDark(this), sky), sky, budget = 1.2e6)
+                main.post {
+                    if (ask != asked) { bmp.recycle(); return@post }
+                    preview.bmp?.recycle()
+                    preview.bmp = bmp
+                    preview.invalidate(); strip.invalidate()
+                }
+            }
+        }, 80)
+    }
+
+    private fun set() {
+        l.layout.setPref("wallpaperLook", look.toJson())
+        if (!SceneWallpaper.isCurrent(this)) {
+            try {
+                startActivity(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                    .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, SceneWallpaper.component(this)))
+            } catch (_: Exception) {
+                startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
+            }
+        }
+        finish()
+    }
+
+    // The two pictures
+
+    /** Home on the scene: a phone-shaped window with faint icons where his would be. Pinch zooms. */
+    @SuppressLint("ViewConstructor")
+    private inner class Preview(c: Context) : View(c) {
+        var bmp: Bitmap? = null
+        private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        private val icon = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF }
+        private val clip = Path()
+        private val r = RectF()
+        private val pinch = ScaleGestureDetector(c, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(d: ScaleGestureDetector): Boolean {
+                look = look.copy(zoom = (look.zoom * d.scaleFactor).coerceIn(1.0, 2.0))
+                invalidate(); strip.invalidate()
+                return true
+            }
+
+            override fun onScaleEnd(d: ScaleGestureDetector) = changed()
+        })
+        private var lastX = 0f
+
+        override fun onDraw(c: Canvas) {
+            val h = height.toFloat()
+            val w = h * sw / sh
+            r.set((width - w) / 2, 0f, (width + w) / 2, h)
+            clip.reset(); clip.addRoundRect(r, 16 * k.d, 16 * k.d, Path.Direction.CW)
+            c.save(); c.clipPath(clip)
+            val b = bmp
+            if (b != null) c.drawBitmap(b, Placement.window(b.width, b.height, sw, sh, look, 0f).rect(), r, paint)
+            else c.drawColor(p.card)
+            // five columns of icons, four rows, and the dock
+            val cell = w / 5
+            val s = cell * 0.46f
+            for (row in 0 until 5) for (col in 0 until 5) {
+                if (row == 4) continue
+                val cx = r.left + cell * (col + 0.5f)
+                val cy = h * 0.12f + row * cell * 1.15f
+                c.drawRoundRect(cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2, s * 0.3f, s * 0.3f, icon)
+            }
+            for (col in 0 until 5) {
+                val cx = r.left + cell * (col + 0.5f)
+                val cy = h * 0.9f
+                c.drawRoundRect(cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2, s * 0.3f, s * 0.3f, icon)
+            }
+            c.restore()
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            pinch.onTouchEvent(e)
+            if (pinch.isInProgress || e.pointerCount > 1) return true
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> lastX = e.x
+                MotionEvent.ACTION_MOVE -> {
+                    // dragging the picture left moves home's window right
+                    val b = bmp ?: return true
+                    val win = Placement.window(b.width, b.height, sw, sh, look, 0f)
+                    val perPx = win.width().toFloat() / (height * sw / sh.toFloat()) / (b.width - win.width()).coerceAtLeast(1)
+                    look = look.copy(start = (look.start - (e.x - lastX) * perPx).coerceIn(0.0, 1.0))
+                    lastX = e.x
+                    invalidate(); strip.invalidate()
+                }
+                MotionEvent.ACTION_UP -> changed()
+            }
+            return true
+        }
+    }
+
+    /** The whole picture, three screens wide, with home's window outlined; tap or drag to move it. */
+    @SuppressLint("ViewConstructor")
+    private inner class Strip(c: Context) : View(c) {
+        private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        private val dim = Paint().apply { color = 0x8C000000.toInt() }
+        private val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 2 * k.d }
+        private val r = RectF()
+        private val clip = Path()
+
+        override fun onDraw(c: Canvas) {
+            val b = preview.bmp ?: return
+            val h = height.toFloat()
+            val w = h * b.width / b.height
+            r.set((width - w) / 2, 0f, (width + w) / 2, h)
+            clip.reset(); clip.addRoundRect(r, 12 * k.d, 12 * k.d, Path.Direction.CW)
+            c.save(); c.clipPath(clip)
+            c.drawBitmap(b, null, r, paint)
+            val win = Placement.window(b.width, b.height, sw, sh, look, 0f)
+            val sx = w / b.width
+            val wl = r.left + win.left * sx
+            val wr = r.left + win.right * sx
+            val wt = win.top * sx
+            val wb = win.bottom * sx
+            c.drawRect(r.left, 0f, wl, h, dim); c.drawRect(wr, 0f, r.right, h, dim)
+            c.drawRect(wl, 0f, wr, wt, dim); c.drawRect(wl, wb, wr, h, dim)
+            c.restore()
+            c.drawRoundRect(wl, wt, wr, wb, 6 * k.d, 6 * k.d, frame)
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            val b = preview.bmp ?: return true
+            val h = height.toFloat()
+            val w = h * b.width / b.height
+            val win = Placement.window(b.width, b.height, sw, sh, look, 0f)
+            val ww = w * win.width() / b.width
+            val left = (width - w) / 2
+            look = look.copy(start = ((e.x - left - ww / 2) / (w - ww).coerceAtLeast(1f)).toDouble().coerceIn(0.0, 1.0))
+            invalidate(); preview.invalidate()
+            if (e.actionMasked == MotionEvent.ACTION_UP) changed()
+            return true
+        }
+    }
+
+    companion object {
+        const val SCENE = "scene"
+    }
+}
+
+/** A plain slider in the settings palette: a track, the filled part and a thumb. */
+@SuppressLint("ViewConstructor")
+class Slider(c: Context, private val k: Kit, var at: Float, private val set: (Float) -> Unit) : View(c) {
+    private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = k.p.outlineVariant; strokeWidth = 4 * k.d; strokeCap = Paint.Cap.ROUND }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = k.p.primary; strokeWidth = 4 * k.d; strokeCap = Paint.Cap.ROUND }
+    private val thumb = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = k.p.primary }
+    private val pad = 10 * k.d
+
+    override fun onDraw(c: Canvas) {
+        val y = height / 2f
+        val x = pad + at.coerceIn(0f, 1f) * (width - 2 * pad)
+        c.drawLine(pad, y, width - pad, y, track)
+        c.drawLine(pad, y, x, y, fill)
+        c.drawCircle(x, y, 9 * k.d, thumb)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        parent.requestDisallowInterceptTouchEvent(true)
+        at = ((e.x - pad) / (width - 2 * pad)).coerceIn(0f, 1f)
+        invalidate()
+        set(at)
+        return true
+    }
+}

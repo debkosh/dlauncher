@@ -70,5 +70,26 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Our scenes as the wallpaper (wallpapers.md): drawn on change, never animated. -->
+        <service
+            android:name=".SceneWallpaper"
+            android:exported="true"
+            android:label="@string/scene_wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/scene_wallpaper" />
+        </service>
+        <!-- Customising a scene: from Wallpaper settings, and from the phone's wallpaper picker. -->
+        <activity
+            android:name=".CustomiseActivity"
+            android:exported="true"
+            android:label="Customise wallpaper"
+            android:taskAffinity="app.dlauncher.settings"
+            android:screenOrientation="portrait"
+            android:theme="@style/SettingsPage"
+            tools:ignore="LockedOrientationActivity" />
     </application>
 </manifest>

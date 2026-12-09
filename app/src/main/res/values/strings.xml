@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">dlauncher</string>
+    <string name="scene_wallpaper">dlauncher scenes</string>
+    <string name="scene_wallpaper_description">Calm scenes in your colours, light or dark with the phone, with the sun and moon where they are now.</string>
 </resources>
