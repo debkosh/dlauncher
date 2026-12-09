@@ -80,7 +80,17 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     /** Every page's height, taken from the layout so it holds while Frequent is hidden. */
     private val pageH get() = frequent.layoutParams.height
 
-    private companion object { const val THUMB = 0.71f }
+    companion object {
+        private const val THUMB = 0.71f
+
+        /** Auto rows: as many 104 dp rows as fit between the status bar and the dot strip, 5 to 7
+         *  (home-spacing.md). Settings asks too, to show the grid home will have. */
+        fun autoRows(h: Int, insetTop: Int, insetBottom: Int, d: Float): Int {
+            val dockH = maxOf((96 * d).toInt(), ((Cell.iconDp() + 24) * d).toInt())
+            val gridH = h - insetBottom - dockH - (24 * d).toInt() - insetTop - (8 * d).toInt()
+            return (gridH / (104 * d)).toInt().coerceIn(5, 7)
+        }
+    }
 
     // Soft shades behind the status and navigation bars, so their icons read on any wallpaper.
     private val topShade = View(home).apply {
@@ -153,9 +163,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         // The grid runs from under the status bar to the dot strip, in a fixed number of rows:
         // his setting, else as many 104 dp rows as fit, 5 to 7 (home-spacing.md).
         val gridBottom = h - insetBottom - dockH - dotsH
-        val gridH = gridBottom - insetTop - (8 * d).toInt()
         val set = l.layout.pref("rows", 0)
-        val rows = if (set in 5..7) set else (gridH / (104 * d)).toInt().coerceIn(5, 7)
+        val rows = if (set in 5..7) set else autoRows(h, insetTop, insetBottom, d)
         (listOf(frequent) + own.values + listOfNotNull(spare)).forEach { g -> g.rows = rows; (g.layoutParams as LayoutParams).height = gridBottom }
         post { placePages() }
         // Frequent fills all rows but the last, so there is always empty space to press.

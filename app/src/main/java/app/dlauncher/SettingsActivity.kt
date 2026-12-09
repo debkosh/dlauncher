@@ -219,7 +219,8 @@ class SettingsActivity : Activity() {
 
     // Summaries: each section's current state, on the main page.
 
-    private fun rowsNow(): Int = pref("rows", 0).takeIf { it in 5..7 } ?: (l.pageCells() / l.layout.columns).coerceIn(5, 7)
+    private fun rowsNow(): Int = pref("rows", 0).takeIf { it in 5..7 }
+        ?: QuickView.autoRows(resources.displayMetrics.heightPixels.coerceAtLeast(host.height), insetTop, insetBottom, d)
     private fun frequentOn() = Layout.FREQUENT in l.layout.pageOrder()
 
     private fun homeSummary() = listOfNotNull("${l.layout.columns} × ${rowsNow()} grid", if (pref("pageDots", true)) "page dots" else null,
