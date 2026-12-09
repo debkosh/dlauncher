@@ -125,8 +125,7 @@ class CustomiseActivity : Activity() {
                 addView(chip, LinearLayout.LayoutParams(k.px(32), k.px(32)).apply { marginEnd = k.px(8) })
             }
             addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-            // Shuffle never touches kept colours: new shapes, and new colours in the other slots
-            // when nothing is kept (gulal makes the others from the kept ones, with no draw)
+            // Shuffle never touches kept colours: new shapes, and new companions in the other slots
             addView(k.textButton("Shuffle") { update(look.copy(seed = newSeed())) })
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(56)))
         val hint = k.text("", 13f, p.variant).apply { setPadding(k.px(56), 0, k.px(16), 0) }
@@ -139,7 +138,7 @@ class CustomiseActivity : Activity() {
             addView(sceneColours)
         })
         refresh += {
-            hint.text = if (l.layout.pref("wallpaperKeptOnce", false)) "Kept colours stay; Shuffle changes the shapes" else "Tap a colour to keep it"
+            hint.text = if (l.layout.pref("wallpaperKeptOnce", false)) "Kept colours stay when you shuffle" else "Tap a colour to keep it"
             sceneColours.visibility = if (file.picks.isNotEmpty() && (look.picks != file.picks || look.slots != file.picks.indices.toList())) View.VISIBLE else View.GONE
         }
         col.addView(slider("Hue", { hueNow() / 360 }, { "%.0f°".format(hueNow()) }) {

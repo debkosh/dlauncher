@@ -69,7 +69,8 @@ data class Look(
             return g to g.fluent(5, arc = 110.0)
         }
         val g = Gulal(seed, scheme = if (dark) "dark" else "light")
-        val made = g.scene(5, picks.map { if (it.startsWith("#")) it else it.toDouble() })
+        // Shuffle's new seed gives the kept colours new companions
+        val made = g.scene(5, picks.map { if (it.startsWith("#")) it else it.toDouble() }, shuffle = true)
         val out = arrayOfNulls<Gulal.Colour>(5)
         picks.indices.forEach { out[slots[it]] = made[it] }
         val rest = made.drop(picks.size).iterator()

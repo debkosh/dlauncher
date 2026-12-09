@@ -115,15 +115,13 @@ outlined. Below, a sheet built from what the scene declares. The first view is s
   - gulal's `scene` makes the other slots in harmony with the kept ones; slots that change fade in
     over 150 ms.
   - A scene's own picks start out kept and ringed, like his.
-  - **Shuffle** never touches kept colours. It gives new shapes, and new colours in the other slots
-    when nothing is kept. (With kept colours the others follow from them by gulal's rule, which has
-    no randomness.)
+  - **Shuffle** never touches kept colours. It gives new shapes, and new colours in the other
+    slots: with colours kept, new companions still in harmony with them (gulal's
+    `scene(5, { picks, shuffle: true })`, drawn from the look's seed).
   - **Scene colours**, a text button shown only when his kept colours differ from the scene's own,
     goes back to them.
   - One line under the chips: "Tap a colour to keep it" until he has kept one once, then "Kept
-    colours stay; Shuffle changes the shapes". When gulal's scene palette takes a seed (asked for),
-    Shuffle will also give the others new companions, and the line becomes "Kept colours stay when
-    you shuffle".
+    colours stay when you shuffle".
 - **Hue:** with nothing kept, it leans the whole palette (gulal's accent); with one or two kept, it
   turns the first kept colour around the wheel.
 - **Light or dark:**
@@ -176,9 +174,9 @@ It syncs with his other settings.
 
 ## Built from gulal
 
-- `Gulal.kt` ports what dlauncher needs of gulal v0.5.0:
+- `Gulal.kt` ports what dlauncher needs of gulal v0.6.0:
   - the `env`;
-  - `fromText`, `fluent(n)`, `scene(n, picks)` and `hue(h)`;
+  - `fromText`, `fluent(n)`, `scene(n, { picks, shuffle })` and `hue(h)`;
   - a colour's `shade(steps, from, up)`;
   - `mix(a, b, t)`;
   - the seeded stream;
