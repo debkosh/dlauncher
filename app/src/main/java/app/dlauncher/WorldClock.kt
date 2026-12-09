@@ -118,8 +118,8 @@ class WorldClock(private val wid: String, private val model: Layout) : Widget {
             when {
                 p.full -> drawPage(c, now, here, cities, pad)
                 p.span.w >= 4 && p.span.h >= 2 -> drawLarge(c, now, here, cities, pad)
-                p.span.w >= 3 -> drawRow(c, now, (cities.ifEmpty { listOf(here to cityName(here)) }).take(3), pad)
-                else -> drawRow(c, now, (cities.ifEmpty { listOf(here to cityName(here)) }).take(1), pad)
+                p.span.w >= 3 -> drawRow(c, now, (cities.ifEmpty { listOf(here to localName(here)) }).take(3), pad)
+                else -> drawRow(c, now, (cities.ifEmpty { listOf(here to localName(here)) }).take(1), pad)
             }
         }
 
@@ -142,7 +142,7 @@ class WorldClock(private val wid: String, private val model: Layout) : Widget {
             drawTime(c, now, pad, y, big)
             val date = now.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
             y += 8 * d + name.textSize
-            c.drawText("${cityName(here)} · $date", pad, y, name)
+            c.drawText("${localName(here)} · $date", pad, y, name)
             val shown = cities.take(4)
             if (shown.isEmpty()) return
             val colW = (width - 2 * pad) / shown.size
@@ -161,7 +161,7 @@ class WorldClock(private val wid: String, private val model: Layout) : Widget {
 
         /** Page: up to six rows, his own first and marked "here", each with its day and difference. */
         private fun drawPage(c: Canvas, now: ZonedDateTime, here: ZoneId, cities: List<Pair<ZoneId, String>>, pad: Float) {
-            val rows = (listOf(here to cityName(here)) + cities).take(6)
+            val rows = (listOf(here to localName(here)) + cities).take(6)
             // Edge to edge: the rows start below the status bar.
             @Suppress("DEPRECATION") val top = (rootWindowInsets?.systemWindowInsetTop ?: 0) + 32 * d
             @Suppress("DEPRECATION") val bottom = height - (rootWindowInsets?.systemWindowInsetBottom ?: 0) - QuickView.dockBand(d) - QuickView.DOTS_DP * d
@@ -193,6 +193,20 @@ class WorldClock(private val wid: String, private val model: Layout) : Widget {
         fun cityName(z: ZoneId): String =
             try { android.icu.text.TimeZoneNames.getInstance(Locale.getDefault()).getExemplarLocationName(z.id) } catch (_: Exception) { null }
                 ?: z.id.substringAfterLast('/').replace('_', ' ')
+
+        private val local = HashMap<String, String>()
+
+        /**
+         * His own place: the country when his zone is its only one ("India", not "Kolkata", for
+         * anyone in India), else the zone's city ("New York").
+         */
+        fun localName(z: ZoneId): String = local.getOrPut(z.id) {
+            val region = try { android.icu.util.TimeZone.getRegion(z.id) } catch (_: Exception) { null }
+            val zones = if (region == null || region == "001") 0 else try {
+                android.icu.util.TimeZone.getAvailableIDs(android.icu.util.TimeZone.SystemTimeZoneType.CANONICAL_LOCATION, region, null).size
+            } catch (_: Exception) { 0 }
+            if (zones == 1) Locale("", region!!).displayCountry else cityName(z)
+        }
 
         private var all: List<City>? = null
 
