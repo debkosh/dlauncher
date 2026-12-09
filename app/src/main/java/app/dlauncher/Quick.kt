@@ -673,7 +673,13 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
             g.outline(listOf(toIndex)); fromC?.let { gridOf(it)?.outline(listOf(fromIndex)) }
         }
         val slots = l.layout.slots(toC, g.childCount)
-        val after = arrange(slots, if (fromC == toC) fromIndex else null, toIndex, key, g.columns) ?: return
+        val after = arrange(slots, if (fromC == toC) fromIndex else null, toIndex, key, g.columns)
+        if (after == null) {
+            // Full: nothing can make room, so the drop is refused, and says so before he lets go.
+            g.outline(listOf(toIndex), refused = true)
+            g.performHapticFeedback(if (android.os.Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.REJECT else android.view.HapticFeedbackConstants.LONG_PRESS)
+            return
+        }
         slots.forEachIndexed { i, k ->
             if (k == null || k == key) return@forEachIndexed
             val ni = after.indexOf(k)
