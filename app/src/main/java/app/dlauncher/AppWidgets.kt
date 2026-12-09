@@ -36,7 +36,17 @@ class Host(context: Context) : AppWidgetHost(context, ID) {
 
     override fun onProvidersChanged() { onProvidersChanged?.invoke() }
 
-    companion object { const val ID = 1024 }
+    companion object {
+        const val ID = 1024
+
+        /**
+         * A widget's setup screen is started by the system from a PendingIntent on our behalf;
+         * from Android 14 that start is blocked unless we let it use our being in front.
+         */
+        @Suppress("DEPRECATION")
+        fun startOptions(): Bundle? = if (Build.VERSION.SDK_INT >= 34) android.app.ActivityOptions.makeBasic()
+            .setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle() else null
+    }
 }
 
 /** A hosted widget's view; reports when the provider failed, so our "Can't load" card shows. */
@@ -208,7 +218,7 @@ class AppWidget(private val wid: String, private val model: Layout, private val 
 
     override fun settings(activity: Activity) {
         if (!reconfigurable()) return
-        l.widgetHost.startAppWidgetConfigureActivityForResult(activity, appWidgetId, 0, Results.expect { _, _ -> }, null)
+        l.widgetHost.startAppWidgetConfigureActivityForResult(activity, appWidgetId, 0, Results.expect { _, _ -> }, Host.startOptions())
     }
 
     companion object {

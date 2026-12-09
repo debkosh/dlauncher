@@ -256,7 +256,7 @@ class WidgetHost(private val q: QuickView, private val home: HomeActivity) {
         // dlauncher's own, open.
         val ours = LinearLayout(home).apply { orientation = LinearLayout.VERTICAL }
         if (only == null) {
-            ours.addView(header(null, "dlauncher", "${Widgets.kinds.size} widgets") {})
+            ours.addView(header(home.applicationInfo.loadIcon(home.packageManager), "dlauncher", "${Widgets.kinds.size} widgets") {})
             for (kind in Widgets.kinds) ours.addView(ourCard(kind) { dialog.dismiss(); add(kind) })
             list.addView(ours)
         }
@@ -393,7 +393,7 @@ class WidgetHost(private val q: QuickView, private val home: HomeActivity) {
         try {
             // Works across profiles, unlike starting the configure activity ourselves.
             l.widgetHost.startAppWidgetConfigureActivityForResult(home, id, 0,
-                Results.expect { res, _ -> if (res == android.app.Activity.RESULT_OK) placeApp(id, i) else give() }, null)
+                Results.expect { res, _ -> if (res == android.app.Activity.RESULT_OK) placeApp(id, i) else give() }, Host.startOptions())
         } catch (_: Exception) { give() }
     }
 
