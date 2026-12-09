@@ -122,12 +122,14 @@ class Launcher : Application() {
         fun pick(i: Intent): String? = pm.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
             ?.takeIf { it != "android" }
             ?.let { pkg -> catalog.apps.firstOrNull { !it.work && it.component.packageName == pkg }?.key }
+        // By role, on a fresh install only (docs/ux/README.md): dialer, messages, browser,
+        // camera and the system Settings app. An existing layout is never touched.
         val picks = listOf(
             Intent(Intent.ACTION_DIAL),
             Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:")),
-            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=x")),
             Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com")),
             Intent(MediaStore.ACTION_IMAGE_CAPTURE),
+            Intent(android.provider.Settings.ACTION_SETTINGS),
         ).mapNotNull { pick(it) }.distinct()
         picks.take(Layout.DOCK_SLOTS).forEachIndexed { i, k -> layout.setSlot(Layout.DOCK, i, k) }
         layout.setPref("seeded", true)
