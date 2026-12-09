@@ -281,6 +281,12 @@ class SettingsActivity : Activity() {
             moved += gone
             (0 until maxOf(before, after)).forEach { i -> val k = out.getOrNull(i); if (lay.slot(n, i) != k) lay.setSlot(n, i, k) }
         }
+        // Widgets keep their row and column too, cut back at the new edges; a full-page one fills the new page.
+        val widgetsBefore = lay.widgets()
+        widgetsBefore.forEach { w ->
+            val s = WidgetGeometry.refit(w.span, w.full, cols1, rows1)
+            if (s != w.span) lay.putWidget(w.copy(span = s, was = w.was?.let { WidgetGeometry.refit(it, false, cols1, rows1) }))
+        }
         val added = ArrayList<String>()
         moved.chunked(after).forEach { chunk ->
             val n = lay.newPageName()
@@ -295,6 +301,7 @@ class SettingsActivity : Activity() {
             added.forEach { n -> (0 until after).forEach { i -> if (lay.slot(n, i) != null) lay.setSlot(n, i, null) } }
             saved.forEach { (n, keys) -> (0 until maxOf(before, after)).forEach { i -> val k = keys.getOrNull(i); if (lay.slot(n, i) != k) lay.setSlot(n, i, k) } }
             lay.setPageOrder(order)
+            widgetsBefore.forEach { lay.putWidget(it) }
             lay.setPref("columns", oldCols); lay.setPref("rows", oldRows); lay.setPref("spacing", oldSpacing)
             show(null)
         }

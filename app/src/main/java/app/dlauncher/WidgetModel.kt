@@ -56,6 +56,16 @@ object WidgetGeometry {
     }
 
     /**
+     * A widget's span after the grid becomes [columns] × [rows]: a full-page one takes the new
+     * page; any other keeps its row and column, as apps do, and is cut back at the new edges.
+     */
+    fun refit(span: Span, full: Boolean, columns: Int, rows: Int): Span {
+        if (full) return Span(0, 0, columns, rows)
+        val c = span.col.coerceAtMost(columns - 1); val r = span.row.coerceAtMost(rows - 1)
+        return Span(c, r, span.w.coerceAtMost(columns - c), span.h.coerceAtMost(rows - r))
+    }
+
+    /**
      * What Fill page moves: every app slot and every other widget on the page, in reading order
      * (top-left first). They go to a new page after this one at the places they had, so the order
      * he made is kept and everything fits.

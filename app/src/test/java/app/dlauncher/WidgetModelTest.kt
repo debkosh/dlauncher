@@ -76,4 +76,8 @@ class WidgetModelTest {
         r = r.next(5, true, java.util.Random(9))
         assertEquals(setOf(0, 1, 2, 3, 4), r.order.toSet())
     }
+
+    @Test fun refitKeepsAWidgetThatStillFits() = assertEquals(Span(1, 2, 2, 2), WidgetGeometry.refit(Span(1, 2, 2, 2), false, 4, 6))
+    @Test fun refitCutsAtTheNewEdge() = assertEquals(Span(0, 0, 4, 2), WidgetGeometry.refit(Span(0, 0, 5, 2), false, 4, 6))
+    @Test fun refitFullTakesTheNewPage() = assertEquals(Span(0, 0, 4, 5), WidgetGeometry.refit(Span(0, 0, 5, 6), true, 4, 5))
 }
