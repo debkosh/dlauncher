@@ -21,9 +21,9 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private val l = home.l
     private val d = resources.displayMetrics.density
     // home-spacing.md: a 96 dp dock band, 12 dp side margins shared by grid and dock, a 24 dp dot strip.
-    private val dockH get() = maxOf((96 * d).toInt(), ((Cell.iconDp() + 24) * d).toInt())
+    private val dockH get() = dockBand(d)
     private val side = (12 * d).toInt()
-    private val dotsH = (24 * d).toInt()
+    private val dotsH = (16 * d).toInt()
     private val showDots = l.layout.pref("pageDots", true)
     private val names = l.layout.pref("iconNames", true)
     private val wallpaperScroll = l.layout.pref("wallpaperScroll", true)
@@ -76,6 +76,10 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private val row = Grid(home, Layout.DOCK_SLOTS)
     private val gear = ImageView(home)
     private val panelBg = roundRect(0xF2202124.toInt(), 24 * d, topOnly = true)
+    private val rowHint = TextView(home).apply {
+        text = "Drag apps here"; textSize = 14f; setTextColor(0xFFC4C7CE.toInt()); gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
+        visibility = GONE
+    }
 
     private var rowProgress = 0f
 
@@ -85,11 +89,13 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     companion object {
         private const val THUMB = 0.71f
 
+        /** The dock band: the icon plus 12 dp above and below (home-spacing.md), 76 dp at 52 dp icons. */
+        fun dockBand(d: Float): Int = ((Cell.iconDp() + 24) * d).toInt()
+
         /** Auto rows: as many 104 dp rows as fit between the status bar and the dot strip, 5 to 7
          *  (home-spacing.md). Settings asks too, to show the grid home will have. */
         fun autoRows(h: Int, insetTop: Int, insetBottom: Int, d: Float): Int {
-            val dockH = maxOf((96 * d).toInt(), ((Cell.iconDp() + 24) * d).toInt())
-            val gridH = h - insetBottom - dockH - (24 * d).toInt() - insetTop - (8 * d).toInt()
+            val gridH = h - insetBottom - dockBand(d) - (16 * d).toInt() - insetTop - (8 * d).toInt()
             return (gridH / (104 * d)).toInt().coerceIn(5, 7)
         }
     }
@@ -136,6 +142,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         panel.addView(gear, LayoutParams((48 * d).toInt(), gearH, Gravity.END or Gravity.TOP).apply { marginEnd = (8 * d).toInt() })
         panel.addView(dock, LayoutParams(LayoutParams.MATCH_PARENT, dockH, Gravity.TOP).apply { topMargin = gearH })
         panel.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, dockH, Gravity.TOP).apply { topMargin = gearH + dockH })
+        panel.addView(rowHint, LayoutParams(LayoutParams.MATCH_PARENT, dockH, Gravity.TOP).apply { topMargin = gearH + dockH + dockH / 2 - (8 * d).toInt() })
         addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         // A long press on empty space opens the pages view (pages-view.md).
         setOnLongClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); openPages(); true }
@@ -150,6 +157,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         dock.layoutParams.height = dockH; row.layoutParams.height = dockH
         (dock.layoutParams as LayoutParams).topMargin = gearH
         (row.layoutParams as LayoutParams).topMargin = gearH + dockH
+        rowHint.layoutParams.height = dockH; (rowHint.layoutParams as LayoutParams).topMargin = gearH + dockH + dockH / 2 - (8 * d).toInt()
         panel.layoutParams.height = gearH + dockH + dockH + bottom
         (listOf(frequent) + own.values + listOfNotNull(spare)).forEach { it.setPadding(side, top + (8 * d).toInt(), side, 0) }
         dock.setPadding(side, 0, side, 0); row.setPadding(side, 0, side, 0)
@@ -198,7 +206,11 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         }
         placePages()
         fill(dock, l.layout.slots(Layout.DOCK, Layout.DOCK_SLOTS), Place.DOCK, labels = false, container = Layout.DOCK)
-        fill(row, l.layout.slots(Layout.ROW, Layout.DOCK_SLOTS), Place.ROW, labels = false, container = Layout.ROW)
+        val rowSlots = l.layout.slots(Layout.ROW, Layout.DOCK_SLOTS)
+        fill(row, rowSlots, Place.ROW, labels = false, container = Layout.ROW)
+        // The row always slides up, even empty: its free slots are dashed, and an empty row says what it is for.
+        row.placeholders(rowSlots.indices.filter { rowSlots[it] == null }, (Cell.iconDp() * d).toInt())
+        rowHint.visibility = if (rowSlots.all { it == null }) VISIBLE else GONE
         partial.visibility = if (l.usagePartial && !l.layout.pref("partialDismissed", false) && pages().getOrNull(current) == frequent) VISIBLE else GONE
     }
 
@@ -229,7 +241,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         if (dots.height > 0) dots.translationY = ov * (96 * d + pageH * THUMB + 12 * d - dots.top)
         // Page dots off (settings): gone from home, their strip left as the grid's bottom margin;
         // the pages view still shows them under the thumbnails.
-        dots.alpha = if (showDots) 1f else ov
+        dots.alpha = dotsAlpha()
         if (ovOpen) placeHeaders(all)
         slideWallpaper(ps.size, w, step)
     }
@@ -663,6 +675,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         rowProgress = p.coerceIn(0f, 1f)
         panel.translationY = rowSpan() * (1 - rowProgress) + ov * (gearH + 2 * dockH + insetBottom)
         panelBg.alpha = (rowProgress * 255).toInt()
+        dots.alpha = dotsAlpha()
         row.alpha = rowProgress; gear.alpha = rowProgress
         row.visibility = if (rowProgress == 0f) INVISIBLE else VISIBLE
         gear.visibility = row.visibility
@@ -798,13 +811,13 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         }
     }
 
+    /** The dots: off by the setting except in the pages view, and gone under the dock row's panel as it comes up. */
+    private fun dotsAlpha() = (if (showDots) 1f else ov) * (1f - rowProgress)
+
     override fun openRowForDrag() { if (rowProgress == 0f) settleRow(1f) }
 
     override fun rowTop(): Float = height - insetBottom - gearH - 2f * dockH
     override fun inDockBand(rawY: Float): Boolean {
-        // The dock row stays hidden until he adds to it (a drag held over the dock opens it):
-        // until then a swipe up from the dock opens the drawer like anywhere else.
-        if (l.layout.slots(Layout.ROW, Layout.DOCK_SLOTS).all { it == null }) return false
         val loc = IntArray(2); dock.getLocationOnScreen(loc)
         return rawY >= loc[1] - 12 * d
     }

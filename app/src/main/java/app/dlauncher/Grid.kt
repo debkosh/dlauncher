@@ -16,14 +16,31 @@ class Grid(context: Context, var columns: Int, var rows: Int = 0) : ViewGroup(co
         style = android.graphics.Paint.Style.STROKE; strokeWidth = 2 * d; color = 0x66FFFFFF
     }
 
+    /** Empty slots drawn as dashed squares of [placeholderPx] (the dock row, home-quick.md). */
+    val placeholders = HashSet<Int>()
+    var placeholderPx = 0
+    private val dashPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE; strokeWidth = 1.5f * d; color = 0x80A0A4AC.toInt()
+        pathEffect = android.graphics.DashPathEffect(floatArrayOf(4 * d, 4 * d), 0f)
+    }
+
     init { setWillNotDraw(false) }
+
+    fun placeholders(slots: Collection<Int>, px: Int) {
+        if (placeholders != slots.toSet() || placeholderPx != px) { placeholders.clear(); placeholders.addAll(slots); placeholderPx = px; invalidate() }
+    }
 
     fun outline(slots: Collection<Int>) { if (outlined != slots.toSet()) { outlined.clear(); outlined.addAll(slots); invalidate() } }
 
     override fun onDraw(canvas: android.graphics.Canvas) {
-        if (outlined.isEmpty() || childCount == 0) return
+        if ((outlined.isEmpty() && placeholders.isEmpty()) || childCount == 0) return
         val cw = (width - paddingLeft - paddingRight) / columns
         val rh = if (rows > 0) (height - paddingTop - paddingBottom) / rows else getChildAt(0).height
+        val p = placeholderPx.toFloat()
+        for (i in placeholders) {
+            val cx = paddingLeft + (i % columns) * cw + cw / 2f; val cy = paddingTop + (i / columns) * rh + rh / 2f
+            canvas.drawRoundRect(cx - p / 2, cy - p / 2, cx + p / 2, cy + p / 2, p * 0.3f, p * 0.3f, dashPaint)
+        }
         for (i in outlined) {
             val x = paddingLeft + (i % columns) * cw; val y = paddingTop + (i / columns) * rh
             canvas.drawRoundRect(x + 6 * d, y + 4 * d, x + cw - 6 * d, y + rh - 4 * d, 16 * d, 16 * d, outlinePaint)
