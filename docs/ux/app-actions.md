@@ -32,6 +32,9 @@ the finger and appear the moment the press is recognised. Everything else may ta
 - **One placement rule everywhere:** dragging from a *place* (a home page, the dock, the dock's
   row, a pinned Frequent slot) moves the item. Dragging from a *list* (drawer, Frequent's
   automatic slots, recents, search results, Calm's drawer) places a copy; the list is unchanged.
+  **An app already on the target page moves rather than duplicating:** dropping a list copy of
+  Calendar on a page that already holds Calendar moves that icon to the drop cell. One app shows
+  once per page; other pages and the dock may hold it too.
 - **One collision rule everywhere:** dropping on an occupied cell sends the occupant to the
   dragged item's old cell if that cell is in the same container, otherwise to the nearest free
   cell in that container. **If the container is full, the drop still lands** and the occupant
