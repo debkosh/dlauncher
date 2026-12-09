@@ -111,8 +111,18 @@ class WorldClock(private val wid: String, private val model: Layout) : Widget {
             val here = ZoneId.systemDefault()
             val now = ZonedDateTime.now(here)
             val cities = chosen()
-            val shadow = p.full
-            listOf(big, time, name, pageTime, pageName).forEach { if (shadow) it.setShadowLayer(4 * d, 0f, d, 0x80000000.toInt()) else it.clearShadowLayer() }
+            // On its card the text is white. Full page, it sits on the wallpaper and takes home's ink
+            // (Ink.kt, Cell.kt): dark with a faint white glow on pale wallpapers, else white with a shadow.
+            val dark = p.full && Launcher.instance.darkInk
+            listOf(big, time, name, pageTime, pageName).forEach {
+                it.color = if (dark) Ink.DARK_LABEL else Color.WHITE
+                when {
+                    !p.full -> it.clearShadowLayer()
+                    dark -> it.setShadowLayer(2 * d, 0f, 0f, 0x59FFFFFF)
+                    else -> it.setShadowLayer(4 * d, 0f, d, 0x80000000.toInt())
+                }
+            }
+            name.alpha = 0xCC
             if (!p.full) c.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), 24 * d, 24 * d, card)
             val pad = 16 * d
             when {
