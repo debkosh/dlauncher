@@ -64,9 +64,13 @@ internal class PopupLayer(
         box.clipChildren = false; clipChildren = false
 
         val shortcutRows = shortcuts.map { shortcutRow(it) }
+        // Every action shows, at 52 dp or more each (popup.md): 280 dp holds five with its
+        // 4 dp sides; six widen it to 312 dp, edge to edge.
+        val roomy = acts.size * 52 + 8 <= 280
+        val widthDp = if (roomy) 280 else acts.size * 52
         val actionRow = LinearLayout(home).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding((4 * d).toInt(), 0, (4 * d).toInt(), 0)
+            if (roomy) setPadding((4 * d).toInt(), 0, (4 * d).toInt(), 0)
             acts.forEach { a ->
                 val b = LinearLayout(home).apply {
                     orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
@@ -86,7 +90,7 @@ internal class PopupLayer(
         val divider = View(home).apply { setBackgroundColor(if (dark) 0x1FFFFFFF else 0x1F000000) }
 
         // Where it goes decides the order, so measure one way first.
-        val w = (280 * d).toInt()
+        val w = (widthDp * d).toInt()
         val cardH = ((shortcutRows.size * 52 + 64) * d).toInt() + if (shortcutRows.isEmpty()) 0 else d.toInt().coerceAtLeast(1)
         val icon = iconRect()
         val content = contentRect()
