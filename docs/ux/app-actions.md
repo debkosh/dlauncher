@@ -34,8 +34,12 @@ the finger and appear the moment the press is recognised. Everything else may ta
   automatic slots, recents, search results, Calm's drawer) places a copy; the list is unchanged.
 - **One collision rule everywhere:** dropping on an occupied cell sends the occupant to the
   dragged item's old cell if that cell is in the same container, otherwise to the nearest free
-  cell in that container; if there is none, the drop is refused and the item flies back.
-  Widgets are never displaced; a drop on a widget is refused.
+  cell in that container. **If the container is full, the drop still lands** and the occupant
+  makes way to the overflow: from the dock, the dock row's first free slot; from the dock row or
+  a page, the first free cell on the page he is on, then the next page with room, then a new page
+  after the last. Sudipta dragged Calculator onto a full dock and expected it to land; the dock
+  starts full of role apps, so refusing would make the most common dock change fail.
+  Widgets are never displaced; a drop on a widget is the only refused drop.
 - **"Hold to open what is behind"**: holding a dragged item at a page edge flips the page;
   holding it over the dock opens the dock's row. Same time for both.
 
@@ -169,7 +173,8 @@ For a widget: Remove and App info. For a pinned shortcut: Remove and App info.
 |---|---|
 | Over a free cell | Outline on the cell the item will land in (a widget's outline is its full span). |
 | Over an occupied cell for 150 ms | The occupant slides to where the collision rule sends it; the outline shows the freed cell. Moving off before the drop slides it back. |
-| Over a cell where the drop is refused (widget, full container) | Outline in the error colour. |
+| Over an occupied cell in a full container for 150 ms | White outline on the cell as usual; the occupant shrinks to 0.7x and fades to 40 % in place, to show it will make way. Moving off restores it. |
+| Over a widget | Outline in the error colour. |
 | In an edge zone for 400 ms | Tick, page flips (250 ms). Repeats every 600 ms while held. Past the last page, a new blank page appears; it is removed if the drop lands elsewhere. Frequent is the leftmost page, so no flip past it. |
 | Over the dock | Dock slots open a gap where the item will go. Held 400 ms: tick, the dock's row slides up and becomes a drop area. |
 | Over a drop target | Tick on entry; the target fills with its colour and the item shrinks to 0.8x over it. |
@@ -181,7 +186,8 @@ For a widget: Remove and App info. For a pinned shortcut: Remove and App info.
 |---|---|---|---|
 | On a free or freed cell | Item glides into the cell (200 ms). | move or place | No (it is in sight). |
 | On a Frequent slot | Pins that app at that slot. From a place, the origin is emptied; from a list, it is a copy. | pin | No. |
-| On a refused cell, or no target | Item flies back to its origin (200 ms); from a list it fades out. Reject haptic. | none | No. |
+| On an occupied cell in a full container | Item takes the cell; the occupant flies to its overflow place (200 ms), or fades out if that place is on another page. | move or place, plus move | Yes, when the occupant left the screen: "Chrome moved to the dock row" or "Chrome moved to page 3". Undo puts both back. |
+| On a widget, or no target | Item flies back to its origin (200 ms); from a list it fades out. Reject haptic. | none | No. |
 | On Remove | Item shrinks into the target (150 ms). | remove, or exclude | Yes: "Removed Maps". |
 | On App info | Item flies back; app info opens. | none | No. |
 | On Uninstall | Item flies back; the system uninstall prompt opens. | see Uninstall | No. |
@@ -342,8 +348,9 @@ be added to the layout model.
 - **App uninstalled while its popup is open:** the popup closes. While dragged: the drag ends and
   the item fades out.
 - **Shortcuts change while the popup is open:** ignored until the next open.
-- **Full page and full dock:** drops are refused with the error outline; edge-hold to another page
-  still works.
+- **Full page and full dock:** the drop lands and the occupant moves to the overflow (see the
+  collision rule), with an Undo bar when it leaves the screen. A full dock row overflows to the
+  page he is on.
 - **1 app or 400 apps:** nothing here depends on the count. The widget picker for 400 apps is a
   plain list with search.
 - **Large font:** popup rows grow to fit one line of text and ellipsize; the action row stays
