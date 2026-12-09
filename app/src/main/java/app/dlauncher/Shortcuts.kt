@@ -57,6 +57,24 @@ object Shortcuts {
         }
     } catch (_: Exception) { null }
 
+    /**
+     * A placed shortcut wears its app's icon, 16 dp at the bottom right, so a lone "+" still
+     * says whose it is (as Launcher3 does).
+     */
+    private fun badged(c: Context, key: String, icon: Bitmap): Bitmap {
+        val r = parse(c, key) ?: return icon
+        val px = (16 * c.resources.displayMetrics.density).toInt()
+        val app = try {
+            c.getSystemService(LauncherApps::class.java).getActivityList(r.pkg, r.user).firstOrNull()
+                ?.getIcon(c.resources.displayMetrics.densityDpi)
+        } catch (_: Exception) { null } ?: return icon
+        val badge = IconShape.render(app, px, IconShape.current())
+        val out = icon.copy(Bitmap.Config.ARGB_8888, true)
+        android.graphics.Canvas(out).drawBitmap(badge, (out.width - px).toFloat(), (out.height - px).toFloat(),
+            android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+        return out
+    }
+
     /** The icon shape the shown icons were drawn in; a new one in settings drops them. */
     private var shownShape = ""
 
@@ -71,7 +89,7 @@ object Shortcuts {
         val l = Launcher.instance
         l.executor.execute {
             val s = find(c, key)
-            val v = Shown(s?.shortLabel?.toString() ?: "Shortcut", s?.let { icon(c, it, px) })
+            val v = Shown(s?.shortLabel?.toString() ?: "Shortcut", s?.let { icon(c, it, px)?.let { b -> badged(c, key, b) } })
             l.main.post { shown[key] = v; done(v) }
         }
     }
