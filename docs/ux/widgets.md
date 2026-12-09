@@ -47,7 +47,8 @@ Mock: `w-resize.png`.
   - If apps or widgets are in the way, they move, in order, to a new page after this one.
   - The Undo bar says "3 apps moved to a new page", and Undo puts it all back.
   - On a page that is already full-page, the button reads **Shrink** and returns to the last
-    size.
+    size. Shrink also brings back the apps that Fill page moved, if they are still untouched on
+    that overflow page and their cells are free; an overflow page left empty is removed.
 - Tap outside, Back or Home deselects it.
 
 ## Full page
@@ -80,8 +81,11 @@ Mocks: `w-fullphoto.png`, `w-fullclock.png`.
     and lists it as "India").
 - Up to 4 cities on 5×2, 6 on Page; extra cities show on the larger size only.
 - **Look:** white text on a 18 % black, 8 dp-blurred card with 24 dp corners. It has no card at Page
-  size, where text sits straight on the wallpaper with a soft shadow. 12- or 24-hour format follows
-  the phone's setting.
+  size, where text sits straight on the wallpaper with a soft shadow and follows the home ink
+  (`home-quick.md`). 12- or 24-hour format follows the phone's setting; in 12-hour every time
+  carries a small AM or PM (60 % size). On 5×2, a city on another day reads "+3:30 · Thu".
+- **Names:** searching a country adds its main city ("Tokyo", subtitle "Japan"). His own line
+  shows the country when his zone is its country's only one ("India"), else the city.
 - **Tap:** opens the phone's clock app (`AlarmClock.ACTION_SHOW_ALARMS`).
 - **Updates** on each minute tick (`ACTION_TIME_TICK` while home is in front), and when the time
   zone or the time changes.
