@@ -145,10 +145,11 @@ class Layout(private val store: Store) {
 
     val surface: String get() = pref("surface", "quick")
     /** Spacing (home-spacing.md): the side margin and the smallest cell Auto allows, in dp. */
-    enum class Spacing(val key: String, val label: String, val margin: Int, val cellW: Int, val cellH: Int, val maxRows: Int) {
-        SPACIOUS("spacious", "Spacious", 16, 84, 120, 7),
-        STANDARD("standard", "Standard", 12, 76, 104, 7),
-        COMPACT("compact", "Compact", 8, 64, 92, 8),
+    // Rows follow from the columns (equalGapRows), so spacing sets only the margin and the cell width.
+    enum class Spacing(val key: String, val label: String, val margin: Int, val cellW: Int) {
+        SPACIOUS("spacious", "Spacious", 16, 84),
+        STANDARD("standard", "Standard", 12, 76),
+        COMPACT("compact", "Compact", 8, 64),
     }
 
     val spacing: Spacing get() = pref("spacing", "").let { k -> Spacing.values().firstOrNull { it.key == k } } ?: Spacing.STANDARD
