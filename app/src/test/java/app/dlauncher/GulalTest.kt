@@ -36,8 +36,9 @@ class GulalTest {
                 when (call["call"]) {
                     "scene" -> {
                         val at = (call["replay"] as String?)?.substringAfter(";at=")?.toInt() ?: 0
-                        val picks = ((args[1] as Map<*, *>)["picks"] as List<*>?).orEmpty().map { it!! }
-                        val p = envOf(e, at).let { if (picks.isEmpty()) it.fluent((args[0] as Double).toInt()) else it.scene((args[0] as Double).toInt(), picks) }
+                        val o = args[1] as Map<*, *>
+                        val picks = (o["picks"] as List<*>?).orEmpty().map { it!! }
+                        val p = envOf(e, at).let { if (picks.isEmpty()) it.fluent((args[0] as Double).toInt()) else it.scene((args[0] as Double).toInt(), picks, o["shuffle"] == true) }
                         assertEquals("$e scene $args hex", call["hex"], p.map { it.hex })
                         assertEquals("$e scene $args css", call["css"], p.map { it.css })
                         checked++

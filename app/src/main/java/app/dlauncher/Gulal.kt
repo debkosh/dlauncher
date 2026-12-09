@@ -11,7 +11,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The part of gulal (debkosh/gulal v0.5.0) dlauncher needs: an environment of seed, scheme,
+ * The part of gulal (debkosh/gulal v0.6.0) dlauncher needs: an environment of seed, scheme,
  * background, accent, contrast, text and inks; fromText(); fluent(n); scene(n, picks); hue(h); a colour's
  * shade() and mix() for scenes; the seeded stream; and the OKLCH maths. Held to gulal's shared vectors by GulalTest, so a palette made here has
  * the same hex strings as gulal on the web. Hue bands and avoid lists are left out.
@@ -123,11 +123,14 @@ class Gulal(
 
     /**
      * A scene's palette (§3.9): up to two picks, a colour ("#rrggbb") or a hue (a Double), come
-     * first; the rest are made in harmony with them. With no picks, fluent(n).
+     * first; the rest are made in harmony with them. With no picks, fluent(n). With `shuffle`,
+     * two draws give the picks new companions, still in harmony.
      */
-    fun scene(n: Int, picks: List<Any> = emptyList()): List<Colour> {
+    fun scene(n: Int, picks: List<Any> = emptyList(), shuffle: Boolean = false): List<Colour> {
         require(n >= 1 && picks.size <= 2) { "gulal: scene($n, $picks)" }
         if (picks.isEmpty()) return fluent(n)
+        val u1 = if (shuffle) draw() else 0.0
+        val u2 = if (shuffle) draw() else 0.0
         val ps = picks.map { p ->
             if (p is String) parse(p).let { c -> lch(c).let { Colour(it[2], it[1], null, fixed = c) } } else hue((p as Number).toDouble())
         }
@@ -140,11 +143,15 @@ class Gulal(
         var d = wrap(b - a)
         if (d > 180) d -= 360
         val between = ps.size == 2 && abs(d) >= 18.0 * (n - 1)
-        val s = if (d < 0) -30.0 else 30.0
+        var dir = if (d < 0) -1.0 else 1.0
+        if (shuffle && u2 >= 0.5) dir = -dir
+        val s = if (shuffle) (20 + u1 * 25) * dir else 30.0 * dir
         val out = ArrayList(ps)
         for (j in 0 until n - ps.size) {
             val m = j / 2 + 1
-            val h = if (between) a + d * (j + 1) / (n - 1) else if (j % 2 == 0) b + m * s else a - m * s
+            val h = if (between) {
+                if (shuffle) a + d * (j + 1) / (n - 1) + (u1 - 0.5) * (d / (n - 1)) else a + d * (j + 1) / (n - 1)
+            } else if (j % 2 == 0) b + m * s else a - m * s
             out += Colour(wrap(h), c, if (page != null) null else 0.6)
         }
         return out
