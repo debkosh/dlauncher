@@ -476,8 +476,32 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         private var lifted = -1
         private var liftStartX = 0f
         private var downIndex = -1
+        /** An app lifted off a thumbnail, driven by this view's touches. */
+        private var appDrag = false
+        private var hoverThumb = -1
+        private val centreHovered = Runnable { if (appDrag && hoverThumb in pages().indices && hoverThumb != current) { goTo(hoverThumb); frames(true) } }
+
+        private fun appAt(i: Int, rawX: Float, rawY: Float): Cell? {
+            val g = pages().getOrNull(i) as? Grid ?: return null
+            if (g === frequent) return null
+            val r = android.graphics.Rect()
+            for (k in 0 until g.childCount) {
+                val c = g.getChildAt(k) as Cell
+                if (c.key != null && c.getGlobalVisibleRect(r) && r.contains(rawX.toInt(), rawY.toInt())) return c
+            }
+            return null
+        }
+
+        private var downRawX = 0f
+        private var downRawY = 0f
+
         private val longPress = Runnable {
             if (moving || downIndex !in pages().indices) return@Runnable
+            appAt(downIndex, downRawX, downRawY)?.let { c ->
+                appDrag = true; hoverThumb = downIndex
+                home.root.startDrag(c, downRawX, downRawY)
+                return@Runnable
+            }
             lifted = downIndex; liftStartX = swipe.downX
             performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
             pages()[lifted].animate().scaleX(THUMB * 1.04f).scaleY(THUMB * 1.04f).setDuration(100).start()
@@ -521,6 +545,19 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         init { visibility = GONE }
         override fun onTouchEvent(e: MotionEvent): Boolean {
             val step = width * THUMB + 12 * d
+            if (appDrag) {
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_MOVE -> {
+                        home.root.dragMove(e.rawX, e.rawY)
+                        // Held over another page for 500 ms, that page comes to the centre.
+                        val t = thumbAt(e.x, e.y)
+                        if (t != hoverThumb) { hoverThumb = t; removeCallbacks(centreHovered); if (t >= 0 && t != current) postDelayed(centreHovered, 500) }
+                    }
+                    MotionEvent.ACTION_UP -> { appDrag = false; removeCallbacks(centreHovered); home.root.drop(e.rawX, e.rawY); swipe.end() }
+                    MotionEvent.ACTION_CANCEL -> { appDrag = false; removeCallbacks(centreHovered); home.root.cancelDrag(); swipe.end() }
+                }
+                return true
+            }
             if (lifted >= 0) {
                 when (e.actionMasked) {
                     MotionEvent.ACTION_MOVE -> reorderMove(e.x)
@@ -531,7 +568,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     swipe.down(e); moving = false; anim?.takeIf { it.isRunning && ov == 1f }?.cancel()
-                    downIndex = thumbAt(e.x, e.y)
+                    downIndex = thumbAt(e.x, e.y); downRawX = e.rawX; downRawY = e.rawY
                     postDelayed(longPress, (android.view.ViewConfiguration.getLongPressTimeout() * 0.75f).toLong())
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -641,6 +678,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     /** While an app is dragged the pages shrink a little toward the dock, clearing room for the
      *  drop bar, and a blank page waits after the last for a new page. */
     override fun dragging(on: Boolean) {
+        // In the pages view an app moves only between the pages there; no spare page, no shrink.
+        if (ovOpen) return
         if (on && spare == null) {
             spareName = l.layout.newPageName()
             spare = newPage().also { (it.layoutParams as LayoutParams).height = frequent.layoutParams.height }
