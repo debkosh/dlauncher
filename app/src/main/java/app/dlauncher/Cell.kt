@@ -190,7 +190,7 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
 
     companion object {
         fun iconDp(): Int = when (Launcher.instance.layout.pref("iconSize", "medium")) {
-            "small" -> 48; "large" -> 64; else -> 56
+            "small" -> 44; "large" -> 60; else -> 52
         }
     }
 }

@@ -17,7 +17,7 @@ and yellow the touch targets.
 | Columns | setting: 4, 5 or 6; default 5 |
 | Rows | setting: 5, 6 or 7; default `floor(gridHeight / 104 dp)`, capped at 7. That is 6 on his phone (683 dp / 104). |
 | Cell | (width − 24) / columns × gridHeight / rows, so 77 × 114 dp on his phone |
-| Icon | S 48, M 56, L 64 dp; default M |
+| Icon | S 44, M 52, L 60 dp; default M |
 | Label | 13 sp, one line, ellipsized, 4 dp under the icon; max width = cell width − 8 dp |
 | Content block | icon plus label, centred in the cell both ways |
 | Touch target of an app | the content block padded 4 dp: 64 × 84 dp at M. Everything else in the cell is empty space. |
