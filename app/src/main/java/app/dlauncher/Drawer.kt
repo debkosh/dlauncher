@@ -1,0 +1,404 @@
+package app.dlauncher
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.net.Uri
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.AbsListView
+import android.widget.BaseAdapter
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.TextView
+
+/**
+ * The drawer (docs/ux/drawer.md): search at the top, the recent row, then A to Z with a
+ * letter strip; names only in Calm. Opens with the keyboard down unless the setting says up.
+ */
+@SuppressLint("ViewConstructor")
+class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
+    private val l = home.l
+    private val d = resources.displayMetrics.density
+    var calm = false
+        set(v) { field = v; rebuild() }
+    private val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    private val fg = if (dark) Color.WHITE else 0xFF1B1B1D.toInt()
+    private val dim = if (dark) 0x99FFFFFF.toInt() else 0x99000000.toInt()
+
+    private val bar = LinearLayout(home)
+    private val query = EditText(home)
+    private val clear = TextView(home)
+    private val menu = TextView(home)
+    private val listWrap = FrameLayout(home)
+    private val list = ListView(home)
+    private val strip = LetterStrip(home, fg, dim)
+    private val swipe = Swipe(home)
+    private var closing = false
+    private var listAtTopOnDown = false
+
+    private var rows: List<Row> = emptyList()
+    private var letterRow = IntArray(28) { -1 }
+    private var topMatch: String? = null
+
+    /** One list row: a run of apps (a grid row, or one name in Calm) or a line of text. */
+    private class Row(val kind: Int, val keys: List<String> = emptyList(), val text: String = "", val dimmed: Boolean = false)
+
+    init {
+        orientation = VERTICAL
+        setBackgroundColor(if (dark) 0xFF121214.toInt() else 0xFFF7F7F5.toInt())
+        isClickable = true
+
+        bar.orientation = HORIZONTAL
+        bar.gravity = Gravity.CENTER_VERTICAL
+        bar.background = roundRect(if (dark) 0x22FFFFFF else 0x14000000, 24 * d)
+        query.apply {
+            hint = "Search apps"; setHintTextColor(dim); setTextColor(fg); textSize = 16f
+            background = null; isSingleLine = true
+            imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setPadding((16 * d).toInt(), 0, 0, 0)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) { clear.visibility = if (s.isNullOrEmpty()) GONE else VISIBLE; rebuild() }
+            })
+            setOnEditorActionListener { v, action, ev ->
+                val enter = action == EditorInfo.IME_ACTION_GO || (ev?.keyCode == KeyEvent.KEYCODE_ENTER && ev.action == KeyEvent.ACTION_DOWN)
+                if (enter) topMatch?.let { home.launch(v, it) }
+                enter
+            }
+        }
+        clear.apply { text = "✕"; setTextColor(dim); textSize = 16f; gravity = Gravity.CENTER; visibility = GONE
+            contentDescription = "Clear"; setOnClickListener { query.setText("") } }
+        menu.apply { text = "⋮"; setTextColor(fg); textSize = 20f; gravity = Gravity.CENTER
+            contentDescription = "Drawer menu"; setOnClickListener { drawerMenu(it) } }
+        bar.addView(query, LayoutParams(0, (48 * d).toInt(), 1f))
+        bar.addView(clear, LayoutParams((48 * d).toInt(), (48 * d).toInt()))
+        bar.addView(menu, LayoutParams((48 * d).toInt(), (48 * d).toInt()))
+        addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, (48 * d).toInt()).apply {
+            val m = (16 * d).toInt(); setMargins(m, (12 * d).toInt(), m, (8 * d).toInt())
+        })
+
+        list.divider = null
+        list.selector = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+        list.isVerticalScrollBarEnabled = false
+        list.overScrollMode = OVER_SCROLL_NEVER
+        list.setOnScrollListener(object : AbsListView.OnScrollListener {
+            override fun onScrollStateChanged(v: AbsListView, s: Int) {
+                if (s == AbsListView.OnScrollListener.SCROLL_STATE_TOUCH_SCROLL) hideKeyboard()
+            }
+            override fun onScroll(v: AbsListView, a: Int, b: Int, c: Int) {}
+        })
+        listWrap.addView(list, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        listWrap.clipChildren = false // the letter bubble draws to the left of the strip
+        listWrap.addView(strip, FrameLayout.LayoutParams((48 * d).toInt(), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END))
+        strip.onLetter = { i -> jump(i) }
+        addView(listWrap, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+    }
+
+    fun setInsets(top: Int, bottom: Int) {
+        setPadding(0, top, 0, 0)
+        list.setPadding(0, 0, 0, bottom)
+        list.clipToPadding = false
+        (strip.layoutParams as FrameLayout.LayoutParams).bottomMargin = bottom
+    }
+
+    fun refresh() = rebuild()
+
+    /** About to be dragged open: start from the top with an empty query. */
+    fun prepare() {
+        if (query.text.isNotEmpty()) query.setText("")
+        list.setSelection(0)
+    }
+
+    fun opened() {
+        if (l.layout.pref("keyboardOnOpen", false)) showKeyboard()
+    }
+
+    fun reset() {
+        hideKeyboard()
+        query.setText("")
+        query.clearFocus()
+        list.setSelection(0)
+    }
+
+    /** Back: true when it only put the keyboard down. */
+    fun back(): Boolean {
+        val imm = context.getSystemService(InputMethodManager::class.java)
+        if (query.hasFocus() && imm.isActive(query)) { hideKeyboard(); query.clearFocus(); return true }
+        return false
+    }
+
+    private fun showKeyboard() {
+        query.requestFocus()
+        context.getSystemService(InputMethodManager::class.java).showSoftInput(query, 0)
+    }
+
+    private fun hideKeyboard() {
+        context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(query.windowToken, 0)
+    }
+
+    // Content
+
+    private fun cols() = if (calm) 1 else l.layout.columns
+
+    private fun rebuild() {
+        val q = query.text?.toString() ?: ""
+        val hidden = l.layout.hiddenKeys()
+        val apps = l.catalog.apps
+        val out = ArrayList<Row>()
+        letterRow.fill(-1)
+        topMatch = null
+        val c = cols()
+        if (q.isBlank()) {
+            if (!calm) {
+                val skip = HashSet<String>(hidden).apply {
+                    addAll(l.layout.slots(Layout.DOCK, Layout.DOCK_SLOTS).filterNotNull())
+                    addAll(l.frequent.filterNotNull())
+                }
+                val recent = l.recent.filter { it !in skip && l.catalog.byKey.containsKey(it) }.take(c)
+                if (recent.isNotEmpty()) { out += Row(ROW_APPS, recent); out += Row(ROW_DIVIDER) }
+            }
+            letterRow[0] = 0
+            // A to Z, then names that start with a digit or symbol under #.
+            val visible = apps.filter { it.key !in hidden }
+            val (letters, other) = visible.partition { section(shown(it)) in 1..26 }
+            val ordered = letters + other
+            // One continuous grid, as his drawer is; a letter jumps to the row holding its first app.
+            ordered.chunked(c).forEach { chunk ->
+                for (a in chunk) { val sec = section(shown(a)); if (letterRow[sec] < 0) letterRow[sec] = out.size }
+                out += Row(ROW_APPS, chunk.map { it.key })
+            }
+            strip.present = BooleanArray(28) { letterRow[it] >= 0 }
+            strip.visibility = if (l.layout.pref(if (calm) "stripCalm" else "strip", !calm) && ordered.size > c * 8) VISIBLE else GONE
+        } else {
+            strip.visibility = GONE
+            val byScore = apps.sortedByDescending { l.score(it.key) } // stable: A to Z within equal scores
+            val ranked = Search.rank(q, byScore) { it.search }
+            val shownApps = ranked.filter { it.key !in hidden }
+            val hiddenApps = ranked.filter { it.key in hidden }
+            topMatch = shownApps.firstOrNull()?.key
+            shownApps.map { it.key }.chunked(c).forEach { out += Row(ROW_APPS, it) }
+            hiddenApps.map { it.key }.chunked(c).forEach { out += Row(ROW_APPS, it, dimmed = true) }
+            if (ranked.isEmpty()) {
+                out += Row(ROW_TEXT, text = "No apps named '$q'")
+                out += Row(ROW_PLAY, text = "Search Play Store for '$q'")
+            }
+        }
+        rows = out
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun shown(a: App) = l.layout.label(a.key) ?: a.label
+
+    /** 0 is recent (the top), 1..26 are A..Z, 27 is #. */
+    private fun section(label: String): Int {
+        val f = Search.fold(label.take(2)).firstOrNull() ?: return 27
+        return if (f in 'a'..'z') f - 'a' + 1 else 27
+    }
+
+    private fun jump(i: Int) {
+        hideKeyboard()
+        val r = letterRow[i]
+        if (r >= 0) list.setSelectionFromTop(r, 0)
+    }
+
+    private fun drawerMenu(anchor: View) {
+        val items = ArrayList<Menu.Item>()
+        val hidden = l.layout.hiddenKeys()
+        if (hidden.isNotEmpty()) items += Menu.Item("Hidden apps (${hidden.size})") { hiddenList(anchor) }
+        items += Menu.Item(if (l.layout.pref("keyboardOnOpen", false)) "Keyboard on open: on" else "Keyboard on open: off") {
+            l.layout.setPref("keyboardOnOpen", !l.layout.pref("keyboardOnOpen", false))
+        }
+        items += Menu.Item("Launcher settings") { home.openSettings() }
+        Menu.show(anchor, 0f, anchor.height.toFloat(), items)
+    }
+
+    private fun hiddenList(anchor: View) {
+        Menu.show(anchor, 0f, anchor.height.toFloat(), l.layout.hiddenKeys().map { k ->
+            val name = l.catalog.byKey[k]?.label ?: k.substringBefore('/')
+            Menu.Item("Unhide $name") { l.layout.setFlag(k, "hidden", null) }
+        })
+    }
+
+    // Closing: a swipe down that starts with the list at its top drags the drawer down.
+
+    override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                swipe.down(e); closing = false
+                listAtTopOnDown = !list.canScrollVertically(-1) && !inStrip(e)
+            }
+            MotionEvent.ACTION_MOVE -> if (swipe.move(e) && listAtTopOnDown && swipe.axis == Swipe.VERTICAL && swipe.dy > 0) {
+                closing = true; hideKeyboard(); return true
+            }
+        }
+        return false
+    }
+
+    private fun inStrip(e: MotionEvent) = strip.visibility == VISIBLE && e.x >= width - strip.width
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (!closing) {
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) { swipe.down(e); listAtTopOnDown = true }
+            if (e.actionMasked == MotionEvent.ACTION_MOVE && swipe.move(e) && swipe.axis == Swipe.VERTICAL && swipe.dy > 0) closing = true
+            if (!closing) return true
+        }
+        when (e.actionMasked) {
+            MotionEvent.ACTION_MOVE -> { swipe.move(e); home.root.drawerDragged(swipe.dy) }
+            MotionEvent.ACTION_UP -> { home.root.drawerReleased(swipe.dy, swipe.velocityY(e)); swipe.end(); closing = false }
+            MotionEvent.ACTION_CANCEL -> { home.root.drawerReleased(0f, 0f); swipe.end(); closing = false }
+        }
+        return true
+    }
+
+    // The list
+
+    private val adapter: BaseAdapter = object : BaseAdapter() {
+        override fun getCount() = rows.size
+        override fun getItem(p: Int) = rows[p]
+        override fun getItemId(p: Int) = p.toLong()
+        override fun getViewTypeCount() = 5
+        override fun getItemViewType(p: Int) = rows[p].kind + if (calm && rows[p].kind == ROW_APPS) 4 - ROW_APPS else 0
+        override fun areAllItemsEnabled() = false
+        override fun isEnabled(p: Int) = false
+
+        override fun getView(p: Int, convert: View?, parent: ViewGroup): View {
+            val r = rows[p]
+            return when (r.kind) {
+                ROW_APPS -> if (calm) nameRow(convert as? TextView, r) else gridRow(convert as? Grid, r)
+                ROW_DIVIDER -> convert ?: View(home).apply {
+                    setBackgroundColor(dim and 0x33FFFFFF)
+                    layoutParams = AbsListView.LayoutParams(AbsListView.LayoutParams.MATCH_PARENT, (1 * d).toInt().coerceAtLeast(1))
+                }
+                else -> ((convert as? TextView) ?: TextView(home).apply {
+                    textSize = 15f; minHeight = (52 * d).toInt(); gravity = Gravity.CENTER_VERTICAL
+                    setPadding((24 * d).toInt(), 0, (24 * d).toInt(), 0)
+                }).apply {
+                    text = r.text
+                    setTextColor(if (r.kind == ROW_PLAY) fg else dim)
+                    setOnClickListener(if (r.kind == ROW_PLAY) View.OnClickListener {
+                        val q = Uri.encode(query.text.toString())
+                        try { home.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=$q"))) } catch (_: Exception) {}
+                    } else null)
+                }
+            }
+        }
+    }
+
+    init { list.adapter = adapter }
+
+    private fun gridRow(convert: Grid?, r: Row): Grid {
+        val g = convert ?: Grid(home, cols()).apply { setPadding(0, 0, (20 * d).toInt(), 0) }
+        g.columns = cols()
+        while (g.childCount < cols()) g.addView(Cell(home, true, fg).apply {
+            setOnClickListener { v -> key?.let { home.launch(v, it) } }
+            setOnLongClickListener { v -> key?.let { Actions.show(home, v as Cell, Place.DRAWER, -1) }; true }
+        })
+        for (i in 0 until g.childCount) {
+            val c = g.getChildAt(i) as Cell
+            val k = r.keys.getOrNull(i)
+            c.bind(k?.let { l.catalog.byKey[it] }, k, k?.let { l.layout.label(it) })
+            c.highlight = k != null && k == topMatch
+            c.alpha = if (r.dimmed) 0.5f else 1f
+        }
+        return g
+    }
+
+    private fun nameRow(convert: TextView?, r: Row): TextView {
+        val t = convert ?: TextView(home).apply {
+            textSize = 18f; setTextColor(fg); minHeight = (52 * d).toInt(); gravity = Gravity.CENTER_VERTICAL
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding((28 * d).toInt(), 0, (56 * d).toInt(), 0)
+            setOnClickListener { v -> (v.tag as? String)?.let { home.launch(v, it) } }
+            setOnLongClickListener { v -> (v.tag as? String)?.let { Actions.showFor(home, v, it, Place.DRAWER, -1) }; true }
+        }
+        val k = r.keys.first()
+        val app = l.catalog.byKey[k]
+        val name = l.layout.label(k) ?: app?.label ?: k
+        t.text = buildString { append(name); if (app?.work == true) append("  work"); if (r.dimmed) append("  hidden") }
+        t.tag = k
+        t.paint.isFakeBoldText = k == topMatch
+        t.alpha = if (r.dimmed) 0.5f else 1f
+        return t
+    }
+
+    companion object {
+        const val ROW_APPS = 0
+        const val ROW_DIVIDER = 1
+        const val ROW_TEXT = 2
+        const val ROW_PLAY = 3
+    }
+}
+
+/**
+ * ◷ A..Z # down the right edge. Touching or sliding jumps to a letter at once, with a bubble
+ * and a tick for each letter that has apps; dimmed letters keep their place.
+ */
+@SuppressLint("ViewConstructor")
+class LetterStrip(context: Context, private val fg: Int, private val dim: Int) : View(context) {
+    var onLetter: (Int) -> Unit = {}
+    var present = BooleanArray(28) { true }
+        set(v) { field = v; invalidate() }
+    private val d = resources.displayMetrics.density
+    private val letters = listOf("◷") + ('A'..'Z').map { it.toString() } + "#"
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 11 * resources.displayMetrics.scaledDensity }
+    private val bubble = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF3A6EA5.toInt() }
+    private val bubbleText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; color = Color.WHITE; textSize = 28 * resources.displayMetrics.scaledDensity }
+    private var current = -1
+    private var fingerY = 0f
+
+    init { contentDescription = "Letters" }
+
+    override fun onDraw(canvas: Canvas) {
+        val step = height / letters.size.toFloat()
+        val x = width - 14 * d
+        letters.forEachIndexed { i, s ->
+            paint.color = if (present[i]) fg else dim and 0x55FFFFFF
+            canvas.drawText(s, x, step * i + step / 2 + paint.textSize / 3, paint)
+        }
+        if (current >= 0) {
+            val cy = fingerY.coerceIn(32 * d, height - 32 * d)
+            val cx = width - 14 * d - 72 * d
+            canvas.drawCircle(cx, cy, 32 * d, bubble)
+            canvas.drawText(letters[current], cx, cy + bubbleText.textSize / 3, bubbleText)
+        }
+    }
+
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), MeasureSpec.getSize(h))
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                parent.requestDisallowInterceptTouchEvent(true)
+                fingerY = e.y
+                val i = (e.y / (height / letters.size.toFloat())).toInt().coerceIn(0, letters.size - 1)
+                if (i != current) {
+                    current = i
+                    if (present[i]) { onLetter(i); performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+                }
+                invalidate()
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { current = -1; invalidate() }
+        }
+        return true
+    }
+}

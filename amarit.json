@@ -1,0 +1,10 @@
+{
+  "project": "dlauncher",
+  "releases": "https://github.com/debkosh/dlauncher/releases/download/channels/releases.json",
+  "auto_update": true,
+  "release": {
+    "targets": ["android"],
+    "asset": "dlauncher-{version}.apk",
+    "url": "https://github.com/debkosh/dlauncher/releases/download/v{version}/{asset}"
+  }
+}
