@@ -23,6 +23,17 @@ object MadeForYou {
     /** Thumbnails by what they show, so coming back to the page is instant. */
     private val cache = HashMap<String, Bitmap>()
 
+    /** The whole picture of `look` as it is now, small, for the Now card; `done` on the main thread. */
+    fun picture(a: Activity, look: Look, done: (Bitmap) -> Unit) {
+        val dm = a.resources.displayMetrics
+        val file = SceneLibrary.get(a, look.scene) ?: return
+        worker.execute {
+            val sky = look.sky(System.currentTimeMillis(), TimeZone.getDefault())
+            val bmp = SceneWallpaper.render(file, look, dm.widthPixels, dm.heightPixels, look.dark(SceneWallpaper.phoneDark(a), sky), sky, budget = 4e5)
+            main.post { done(bmp) }
+        }
+    }
+
     fun view(a: Activity, k: Kit): LinearLayout {
         val l = a.application as Launcher
         val p = k.p

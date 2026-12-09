@@ -487,14 +487,15 @@ class SettingsActivity : Activity() {
                 val m = k.px(16); setMargins(m, k.px(8), m, k.px(8))
             }
         }
-        hole(strip, 20f)
+        val look = if (ours) SceneWallpaper.current(l) else null
+        if (look != null) MadeForYou.picture(this, look) { strip.pic = it; strip.look = look; strip.invalidate() } else hole(strip, 20f)
         val moves = k.switch(pref("wallpaperScroll", true)) { set("wallpaperScroll", it) }
         changed()
         return frame("Wallpaper", card,
             liveRow(R.drawable.ic_swap, "Moves with pages", { "Slides as you turn pages" }, moves),
+            MadeForYou.view(this, k),
             k.row(R.drawable.ic_image, "Your photos or the phone's", { "Opens the phone's wallpaper picker" },
                 k.glyph(R.drawable.ic_open_new, p.variant, 24)) { wallpaperPicker(this) },
-            MadeForYou.view(this, k),
         )
     }
 
@@ -508,8 +509,16 @@ class SettingsActivity : Activity() {
         private val dot = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
         private val path = android.graphics.Path()
         private val win = android.graphics.RectF()
+        /** Our scene, when it is the wallpaper: drawn whole, three screens wide, home's window over it. */
+        var pic: android.graphics.Bitmap? = null
+        var look: Look? = null
+        private val bmpPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        private val box = android.graphics.RectF()
 
         override fun onDraw(c: android.graphics.Canvas) {
+            val b = pic
+            val lk = look
+            if (b != null && lk != null) return drawScene(c, b, lk)
             val m = 8 * d
             val h = height - 2 * m
             val dm = resources.displayMetrics
@@ -530,6 +539,22 @@ class SettingsActivity : Activity() {
                     c.drawCircle(start + i * gap, win.bottom - 10 * d, 2.5f * d, dot)
                 }
             }
+        }
+
+        private fun drawScene(c: android.graphics.Canvas, b: android.graphics.Bitmap, lk: Look) {
+            val dm = resources.displayMetrics
+            val pw = height * b.width / b.height.toFloat()
+            box.set((width - pw) / 2, 0f, (width + pw) / 2, height.toFloat())
+            path.reset(); path.addRoundRect(box, 20 * d, 20 * d, android.graphics.Path.Direction.CW)
+            c.save(); c.clipPath(path)
+            c.drawBitmap(b, null, box, bmpPaint)
+            val r = Placement.window(b.width, b.height, dm.widthPixels, dm.heightPixels, lk, 0f)
+            val k = pw / b.width
+            win.set(box.left + r.left * k, r.top * k, box.left + r.right * k, r.bottom * k)
+            c.drawRect(box.left, 0f, win.left, box.bottom, dim); c.drawRect(win.right, 0f, box.right, box.bottom, dim)
+            c.drawRect(win.left, 0f, win.right, win.top, dim); c.drawRect(win.left, win.bottom, win.right, box.bottom, dim)
+            c.restore()
+            c.drawRoundRect(win, 8 * d, 8 * d, frame)
         }
     }
 

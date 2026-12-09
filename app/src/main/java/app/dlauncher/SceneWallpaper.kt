@@ -17,6 +17,7 @@ import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import java.util.TimeZone
 import java.util.concurrent.Executors
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -45,6 +46,10 @@ class SceneWallpaper : WallpaperService() {
         private var h = 0
         private var bmp: Bitmap? = null
         private var drawnFor: String? = null
+        /** The scheme and look last drawn: a scheme change alone waits until home isn't showing. */
+        private var drawnDark: Boolean? = null
+        private var drawnLook: String? = null
+        private var visible = false
         private var busyFor: String? = null
         private var x = 0.5f
         private var xStep = 0f
@@ -77,8 +82,11 @@ class SceneWallpaper : WallpaperService() {
         override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) = frame()
 
         override fun onVisibilityChanged(visible: Boolean) {
+            this.visible = visible
             main.removeCallbacks(tick)
-            if (visible) { refresh(); schedule() }
+            // hidden: catch up on a scheme change held back while it showed
+            refresh()
+            if (visible) schedule()
         }
 
         private fun schedule(): Boolean = main.postDelayed(tick, 5 * 60_000L)
@@ -102,6 +110,8 @@ class SceneWallpaper : WallpaperService() {
             val key = listOf(look.toJson(), dark, w, h, sky.sun?.let { (it * 200).roundToInt() }, sky.moon?.let { (it * 200).roundToInt() },
                 (sky.moonPhase * 100).roundToInt(), sky.day).joinToString("|")
             if (key == drawnFor || key == busyFor) return
+            // light to dark (sunset, or the phone's theme) is a hard cut: not while home shows
+            if (visible && drawnDark != null && dark != drawnDark && look.toJson() == drawnLook) return
             busyFor = key
             worker.execute {
                 val pic = render(file, look, w, h, dark, sky)
@@ -111,8 +121,10 @@ class SceneWallpaper : WallpaperService() {
                     bmp?.recycle()
                     bmp = pic
                     drawnFor = key
+                    drawnDark = dark
+                    drawnLook = look.toJson()
                     frame()
-                    colours = homeColours(pic, dark)
+                    colours = homeColours(pic, dark, look)
                     if (Build.VERSION.SDK_INT >= 27) notifyColorsChanged()
                 }
             }
@@ -137,7 +149,7 @@ class SceneWallpaper : WallpaperService() {
             val n = if (xStep > 0f) (1f / xStep).roundToInt() + 1 else pages.size.coerceAtLeast(1)
             val home = pages.indexOf(l.layout.homePage()).coerceAtLeast(0).toFloat()
             val at = if (moves && n > 1) x * (n - 1) else home
-            return Placement.window(b.width, b.height, w, h, look, at - home).rect()
+            return Placement.window(b.width, b.height, w, h, look, at - home, n).rect()
         }
 
         /**
@@ -145,15 +157,20 @@ class SceneWallpaper : WallpaperService() {
          * since we know the scheme: dark text on the light scheme (home-quick.md's ink rule), a
          * dark theme on the dark one.
          */
-        private fun homeColours(b: Bitmap, dark: Boolean): WallpaperColors? {
+        private fun homeColours(b: Bitmap, dark: Boolean, look: Look): WallpaperColors? {
             if (Build.VERSION.SDK_INT < 27) return null
-            val r = Placement.window(b.width, b.height, w, h, current(l) ?: return null, 0f)
+            val r = Placement.window(b.width, b.height, w, h, look, 0f)
             val crop = Bitmap.createBitmap(b, r.left, r.top, r.width(), r.height())
             val small = Bitmap.createScaledBitmap(crop, 112, (112f * r.height() / r.width()).toInt().coerceAtLeast(1), true)
             val found = WallpaperColors.fromBitmap(small)
             if (Build.VERSION.SDK_INT < 31) return found
-            return WallpaperColors(found.primaryColor, found.secondaryColor, found.tertiaryColor,
-                if (dark) WallpaperColors.HINT_SUPPORTS_DARK_THEME else WallpaperColors.HINT_SUPPORTS_DARK_TEXT)
+            // dimmed by a quarter or more, the light scheme is no longer light enough for dark text
+            val hints = when {
+                dark -> WallpaperColors.HINT_SUPPORTS_DARK_THEME
+                look.dim < 0.25 -> WallpaperColors.HINT_SUPPORTS_DARK_TEXT
+                else -> 0
+            }
+            return WallpaperColors(found.primaryColor, found.secondaryColor, found.tertiaryColor, hints)
         }
     }
 
@@ -190,7 +207,7 @@ class SceneWallpaper : WallpaperService() {
 
 /** Where a screen sits on a picture: shared by the wallpaper and the customise preview. */
 object Placement {
-    /** Each page turned moves the window half a screen. */
+    /** Each page turned moves the window half a screen, less when many pages would run off the picture. */
     const val STEP = 0.5f
 
     /**
@@ -198,12 +215,13 @@ object Placement {
      * while a page turns). Home's window is at `look.start` across the picture; zoom crops
      * around the middle of the height.
      */
-    fun window(bw: Int, bh: Int, sw: Int, sh: Int, look: Look, pages: Float): Win {
+    fun window(bw: Int, bh: Int, sw: Int, sh: Int, look: Look, pages: Float, n: Int = 1): Win {
         val wh = bh / look.zoom.toFloat()
         val ww = wh * sw / sh
         val top = (bh - wh) / 2
         val span = bw - ww
-        val left = (look.start.toFloat() * span + pages * STEP * ww).coerceIn(0f, span)
+        val step = if (n > 1) min(STEP * ww, span / (n - 1)) else STEP * ww
+        val left = (look.start.toFloat() * span + pages * step).coerceIn(0f, span)
         return Win(left.roundToInt(), top.roundToInt(), (left + ww).roundToInt().coerceAtMost(bw), (top + wh).roundToInt().coerceAtMost(bh))
     }
 

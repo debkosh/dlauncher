@@ -85,6 +85,8 @@ class ScenesTest {
         assertEquals(500, Placement.window(3000, 2000, 1000, 2000, look, -1f).left)
         assertEquals(0, Placement.window(3000, 2000, 1000, 2000, look, -5f).left)
         assertEquals(2000, Placement.window(3000, 2000, 1000, 2000, look, 5f).left)
+        // nine pages share the two screens of travel: a quarter screen each
+        assertEquals(1250, Placement.window(3000, 2000, 1000, 2000, look, 1f, 9).left)
         val zoomed = Placement.window(3000, 2000, 1000, 2000, look.copy(zoom = 2.0), 0f)
         assertEquals(500, zoomed.width())
         assertEquals(500, zoomed.top)

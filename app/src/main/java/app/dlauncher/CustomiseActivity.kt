@@ -127,9 +127,25 @@ class CustomiseActivity : Activity() {
             addView(k.textButton("Shuffle") { update(look.copy(seed = newSeed(), hue = null)) })
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(56)))
         col.addView(slider("Hue", { hueNow() / 360 }, { "%.0f°".format(hueNow()) }) { update(look.copy(hue = it * 360.0)) })
-        col.addView(k.row(null, "Light or dark", null, Segmented(k, listOf("auto", "light", "dark", "daynight"), look.scheme, widthDp = 64,
-            label = { when (it) { "auto" -> "Auto"; "light" -> "Light"; "dark" -> "Dark"; else -> "Sun" } }) { update(look.copy(scheme = it)) }))
-        col.addView(k.text("Auto follows the phone's dark theme; Sun is light while the sun is up.", 13f, p.variant).apply { setPadding(k.px(56), 0, k.px(16), k.px(8)) })
+        col.addView(k.row(null, "Light or dark", null, Segmented(k, listOf("auto", "light", "dark", "daynight"), look.scheme, widthDp = 72,
+            label = { when (it) { "auto" -> "Auto"; "light" -> "Light"; "dark" -> "Dark"; else -> "By the sun" } }) { update(look.copy(scheme = it)) }))
+        col.addView(k.text("Auto follows the phone's dark theme; By the sun is light while the sun is up.", 13f, p.variant).apply { setPadding(k.px(56), 0, k.px(16), k.px(8)) })
+        // the rest waits under More, closed, so the first view stays short
+        val more = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val chevron = k.glyph(R.drawable.ic_chevron, p.variant).apply { rotation = 90f }
+        val what = listOfNotNull("Sun and moon".takeIf { file.usesTime }, "${file.name}'s own choices".takeIf { file.options.isNotEmpty() }, "dim and blur")
+        col.addView(k.row(null, "More", { what.joinToString(", ").replaceFirstChar { it.uppercase() } }, chevron) {
+            val open = more.visibility != View.VISIBLE
+            more.visibility = if (open) View.VISIBLE else View.GONE
+            chevron.animate().rotation(if (open) 270f else 90f).setDuration(200).start()
+        })
+        col.addView(more)
+        moreSheet(more)
+        col.addView(k.text("Drag the picture to choose where home sits; pinch to zoom.", 13f, p.variant).apply { setPadding(k.px(56), k.px(12), k.px(16), 0) })
+        return col
+    }
+
+    private fun moreSheet(col: LinearLayout) {
         if (file.usesTime) {
             col.addView(k.header("Sun and moon"))
             val hour = slider("Time of day", { (look.hour ?: 12.0) / 24 }, { look.hour?.let { "%d:%02d".format(it.toInt(), ((it % 1) * 60).toInt()) } ?: "" }) {
@@ -145,8 +161,6 @@ class CustomiseActivity : Activity() {
         col.addView(k.header("For your icons"))
         col.addView(slider("Dim", { look.dim / 0.6 }, { "${(look.dim * 100).roundToInt()} %" }) { update(look.copy(dim = it * 0.6)) })
         col.addView(slider("Blur", { look.blur }, { if (look.blur < 0.01) "Off" else "${(look.blur * 100).roundToInt()} %" }) { update(look.copy(blur = it.toDouble())) })
-        col.addView(k.text("Drag the picture to choose where home sits; pinch to zoom.", 13f, p.variant).apply { setPadding(k.px(56), k.px(12), k.px(16), 0) })
-        return col
     }
 
     private fun option(o: SceneFile.Option): View {
