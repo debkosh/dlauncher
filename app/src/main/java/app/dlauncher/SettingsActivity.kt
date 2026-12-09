@@ -60,8 +60,8 @@ class SettingsActivity : Activity() {
         section("Setup")
         row("Default home", if (isHome()) "dlauncher is your home" else "Tap to make dlauncher your home") { makeHome() }
         row("Usage access", if (l.usage.granted()) "Allowed: Frequent and recent use every app you open"
-            else "Off: only apps opened here are counted") {
-            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            else "Off: only apps opened here are counted. Tap to allow") {
+            UsageAccess.open(this)
         }
 
         section("Look")

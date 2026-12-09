@@ -108,11 +108,7 @@ class HomeActivity : Activity() {
         }
     }
 
-    fun openUsageAccess() {
-        startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).setData(Uri.parse("package:$packageName")).let {
-            if (it.resolveActivity(packageManager) != null) it else Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-        })
-    }
+    fun openUsageAccess() = UsageAccess.open(this)
 }
 
 private fun android.view.Window.setDecorFitsSystemWindowsCompat() {
