@@ -3,6 +3,7 @@ package app.dlauncher
 import android.annotation.SuppressLint
 import android.graphics.Color
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
@@ -69,7 +70,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private val panelBg = roundRect(0xF2202124.toInt(), 24 * d, topOnly = true)
 
     private var rowProgress = 0f
-    override val rowOpen get() = rowProgress == 1f
+
+    private companion object { const val THUMB = 0.71f }
 
     // Soft shades behind the status and navigation bars, so their icons read on any wallpaper.
     private val topShade = View(home).apply {
@@ -114,7 +116,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         panel.addView(dock, LayoutParams(LayoutParams.MATCH_PARENT, dockH, Gravity.TOP).apply { topMargin = gearH })
         panel.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, dockH, Gravity.TOP).apply { topMargin = gearH + dockH })
         addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
-        homeMenuOnLongPress { home.root }
+        // A long press on empty space opens the pages view (pages-view.md).
+        setOnLongClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); openPages(); true }
         setRow(0f)
         refresh()
     }
@@ -185,10 +188,24 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         val ps = pages()
         val w = width.toFloat()
         frequent.visibility = if (frequent in ps) VISIBLE else GONE
-        if (current > ps.size - 1) current = ps.size - 1
-        ps.forEachIndexed { i, v -> v.translationX = (i - current) * w + pageOffset }
-        own[l.layout.homePage()]?.let { hint.translationX = it.translationX }
-        for (i in 0 until dots.childCount) dots.getChildAt(i).alpha = if (i == current) 1f else 0.4f
+        // In the pages view the add page sits one past the last.
+        val last = if (ovOpen) ps.size else ps.size - 1
+        if (current > last) current = last
+        val s = 1f - (1f - THUMB) * ov
+        val step = w * THUMB + 12 * d
+        val ty = ov * (96 * d - frequent.height / 2f * (1f - THUMB))
+        val all = if (ovOpen) ps + addThumb else ps
+        all.forEachIndexed { i, v ->
+            val normal = (i - current) * w + pageOffset
+            val zoomed = (i - current) * step + pageOffset
+            v.pivotX = w / 2f; v.pivotY = frequent.height / 2f
+            v.scaleX = s; v.scaleY = s
+            v.translationX = normal + (zoomed - normal) * ov
+            v.translationY = ty
+        }
+        own[l.layout.homePage()]?.let { hint.translationX = it.translationX; hint.alpha = 1f - ov }
+        for (i in 0 until dots.childCount) dots.getChildAt(i).alpha = (if (i == current) 1f else 0.4f) * (1f - ov)
+        if (ovOpen) placeHeaders(all)
     }
 
     override fun dragPages(dx: Float) {
@@ -209,7 +226,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     }
 
     private fun goTo(target: Int) {
-        val from = pageOffset + (current - target) * width.toFloat()
+        val unit = if (ovOpen) width * THUMB + 12 * d else width.toFloat()
+        val from = pageOffset + (current - target) * unit
         current = target
         val a = android.animation.ValueAnimator.ofFloat(from, 0f)
         a.duration = 220
@@ -250,13 +268,254 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         }
     }
 
+    // The pages view (docs/ux/pages-view.md): the real pages zoomed out side by side, a header on
+    // each (home, name, delete), an add page at the end, and Wallpaper, Calm and Settings below.
+
+    private var ov = 0f
+    private var ovOpen = false
+    private val dim = View(home).apply { setBackgroundColor(Color.BLACK); alpha = 0f }
+    private val catcher = Catcher()
+    private val headers = FrameLayout(home)
+    private val ovBar = LinearLayout(home)
+    private val addThumb = FrameLayout(home)
+    private var anim: android.animation.ValueAnimator? = null
+
+    private fun ovSetup() {
+        if (catcher.parent != null) return
+        addView(dim, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addThumb.addView(TextView(home).apply { text = "+"; textSize = 40f; setTextColor(Color.WHITE); gravity = Gravity.CENTER },
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(addThumb, indexOfChild(frequent) + 1, LayoutParams(LayoutParams.MATCH_PARENT, frequent.height))
+        addView(catcher, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(headers, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        ovBar.orientation = LinearLayout.HORIZONTAL; ovBar.gravity = Gravity.CENTER
+        listOf(Triple(R.drawable.ic_wallpaper, "Wallpaper") { closePagesNow(); try { home.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SET_WALLPAPER), "Wallpaper")) } catch (_: Exception) {} },
+               Triple(R.drawable.ic_calm, "Calm") { closePagesNow(); home.root.switchSurface() },
+               Triple(R.drawable.ic_tune, "Settings") { closePagesNow(); home.openSettings() }).forEach { (icon, label, run) ->
+            ovBar.addView(LinearLayout(home).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                addView(ImageView(home).apply {
+                    setImageResource(icon); scaleType = ImageView.ScaleType.CENTER
+                    background = roundRect(0x22FFFFFF, 28 * d); contentDescription = label
+                }, LinearLayout.LayoutParams((56 * d).toInt(), (56 * d).toInt()))
+                addView(TextView(home).apply { text = label; textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER },
+                    LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = (6 * d).toInt() })
+                setOnClickListener { run() }
+            }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { val m = (12 * d).toInt(); setMargins(m, 0, m, 0) })
+        }
+        addView(ovBar, LayoutParams(LayoutParams.MATCH_PARENT, (112 * d).toInt(), Gravity.BOTTOM))
+    }
+
+    private fun setOv(p: Float) {
+        ov = p
+        dim.alpha = 0.5f * p
+        (ovBar.layoutParams as LayoutParams).bottomMargin = insetBottom
+        ovBar.alpha = p; ovBar.translationY = (1 - p) * 24 * d
+        headers.alpha = p
+        partial.alpha = 1 - p
+        setRow(rowProgress)
+        placePages()
+    }
+
+    private fun openPages() {
+        if (ovOpen) return
+        ovSetup()
+        ovOpen = true
+        catcher.visibility = VISIBLE; headers.visibility = VISIBLE; ovBar.visibility = VISIBLE; addThumb.visibility = VISIBLE
+        addThumb.layoutParams.height = frequent.height
+        val dashed = android.graphics.drawable.GradientDrawable().apply {
+            setColor(0); cornerRadius = 20 * d / THUMB; setStroke((2 * d / THUMB).toInt(), 0x99FFFFFF.toInt(), 8 * d / THUMB, 6 * d / THUMB)
+        }
+        addThumb.background = dashed
+        frames(true)
+        buildHeaders()
+        animateOv(1f, 250, android.view.animation.PathInterpolator(0.05f, 0.7f, 0.1f, 1f)) {}
+    }
+
+    /** Zooms in to page [i] and closes the view. */
+    private fun zoomIn(i: Int) {
+        if (!ovOpen) return
+        val step = width * THUMB + 12 * d
+        pageOffset += (i - current) * step; current = i
+        val startOffset = pageOffset
+        animateOv(0f, 200, android.view.animation.PathInterpolator(0.3f, 0f, 0.8f, 0.15f), { f -> pageOffset = startOffset * (1 - f) }) { closePagesNow() }
+    }
+
+    private fun closePagesNow() {
+        anim?.cancel()
+        ovOpen = false; pageOffset = 0f
+        if (current > pages().size - 1) current = pages().size - 1
+        catcher.visibility = GONE; headers.visibility = GONE; ovBar.visibility = GONE; addThumb.visibility = GONE
+        frames(false)
+        setOv(0f)
+    }
+
+    private fun animateOv(to: Float, ms: Long, interp: android.view.animation.Interpolator, step: ((Float) -> Unit)? = null, end: () -> Unit) {
+        anim?.cancel()
+        val from = ov
+        anim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = ms; interpolator = interp
+            addUpdateListener { val f = it.animatedValue as Float; step?.invoke(f); setOv(from + (to - from) * f) }
+            addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { if (anim === a) end() } })
+            start()
+        }
+    }
+
+    /** Each page drawn as a card in the view: a faint fill and an outline, brighter on the centred one. */
+    private fun frames(on: Boolean) {
+        val cur = current
+        pages().forEachIndexed { i, v ->
+            val centred = i == cur
+            v.background = if (!on) null else android.graphics.drawable.GradientDrawable().apply {
+                setColor(0x14FFFFFF); cornerRadius = 20 * d / THUMB
+                setStroke(((if (centred) 2f else 1.5f) * d / THUMB).toInt(), if (centred) Color.WHITE else 0x55FFFFFF)
+            }
+        }
+    }
+
+    private fun pageName(n: String, i: Int) = when {
+        n == l.layout.homePage() -> "Home"
+        n == Layout.FREQUENT -> "Frequent"
+        else -> "Page ${i + 1}"
+    }
+
+    private fun buildHeaders() {
+        headers.removeAllViews()
+        val order = l.layout.pageOrder()
+        order.forEachIndexed { i, n ->
+            headers.addView(LinearLayout(home).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                val isHome = n == l.layout.homePage()
+                addView(ImageView(home).apply {
+                    setImageResource(if (isHome) R.drawable.ic_home_filled else R.drawable.ic_home); scaleType = ImageView.ScaleType.CENTER
+                    background = if (isHome) roundRect(0x26FFFFFF, 20 * d) else null
+                    contentDescription = if (isHome) "Home page" else "Make this the home page"
+                    setOnClickListener { l.layout.setPref("homePage", n); buildHeaders(); placePages() }
+                }, LinearLayout.LayoutParams((40 * d).toInt(), (40 * d).toInt()))
+                addView(TextView(home).apply {
+                    text = pageName(n, i); textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                    typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                addView(ImageView(home).apply {
+                    setImageResource(R.drawable.ic_delete); scaleType = ImageView.ScaleType.CENTER
+                    contentDescription = "Remove page"
+                    visibility = if (order.size > 1) VISIBLE else INVISIBLE
+                    setOnClickListener { removePage(n, i) }
+                }, LinearLayout.LayoutParams((40 * d).toInt(), (40 * d).toInt()))
+            }, LayoutParams((width * THUMB).toInt(), (48 * d).toInt()))
+        }
+        headers.addView(TextView(home).apply { text = "New page"; textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER },
+            LayoutParams((width * THUMB).toInt(), (48 * d).toInt()))
+    }
+
+    private fun placeHeaders(all: List<View>) {
+        val w = width * THUMB
+        all.forEachIndexed { i, v ->
+            val h = headers.getChildAt(i) ?: return@forEachIndexed
+            h.translationX = width / 2f + v.translationX - w / 2f
+            h.translationY = 96 * d - 48 * d
+            // Only the centred page's header is fully shown; neighbours' fade out toward the edges.
+            h.alpha = (1f - kotlin.math.abs(v.translationX) / (width * THUMB + 12 * d)).coerceIn(0f, 1f)
+        }
+    }
+
+    private fun removePage(n: String, i: Int) {
+        val lay = l.layout
+        val order = lay.pageOrder(); val homeWas = lay.homePage()
+        val slots = if (Layout.isPage(n)) lay.slots(n, l.pageCells()) else emptyList()
+        lay.setPageOrder(order - n)
+        if (homeWas == n) lay.setPref("homePage", (order - n).first())
+        slots.forEachIndexed { j, k -> if (k != null) lay.setSlot(n, j, null) }
+        frames(true); buildHeaders(); refresh()
+        val count = slots.count { it != null }
+        snackbar(if (n == Layout.FREQUENT) "Frequent page off" else "Removed ${pageName(n, i)}, $count apps") {
+            lay.setPageOrder(order); lay.setPref("homePage", homeWas)
+            slots.forEachIndexed { j, k -> if (k != null) lay.setSlot(n, j, k) }
+            refresh(); if (ovOpen) { frames(true); buildHeaders() }
+        }
+    }
+
+    private fun addPage() {
+        val n = l.layout.newPageName()
+        l.layout.setPageOrder(l.layout.pageOrder() + n)
+        refresh()
+        zoomIn(pages().size - 1)
+    }
+
+    private fun snackbar(text: String, undo: () -> Unit) {
+        val bar = LinearLayout(home).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = roundRect(0xFF323236.toInt(), 8 * d); elevation = 6 * d
+            setPadding((16 * d).toInt(), 0, (4 * d).toInt(), 0)
+            addView(TextView(home).apply { this.text = text; setTextColor(Color.WHITE); textSize = 14f }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        }
+        var done = false
+        val remove = { if (!done) { done = true; bar.animate().alpha(0f).setDuration(150).withEndAction { removeView(bar) }.start() } }
+        bar.addView(TextView(home).apply {
+            this.text = "Undo"; setTextColor(0xFFA8C7FA.toInt()); textSize = 14f; gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD; minWidth = (64 * d).toInt(); minHeight = (48 * d).toInt()
+            setOnClickListener { remove(); undo() }
+        })
+        addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, (48 * d).toInt(), Gravity.BOTTOM).apply {
+            val m = (16 * d).toInt(); setMargins(m, 0, m, insetBottom + (124 * d).toInt())
+        })
+        postDelayed({ remove() }, 4000)
+    }
+
+    /** Takes every touch while the pages view is open: swipe to scroll, tap to zoom in. */
+    @SuppressLint("ClickableViewAccessibility")
+    private inner class Catcher : View(home) {
+        private val swipe = Swipe(home)
+        private var moving = false
+        init { visibility = GONE }
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            val step = width * THUMB + 12 * d
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { swipe.down(e); moving = false; anim?.takeIf { it.isRunning && ov == 1f }?.cancel() }
+                MotionEvent.ACTION_MOVE -> {
+                    swipe.move(e)
+                    if (swipe.axis == Swipe.HORIZONTAL) {
+                        moving = true
+                        val last = pages().size
+                        pageOffset = if ((current == 0 && swipe.dx > 0) || (current == last && swipe.dx < 0)) swipe.dx * 0.25f else swipe.dx
+                        placePages()
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (moving) {
+                        val v = swipe.velocityX(e); val last = pages().size
+                        val target = when {
+                            (v < -1000 || swipe.dx < -step / 2) && current < last -> current + 1
+                            (v > 1000 || swipe.dx > step / 2) && current > 0 -> current - 1
+                            else -> current
+                        }
+                        goTo(target); frames(true)
+                    } else {
+                        // A tap on a page zooms in to it; on the add page, makes one; elsewhere, the centred page.
+                        val top = 96 * d; val bottom = top + frequent.height * THUMB
+                        val i = current + kotlin.math.round((e.x - width / 2f) / step).toInt()
+                        val inThumb = e.y in top..bottom && kotlin.math.abs(e.x - (width / 2f + (i - current) * step)) < width * THUMB / 2
+                        when {
+                            inThumb && i == pages().size -> addPage()
+                            inThumb && i in pages().indices -> zoomIn(i)
+                            else -> zoomIn(current.coerceAtMost(pages().size - 1))
+                        }
+                    }
+                    swipe.end()
+                }
+                MotionEvent.ACTION_CANCEL -> { if (moving) goTo(current); swipe.end() }
+            }
+            return true
+        }
+    }
+
     // The dock row
 
     private fun rowSpan() = dockH.toFloat()
 
     private fun setRow(p: Float) {
         rowProgress = p.coerceIn(0f, 1f)
-        panel.translationY = rowSpan() * (1 - rowProgress)
+        panel.translationY = rowSpan() * (1 - rowProgress) + ov * (gearH + 2 * dockH + insetBottom)
         panelBg.alpha = (rowProgress * 255).toInt()
         row.alpha = rowProgress; gear.alpha = rowProgress
         row.visibility = if (rowProgress == 0f) INVISIBLE else VISIBLE
@@ -365,8 +624,10 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         a.start()
     }
 
-    override fun home() { if (rowProgress > 0f) closeRow() else if (current != homeIndex()) goTo(homeIndex()) }
-    override fun back() { if (rowProgress > 0f) closeRow() }
+    override fun home() { if (ovOpen) zoomIn(homeIndex()) else if (rowProgress > 0f) closeRow() else if (current != homeIndex()) goTo(homeIndex()) }
+    override fun back() { if (ovOpen) zoomIn(current.coerceAtMost(pages().size - 1)) else if (rowProgress > 0f) closeRow() }
+    override fun busy(): Boolean = ovOpen
+    override val rowOpen get() = rowProgress == 1f || ovOpen
     override fun reset() { setRow(0f); current = homeIndex(); pageOffset = 0f; placePages() }
 }
 
