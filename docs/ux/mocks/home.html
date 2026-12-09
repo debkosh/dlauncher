@@ -1,0 +1,102 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>dlauncher home mock</title>
+<style>
+/* 1 CSS px = 1 dp. Reference phone 411 x 891 dp, three-button nav. */
+body{margin:0;background:#777;display:flex;gap:24px;padding:24px;font-family:Roboto,Arial,sans-serif}
+.phone{width:411px;height:891px;position:relative;overflow:hidden;background:linear-gradient(165deg,#c9d3ea 0%,#7f98d6 22%,#2c3866 45%,#141a33 70%,#0c0f1f 100%);color:#fff}
+.status{position:absolute;top:0;left:0;right:0;height:32px;display:flex;justify-content:space-between;align-items:center;padding:0 20px;font-size:13px}
+.grid{position:absolute;left:12px;right:12px;top:40px;height:683px;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(6,1fr)}
+.cell{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
+.app{display:flex;flex-direction:column;align-items:center;width:64px;padding:4px 0;position:relative}
+.icon{width:56px;height:56px;border-radius:50%}
+.lab{font-size:13px;margin-top:4px;text-shadow:0 1px 3px #000a;white-space:nowrap;max-width:72px;overflow:hidden;text-overflow:ellipsis}
+.dots{position:absolute;top:723px;left:0;right:0;height:24px;display:flex;justify-content:center;align-items:center;gap:8px}
+.dots i{width:6px;height:6px;border-radius:50%;background:#fff6}.dots i.on{background:#fff}
+.dock{position:absolute;top:747px;left:12px;right:12px;height:96px;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;justify-items:center}
+.nav{position:absolute;bottom:0;left:0;right:0;height:48px;display:flex;justify-content:space-around;align-items:center;background:#0006}
+.nav i{display:block;width:18px;height:18px;border:2px solid #ddd;box-sizing:border-box}
+.nav i.b{border:none;width:0;height:0;border-top:9px solid transparent;border-bottom:9px solid transparent;border-right:14px solid #ddd}
+.nav i.h{border-radius:50%}.nav i.r{border-radius:3px}
+/* annotations */
+.hit{outline:1.5px dashed #ffd54f;outline-offset:0}
+.empty{position:absolute;inset:0;background:repeating-linear-gradient(45deg,#4caf5033 0 6px,transparent 6px 12px)}
+.note{position:absolute;font-size:12px;background:#000c;padding:4px 8px;border-radius:8px;color:#ffd54f}
+/* popup */
+.pop{position:absolute;width:280px;background:#2B2C30;border-radius:20px;box-shadow:0 8px 24px #0009;overflow:visible;color:#E3E3E8}
+.pop .acts{display:flex;justify-content:space-around;height:64px;align-items:center;border-bottom:1px solid #3a3b40}
+.pop .act{display:flex;flex-direction:column;align-items:center;font-size:11px;color:#C4C6CF;gap:4px;width:52px}
+.pop .act svg{width:24px;height:24px}
+.pop .sc{height:52px;display:flex;align-items:center;gap:16px;padding:0 16px;font-size:16px}
+.pop .sc .si{width:32px;height:32px;border-radius:50%;background:#6a3fd1}
+.pop .sc .grip{margin-left:auto;color:#8d8f96}
+.arrow{position:absolute;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:10px solid #2B2C30}
+.lift{transform:scale(1.06)}
+.dim .cell .app:not(.keep){opacity:1}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute">
+ <symbol id="home" viewBox="0 0 24 24"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></symbol>
+ <symbol id="hide" viewBox="0 0 24 24"><path fill="currentColor" d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27z"/></symbol>
+ <symbol id="edit" viewBox="0 0 24 24"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></symbol>
+ <symbol id="info" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></symbol>
+ <symbol id="del" viewBox="0 0 24 24"><path fill="currentColor" d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></symbol>
+ <symbol id="dock" viewBox="0 0 24 24"><path fill="currentColor" d="M4 15h16v2H4zm0 4h16v2H4zM6 3h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></symbol>
+ <symbol id="grip" viewBox="0 0 24 24"><path fill="currentColor" d="M4 9h16v2H4zm0 4h16v2H4z"/></symbol>
+</svg>
+
+<script>
+const C=['#e94235','#34a853','#4285f4','#fbbc04','#a142f4','#00acc1','#ff7043','#5c6bc0','#26a69a','#ec407a','#8d6e63','#7cb342','#29b6f6','#ffca28','#ab47bc','#ef5350','#66bb6a','#42a5f5','#ffa726','#78909c','#d4e157','#26c6da','#ff8a65','#9575cd'];
+const N=['Claude','YouTube','WhatsApp','Ulaa','Instagram','Chess','PhonePe','Zoho Cliq','Amazon','MX Player','Netflix','termulaa','etc hosts','Health','Spotify','Reddit','Red Moon','Airtel','Flipkart','Chrome','iMobile','Phone','Urban Co','Gmail'];
+function page(id,{n=24,annot=false,popup=false}={}){
+  const ph=document.getElementById(id);
+  let h='<div class="status"><span>17:37</span><span>5G ▪ 33</span></div><div class="grid">';
+  for(let i=0;i<30;i++){
+    if(i<n){const keep=popup&&i===16;
+      h+=`<div class="cell">${annot?'<div class="empty"></div>':''}<div class="app ${annot?'hit':''} ${keep?'lift':''}"><div class="icon" style="background:${C[i%24]}"></div><div class="lab">${N[i%24]}</div></div></div>`;}
+    else h+=`<div class="cell">${annot?'<div class="empty"></div>':''}</div>`;
+  }
+  h+='</div><div class="dots"><i class="on"></i><i></i></div><div class="dock">';
+  for(let i=0;i<5;i++) h+=i<4?`<div class="icon" style="background:${['#fff','#4c8df6','#e8eaed','#1aa38a'][i]}"></div>`:'<div></div>';
+  h+='</div><div class="nav"><i class="b"></i><i class="h"></i><i class="r"></i></div>';
+  ph.innerHTML=h;
+}
+</script>
+
+<div class="phone" id="home-spacious"></div>
+<div class="phone" id="home-annotated"></div>
+<div class="phone" id="popup-above"></div>
+<div class="phone" id="popup-below"></div>
+
+<script>
+page('home-spacious',{n:20});
+page('home-annotated',{n:20,annot:true});
+{const a=document.getElementById('home-annotated');
+ a.insertAdjacentHTML('beforeend','<div class="note" style="top:610px;left:24px">Green: empty space, long-press opens the pages view</div><div class="note" style="top:640px;left:24px;color:#fff">Yellow dashes: the app\'s touch target (64 × 84 dp)</div>');}
+page('popup-above',{n:20,popup:true});
+{ // item 16 = row 4 (0-based 3), col 2 (0-based 1). cell w=77.4, h=113.8; grid top 40, left 12
+  const cw=387/5, ch=683/6, cx=12+cw*1.5, top=40+ch*3+(ch-84)/2; // icon block top
+  const H=64+4*52, L=Math.max(8,12+cw*1-8);
+  const p=document.getElementById('popup-above');
+  p.insertAdjacentHTML('beforeend',`<div class="pop" style="left:${L}px;top:${top-8-10-H}px">
+   <div class="acts"><div class="act"><svg><use href="#dock"/></svg>Dock row</div><div class="act"><svg><use href="#hide"/></svg>Hide</div><div class="act"><svg><use href="#edit"/></svg>Rename</div><div class="act"><svg><use href="#info"/></svg>Info</div><div class="act"><svg><use href="#del"/></svg>Uninstall</div></div>
+   <div class="sc"><div class="si"></div>Bank Balance<svg class="grip" width="24" height="24"><use href="#grip"/></svg></div>
+   <div class="sc"><div class="si"></div>Send Money<svg class="grip" width="24" height="24"><use href="#grip"/></svg></div>
+   <div class="sc"><div class="si"></div>Tap &amp; Pay<svg class="grip" width="24" height="24"><use href="#grip"/></svg></div>
+   <div class="sc" style="background:#ffffff14"><div class="si"></div>Scan any QR<svg class="grip" width="24" height="24"><use href="#grip"/></svg></div>
+   <div class="arrow" style="left:${cx-L-6}px;bottom:-10px"></div></div>
+   <div class="note" style="top:${top+96}px;left:120px">Shortcuts nearest the finger: press, slide up, release</div>`);
+}
+page('popup-below',{n:20});
+{ // icon in row 0, col 3: no room above -> below the label
+  const cw=387/5, ch=683/6, cx=12+cw*3.5, bottom=40+(ch+84)/2;
+  const L=Math.min(411-8-280, 12+cw*4+cw-280+8);
+  const p=document.getElementById('popup-below');
+  p.querySelectorAll('.grid .app')[3].classList.add('lift');
+  p.insertAdjacentHTML('beforeend',`<div class="pop" style="left:${L}px;top:${bottom+8+10}px">
+   <div class="arrow" style="left:${cx-L-6}px;top:-10px;border-top:none;border-bottom:10px solid #2B2C30"></div>
+   <div class="sc"><div class="si" style="background:#e9a23b"></div>New tab</div>
+   <div class="sc"><div class="si" style="background:#e9a23b"></div>New incognito tab</div>
+   <div class="acts" style="border-bottom:none;border-top:1px solid #3a3b40"><div class="act"><svg><use href="#dock"/></svg>Dock row</div><div class="act"><svg><use href="#hide"/></svg>Hide</div><div class="act"><svg><use href="#edit"/></svg>Rename</div><div class="act"><svg><use href="#info"/></svg>Info</div><div class="act"><svg><use href="#del"/></svg>Uninstall</div></div></div>
+   <div class="note" style="top:560px;left:60px">Top row: no room above, so it opens below, mirrored</div>`);
+}
+</script>
+</body></html>
