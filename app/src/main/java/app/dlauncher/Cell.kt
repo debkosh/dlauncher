@@ -65,7 +65,7 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
             l.icons.cached(a)?.let { icon = it } ?: l.icons.get(a) { b -> if (this.app === a) { icon = b; invalidate() } }
         }
         isClickable = key != null
-        isLongClickable = key != null
+        isLongClickable = false // our own, quicker long press calls performLongClick
         invalidate()
     }
 
@@ -91,6 +91,14 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
     private var armX = 0f
     private var armY = 0f
 
+    /** The icon and the whole content block (icon and label), in screen pixels. */
+    fun iconRectOnScreen(): Rect {
+        val loc = IntArray(2); getLocationOnScreen(loc)
+        val l = loc[0] + (width - iconPx) / 2; val t = loc[1] + blockTop().toInt()
+        return Rect(l, t, l + iconPx, t + iconPx)
+    }
+    fun contentRectOnScreen(): Rect = iconRectOnScreen().also { it.bottom = it.top + blockH().toInt() }
+
     /** Called by the long-press handler: keep this touch, it may become a drag. */
     fun arm() {
         animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(100).start()
@@ -115,18 +123,27 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN && !armed && (key == null || !inTarget(event.x, event.y))) return false
         lastX = event.rawX; lastY = event.rawY
+        // Long press at 0.75 of the system's timeout (principles.md §3), so a longer setting
+        // for accessibility still lengthens it.
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { longPressed = false; downX = event.x; downY = event.y; postDelayed(longPress, (android.view.ViewConfiguration.getLongPressTimeout() * 0.75).toLong()) }
+            MotionEvent.ACTION_MOVE -> if (kotlin.math.hypot(event.x - downX, event.y - downY) > slop) removeCallbacks(longPress)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> removeCallbacks(longPress)
+        }
+        if (longPressed && event.actionMasked == MotionEvent.ACTION_UP && !armed) { longPressed = false; isPressed = false; return true }
         if (armed) {
             val root = (context as HomeActivity).root
             when (event.actionMasked) {
                 MotionEvent.ACTION_MOVE -> {
-                    if (!dragging && kotlin.math.hypot(lastX - armX, lastY - armY) > 12 * d) {
+                    // Sliding into the popup selects a row; moving 12 dp anywhere else drags the app.
+                    if (dragging) root.dragMove(lastX, lastY)
+                    else if (!Actions.track(lastX, lastY) && kotlin.math.hypot(lastX - armX, lastY - armY) > 12 * d) {
                         dragging = true
                         Actions.dismiss()
-                        alpha = 0.3f
                         root.startDrag(this, lastX, lastY)
-                    } else if (dragging) root.dragMove(lastX, lastY)
+                    }
                 }
-                MotionEvent.ACTION_UP -> { if (dragging) root.drop(lastX, lastY); disarm() }
+                MotionEvent.ACTION_UP -> { if (dragging) root.drop(lastX, lastY) else Actions.release(lastX, lastY); disarm(keepScale = !dragging) }
                 MotionEvent.ACTION_CANCEL -> { if (dragging) root.cancelDrag(); disarm() }
             }
             return true
@@ -140,9 +157,15 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
         return super.onTouchEvent(event)
     }
 
-    private fun disarm() {
+    private var downX = 0f
+    private var downY = 0f
+    private var longPressed = false
+    private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+    private val longPress = Runnable { longPressed = true; cancelPendingInputEvents(); performLongClick() }
+
+    private fun disarm(keepScale: Boolean = false) {
         armed = false; dragging = false
-        animate().cancel(); scaleX = 1f; scaleY = 1f
+        if (!keepScale) { animate().cancel(); scaleX = 1f; scaleY = 1f }
         alpha = if (placeholder) 0.4f else 1f
         isPressed = false
     }

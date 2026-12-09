@@ -228,11 +228,14 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
 
     fun homePressed() {
         hideHomeOffer()
+        Actions.dismiss()
         if (drawer.visibility == VISIBLE) closeDrawer()
         surface?.home()
     }
 
     fun backPressed() {
+        // Back closes the top layer only (principles.md §9): the popup, then the drawer, then the row.
+        if (Actions.isOpen) { Actions.dismiss(); return }
         if (offer != null) { hideHomeOffer(); return }
         if (drawer.visibility == VISIBLE) { if (!drawer.back()) closeDrawer() ; return }
         // Not the home app: back with nothing open leaves, like any app.
@@ -286,6 +289,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
 
     /** Home has left the front: the next return starts closed, on the first page. */
     fun resetForReturn() {
+        Actions.dismiss()
         closeDrawer(animate = false)
         surface?.reset()
     }

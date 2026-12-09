@@ -27,12 +27,14 @@ import android.widget.TextView
  * and "Pin here" do the placing.
  */
 object Actions {
-    private var current: PopupWindow? = null
+    private var current: PopupLayer? = null
 
-    /** Closes the open popup, as when its long press turns into a drag. */
-    fun dismiss() { current?.dismiss(); current = null }
+    /** Closes the open popup (100 ms), as on back, home, a tap outside, or a drag starting. */
+    fun dismiss() { current?.close(); current = null }
 
-    private class Act(val icon: Int, val label: String, val run: () -> Unit)
+    internal fun closed(p: PopupLayer) { if (current === p) current = null }
+
+    class Act(val icon: Int, val label: String, val run: () -> Unit)
 
     fun show(home: HomeActivity, cell: Cell, place: Place, index: Int, container: String? = null) {
         val key = cell.key ?: return
@@ -87,122 +89,22 @@ object Actions {
     }
 
     private fun popup(home: HomeActivity, anchor: View, shortcuts: List<ShortcutInfo>, acts: List<Act>) {
-        val d = home.resources.displayMetrics.density
-        val dark = (home.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val fg = if (dark) 0xFFECECEE.toInt() else 0xFF1B1B1D.toInt()
-        val sub = if (dark) 0xB3ECECEE.toInt() else 0xB31B1B1D.toInt()
-        val la = home.getSystemService(LauncherApps::class.java)
-
-        val card = LinearLayout(home).apply {
-            orientation = LinearLayout.VERTICAL
-            background = roundRect(if (dark) 0xFF26262A.toInt() else 0xFFFFFFFF.toInt(), 20 * d)
-            elevation = 10 * d
-            setPadding(0, (6 * d).toInt(), 0, (6 * d).toInt())
-        }
-        val width = (280 * d).toInt()
-        val pop = PopupWindow(card, width, ViewGroup.LayoutParams.WRAP_CONTENT, true)
-        pop.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-        pop.elevation = 10 * d
-        pop.isOutsideTouchable = true
-        pop.animationStyle = android.R.style.Animation_Dialog
-
-        val shortcutRows = shortcuts.map { s ->
-            LinearLayout(home).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = (44 * d).toInt()
-                setPadding((16 * d).toInt(), 0, (16 * d).toInt(), 0)
-                background = ripple(home)
-                addView(ImageView(home).apply {
-                    try { setImageDrawable(la.getShortcutIconDrawable(s, home.resources.displayMetrics.densityDpi)) } catch (_: Exception) {}
-                }, LinearLayout.LayoutParams((22 * d).toInt(), (22 * d).toInt()).apply { marginEnd = (14 * d).toInt() })
-                addView(TextView(home).apply {
-                    text = s.shortLabel ?: s.id; textSize = 14f; setTextColor(fg)
-                    maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                })
-                // Touch a shortcut and move 12 dp: the popup fades and the shortcut follows the
-                // finger, to be dropped on home like an app. The popup keeps the gesture until lift.
-                var downX = 0f; var downY = 0f; var dragging = false
-                setOnTouchListener { v, e ->
-                    when (e.actionMasked) {
-                        android.view.MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; dragging = false; false }
-                        android.view.MotionEvent.ACTION_MOVE -> {
-                            if (!dragging && kotlin.math.hypot(e.rawX - downX, e.rawY - downY) > 12 * d) {
-                                dragging = true
-                                v.isPressed = false; v.cancelLongPress()
-                                card.animate().alpha(0f).setDuration(120).start()
-                                val px = (Cell.iconDp() * d).toInt()
-                                home.root.startDrag(Shortcuts.key(home, s), Place.DRAWER, null, -1, Shortcuts.icon(home, s, px), px, e.rawX, e.rawY)
-                            } else if (dragging) home.root.dragMove(e.rawX, e.rawY)
-                            dragging
-                        }
-                        android.view.MotionEvent.ACTION_UP -> if (dragging) { home.root.drop(e.rawX, e.rawY); pop.dismiss(); true } else false
-                        android.view.MotionEvent.ACTION_CANCEL -> if (dragging) { home.root.cancelDrag(); pop.dismiss(); true } else false
-                        else -> dragging
-                    }
-                }
-                setOnClickListener {
-                    pop.dismiss()
-                    try {
-                        val r = android.graphics.Rect(); anchor.getGlobalVisibleRect(r)
-                        la.startShortcut(s, r, ActivityOptions.makeScaleUpAnimation(anchor, 0, 0, anchor.width, anchor.height).toBundle())
-                    } catch (_: Exception) {}
-                }
-            }
-        }
-
-        val actionRow = LinearLayout(home).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding((4 * d).toInt(), 0, (4 * d).toInt(), 0)
-            acts.forEach { a ->
-                addView(LinearLayout(home).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    minimumHeight = (56 * d).toInt()
-                    background = ripple(home)
-                    contentDescription = a.label
-                    addView(ImageView(home).apply {
-                        setImageResource(a.icon); setColorFilter(fg, PorterDuff.Mode.SRC_IN)
-                    }, LinearLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt()))
-                    addView(TextView(home).apply {
-                        text = a.label; textSize = 10f; setTextColor(sub); maxLines = 1
-                        ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER
-                        setPadding(0, (4 * d).toInt(), 0, 0)
-                    })
-                    setOnClickListener { pop.dismiss(); a.run() }
-                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            }
-        }
-        val divider = View(home).apply { setBackgroundColor(if (dark) 0x1FFFFFFF else 0x14000000) }
-
-        // Above the app when there is room: actions at the top (far end), shortcuts nearest the finger.
-        card.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        val loc = IntArray(2); anchor.getLocationOnScreen(loc)
-        val estimate = ((shortcutRows.size * 44 + 56 + 14 + if (shortcutRows.isEmpty()) 0 else 1) * d).toInt()
-        val above = loc[1] - estimate - 8 * d > 48 * d
-        val dividerLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, d.toInt().coerceAtLeast(1)).apply {
-            topMargin = (4 * d).toInt(); bottomMargin = (4 * d).toInt()
-        }
-        if (above) {
-            card.addView(actionRow)
-            if (shortcutRows.isNotEmpty()) card.addView(divider, dividerLp)
-            shortcutRows.reversed().forEach { card.addView(it) }
-        } else {
-            shortcutRows.forEach { card.addView(it) }
-            if (shortcutRows.isNotEmpty()) card.addView(divider, dividerLp)
-            card.addView(actionRow)
-        }
-
-        val screenW = home.resources.displayMetrics.widthPixels
-        val x = (loc[0] + anchor.width / 2 - width / 2).coerceIn((8 * d).toInt(), screenW - width - (8 * d).toInt())
-        val y = if (above) (loc[1] - estimate - 4 * d).toInt() else loc[1] + anchor.height + (4 * d).toInt()
-        // Not focusable, so the finger that opened it can keep moving into a drag.
-        pop.isFocusable = false
-        pop.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)
-        current = pop
+        dismiss()
+        val layer = PopupLayer(home, anchor, shortcuts, acts)
+        home.root.addView(layer, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        current = layer
     }
 
-    private fun ripple(home: HomeActivity) = with(android.util.TypedValue()) {
+    val isOpen get() = current != null
+
+    /** The finger that opened the popup moved to ([x], [y]) on screen: highlight what is under it.
+     *  True while it is in the popup or the gap to the icon, so the move is a selection, not a drag. */
+    fun track(x: Float, y: Float): Boolean = current?.track(x, y) ?: false
+
+    /** That finger lifted at ([x], [y]): run what it was on, if anything. */
+    fun release(x: Float, y: Float) { current?.release(x, y) }
+
+    internal fun ripple(home: HomeActivity) = with(android.util.TypedValue()) {
         home.theme.resolveAttribute(android.R.attr.selectableItemBackground, this, true)
         home.getDrawable(resourceId)
     }
