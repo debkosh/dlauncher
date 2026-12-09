@@ -289,6 +289,10 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     override fun preview(toC: String, toIndex: Int, key: String, fromC: String?, fromIndex: Int) {
         clearPreview()
         val g = gridOf(toC) ?: return
+        // Outlines on the slot it would land in and the one it came from.
+        if (fromC == toC) g.outline(listOf(toIndex, fromIndex)) else {
+            g.outline(listOf(toIndex)); fromC?.let { gridOf(it)?.outline(listOf(fromIndex)) }
+        }
         val slots = l.layout.slots(toC, g.childCount)
         val after = arrange(slots, if (fromC == toC) fromIndex else null, toIndex, key) ?: return
         slots.forEachIndexed { i, k ->
@@ -300,7 +304,10 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         }
     }
 
+    override fun markOrigin(fromC: String?, fromIndex: Int) { fromC?.let { gridOf(it)?.outline(listOf(fromIndex)) } }
+
     override fun clearPreview() {
+        for (g in listOf(dock, row) + own + listOfNotNull(spare)) g.outline(emptyList())
         for (g in listOf(dock, row) + own + listOfNotNull(spare)) for (i in 0 until g.childCount) {
             val c = g.getChildAt(i)
             if (c.translationX != 0f || c.translationY != 0f) c.animate().translationX(0f).translationY(0f).setDuration(150).start()

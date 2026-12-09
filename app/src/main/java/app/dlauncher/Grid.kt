@@ -9,6 +9,26 @@ import android.view.ViewGroup
  * Without, a list: rows of the children's own measured height.
  */
 class Grid(context: Context, var columns: Int, var rows: Int = 0) : ViewGroup(context) {
+    /** Slots drawn with a landing outline while an app is dragged (principles.md §5). */
+    val outlined = HashSet<Int>()
+    private val d = resources.displayMetrics.density
+    private val outlinePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE; strokeWidth = 2 * d; color = 0x66FFFFFF
+    }
+
+    init { setWillNotDraw(false) }
+
+    fun outline(slots: Collection<Int>) { if (outlined != slots.toSet()) { outlined.clear(); outlined.addAll(slots); invalidate() } }
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        if (outlined.isEmpty() || childCount == 0) return
+        val cw = (width - paddingLeft - paddingRight) / columns
+        val rh = if (rows > 0) (height - paddingTop - paddingBottom) / rows else getChildAt(0).height
+        for (i in outlined) {
+            val x = paddingLeft + (i % columns) * cw; val y = paddingTop + (i / columns) * rh
+            canvas.drawRoundRect(x + 6 * d, y + 4 * d, x + cw - 6 * d, y + rh - 4 * d, 16 * d, 16 * d, outlinePaint)
+        }
+    }
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         if (rows > 0) {
             val w = MeasureSpec.getSize(widthMeasureSpec); val h = MeasureSpec.getSize(heightMeasureSpec)

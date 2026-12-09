@@ -301,6 +301,10 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     private var drag: Drag? = null
     private var hoverDockSince = 0L
     private var edgeDir = 0
+    private var travelled = false
+    private var dragStartX = 0f
+    private var dragStartY = 0f
+    private var barLit: String? = null
     private val edgeFlip: Runnable = object : Runnable {
         override fun run() {
             if (drag == null || edgeDir == 0) return
@@ -336,6 +340,8 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         addView(bar)
         drag = Drag(key, from, if (from == Place.DOCK || from == Place.ROW || from == Place.PAGE) fromC else null, fromIndex, ghost, bar)
         surface?.dragging(true)
+        travelled = false; barLit = null; dragStartX = rawX; dragStartY = rawY
+        drag?.let { surface?.markOrigin(it.fromC, it.fromIndex) }
         dragMove(rawX, rawY)
     }
 
@@ -352,17 +358,20 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         targets.forEach { t ->
             bar.addView(TextView(home).apply {
                 text = t; tag = t; textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            }, android.widget.LinearLayout.LayoutParams(0, (64 * d).toInt(), 1f))
+            }, android.widget.LinearLayout.LayoutParams(0, (56 * d).toInt(), 1f))
         }
-        bar.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, insetTop + (64 * d).toInt(), Gravity.TOP)
+        // A 56 dp strip right under the status bar (principles.md §3), clear of the shrunk page.
+        bar.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, insetTop + (56 * d).toInt(), Gravity.TOP)
         bar.alpha = 0f
         bar.animate().alpha(1f).setDuration(150).start()
         return bar
     }
 
+    /** The bar target under the finger. Only once the drag has gone 30 dp, so a drag that
+     *  starts near the top can't drop onto one by accident. */
     private fun barTarget(rawX: Float, rawY: Float): String? {
         val dr = drag ?: return null
-        if (rawY > insetTop + 64 * d) return null
+        if (!travelled || rawY > insetTop + 56 * d) return null
         for (i in 0 until dr.bar.childCount) {
             val c = dr.bar.getChildAt(i); val loc = IntArray(2); c.getLocationOnScreen(loc)
             if (rawX >= loc[0] && rawX < loc[0] + c.width) return c.tag as String
@@ -376,15 +385,22 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         val size = dr.ghost.layoutParams.width
         dr.ghost.translationX = rawX - loc[0] - size / 2f
         dr.ghost.translationY = rawY - loc[1] - size / 2f
+        if (!travelled && kotlin.math.hypot(rawX - dragStartX, rawY - dragStartY) > 30 * d) travelled = true
+        // The target under the finger lights up, with a tick, before it will take the drop.
+        val lit = barTarget(rawX, rawY)
+        if (lit != barLit) { barLit = lit; if (lit != null) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
         for (i in 0 until dr.bar.childCount) {
             val c = dr.bar.getChildAt(i) as TextView
-            c.setTextColor(if (c.tag == barTarget(rawX, rawY)) 0xFFFF8A80.toInt() else Color.WHITE)
+            val on = c.tag == lit
+            c.setTextColor(if (on && c.tag != "App info") 0xFFFF8A80.toInt() else Color.WHITE)
+            c.background = if (on) roundRect(0x33FFFFFF, 20 * d) else null
         }
         val t = surface?.dropTarget(rawX, rawY)
         if (t != hoverTarget) {
             hoverTarget = t
             removeCallbacks(previewNow)
             surface?.clearPreview()
+            drag?.let { surface?.markOrigin(it.fromC, it.fromIndex) }
             // 150 ms on one slot before the others move aside, so passing over does nothing.
             if (t != null) { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); postDelayed(previewNow, 150) }
         }
@@ -427,6 +443,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         val dr = drag ?: return
         drag = null; hoverTarget = null; hoverDockSince = 0L
         removeCallbacks(previewNow); removeCallbacks(edgeFlip); edgeDir = 0
+        surface?.clearPreview()
         surface?.dragging(false)
         removeView(dr.ghost); removeView(dr.bar)
         if (drawer.visibility != VISIBLE) drawer.reset()
@@ -578,6 +595,7 @@ interface Surface {
     fun flipForDrag(dir: Int) {}
     fun preview(toC: String, toIndex: Int, key: String, fromC: String?, fromIndex: Int) {}
     fun clearPreview() {}
+    fun markOrigin(fromC: String?, fromIndex: Int) {}
     fun dragging(on: Boolean) {}
     fun refresh()
     fun home() {}
