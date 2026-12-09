@@ -2,132 +2,429 @@ package app.dlauncher
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.text.format.DateUtils
 import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.animation.PathInterpolator
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Switch
-import android.widget.TextView
 
-/** Settings: one plain list. Every change is a layout-model command, so it exports and syncs. */
+/**
+ * Launcher settings (docs/ux/settings.md): a main page of sections, each opening one sub-page.
+ * Sub-pages are views swapped in one window with a small back stack, so the push is our own
+ * motion. Every change is a layout-model command and applies at once; there is no Save.
+ */
 class SettingsActivity : Activity() {
     private lateinit var l: Launcher
-    private lateinit var box: LinearLayout
+    private lateinit var p: Palette
+    private lateinit var k: Kit
+    private lateinit var host: Backdrop
     private val d get() = resources.displayMetrics.density
+    private val stack = ArrayList<String>()
+    private var current: View? = null
+    private val holesOf = HashMap<View, List<Backdrop.Hole>>()
+    private var insetTop = 0
+    private var insetBottom = 0
+    /** The current page's rows that show state, re-read after any change. */
+    private val live = ArrayList<() -> Unit>()
+    private val standard = PathInterpolator(0.2f, 0f, 0f, 1f)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         l = application as Launcher
-        box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, (16 * d).toInt(), 0, (32 * d).toInt()) }
-        setContentView(ScrollView(this).apply { addView(box); fitsSystemWindows = true })
+        p = Palette.of(this)
+        k = Kit(this, p)
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+            (if (p.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        host = Backdrop(this, p.bg)
+        setContentView(host)
+        stack.addAll(savedInstanceState?.getStringArrayList("stack") ?: arrayListOf("main"))
+        host.setOnApplyWindowInsetsListener { _, insets ->
+            @Suppress("DEPRECATION") val t = insets.systemWindowInsetTop
+            @Suppress("DEPRECATION") val b = insets.systemWindowInsetBottom
+            if (t != insetTop || b != insetBottom || current == null) { insetTop = t; insetBottom = b; show(null) }
+            insets
+        }
     }
 
-    private fun isHome() = DefaultHome.held(this)
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putStringArrayList("stack", stack)
+    }
 
     override fun onResume() {
         super.onResume()
-        build()
+        // Usage access, the default home and the wallpaper can change while he is away.
+        if (current != null) show(null)
     }
 
-    private fun build() {
-        box.removeAllViews()
-        val layout = l.layout
-        title("dlauncher")
-        if (!isHome()) {
-            box.addView(android.widget.Button(this).apply {
-                text = "Make dlauncher your home"; textSize = 17f
-                setOnClickListener { makeHome() }
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (56 * d).toInt()).apply {
-                val m = (24 * d).toInt(); setMargins(m, (8 * d).toInt(), m, (8 * d).toInt())
-            })
-        }
-
-        section("Setup")
-        row("Default home", if (isHome()) "dlauncher is your home" else "Tap to make dlauncher your home") { makeHome() }
-        row("Usage access", if (l.usage.granted()) "Allowed: Frequent and recent use every app you open"
-            else "Off: only apps opened here are counted. Tap to allow") {
-            UsageAccess.open(this)
-        }
-
-        section("Look")
-        row("Surface", if (layout.surface == "calm") "Calm: names only" else "Quick: icons, dock and Frequent") {
-            layout.setPref("surface", if (layout.surface == "calm") "quick" else "calm"); build()
-        }
-        val order = layout.pageOrder()
-        val freq = Layout.FREQUENT in order
-        row("Frequent page", if (freq) "On" else "Off") {
-            layout.setPageOrder(if (freq) order - Layout.FREQUENT else order.take(1) + Layout.FREQUENT + order.drop(1)); build()
-        }
-        val sizes = listOf("small", "medium", "large")
-        val size = layout.pref("iconSize", "medium")
-        row("Icon size", size.replaceFirstChar { it.uppercase() }) {
-            layout.setPref("iconSize", sizes[(sizes.indexOf(size) + 1) % sizes.size]); build()
-        }
-        val rowsSet = layout.pref("rows", 0)
-        row("Rows", if (rowsSet in 5..7) "$rowsSet" else "Automatic") {
-            layout.setPref("rows", when (rowsSet) { 0 -> 5; 5 -> 6; 6 -> 7; else -> 0 }); build()
-        }
-        row("Columns", "${layout.columns}") { layout.setPref("columns", if (layout.columns >= 6) 4 else layout.columns + 1); build() }
-        toggle("Letter strip in the drawer", layout.pref("strip", true)) { layout.setPref("strip", it) }
-        val hidden = layout.hiddenKeys().toList()
-        if (hidden.isNotEmpty()) row("Hidden apps", "${hidden.size}, tap to unhide") {
-            val l = Launcher.instance
-            val names = hidden.map { l.catalog.byKey[it]?.label ?: it.substringBefore('/') }.toTypedArray()
-            android.app.AlertDialog.Builder(this).setTitle("Unhide").setItems(names) { _, i -> layout.setFlag(hidden[i], "hidden", null); build() }
-                .setNegativeButton("Done", null).show()
-        }
-        toggle("Keyboard up when the drawer opens", layout.pref("keyboardOnOpen", false)) { layout.setPref("keyboardOnOpen", it) }
-        row("Names on Calm", "${layout.pref("calmCount", 6)}") {
-            val n = layout.pref("calmCount", 6); layout.setPref("calmCount", if (n >= 8) 4 else n + 1); build()
-        }
-        toggle("Calm names on the right", layout.pref("calmRight", false)) { layout.setPref("calmRight", it) }
-
-        section("Updates")
-        val u = l.updater
-        if (u == null) row("Updates", "Not available in this build") {}
-        else {
-            toggle("Automatic updates", u.autoUpdate) { u.autoUpdate = it }
-            row("Channel", if (u.channel == "stable") "Stable: tested releases" else "Dev: every build of main") {
-                u.channel = if (u.channel == "stable") "dev" else "stable"; build()
-            }
-            row("Check for updates", "Version ${BuildConfig.VERSION_NAME}") { u.checkNow(this) }
-        }
+    @Deprecated("Back pops a sub-page, then closes settings")
+    override fun onBackPressed() {
+        if (stack.size > 1) { stack.removeAt(stack.size - 1); show(false) } else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
-    private fun makeHome() = DefaultHome.request(this)
+    private fun push(name: String) { stack += name; show(true) }
 
-    private fun title(t: String) = box.addView(TextView(this).apply {
-        text = t; textSize = 28f; setPadding((24 * d).toInt(), (16 * d).toInt(), (24 * d).toInt(), (8 * d).toInt())
-    })
+    /** After a change: re-read every row that shows state. */
+    private fun changed() = live.forEach { it() }
 
-    private fun section(t: String) = box.addView(TextView(this).apply {
-        text = t.uppercase(); textSize = 12f; letterSpacing = 0.08f; alpha = 0.7f
-        setPadding((24 * d).toInt(), (24 * d).toInt(), (24 * d).toInt(), (4 * d).toInt())
-    })
+    // Navigation: push 250 ms, a 30 % slide from the right with a fade in; pop 200 ms, reversed.
 
-    private fun row(t: String, sub: String, onTap: () -> Unit) {
-        box.addView(LinearLayout(this).apply {
+    private fun show(forward: Boolean?) {
+        live.clear()
+        pendingHoles = ArrayList()
+        val next = page(stack.last())
+        holesOf[next] = pendingHoles
+        val old = current
+        current = next
+        if (forward == null || old == null) {
+            old?.let { host.removeView(it); holesOf.remove(it) }
+            host.addView(next, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            host.holes.clear(); host.holes.addAll(holesOf[next].orEmpty())
+            host.invalidate()
+            return
+        }
+        val w = host.width * 0.3f
+        if (forward) host.addView(next, host.indexOfChild(old) + 1) else host.addView(next, host.indexOfChild(old))
+        host.holes.clear(); host.holes.addAll(holesOf[next].orEmpty()); host.holes.addAll(holesOf[old].orEmpty())
+        val moving = if (forward) next else old
+        if (forward) { next.translationX = w; next.alpha = 0f }
+        moving.animate().translationX(if (forward) 0f else w).alpha(if (forward) 1f else 0f)
+            .setDuration(if (forward) 250 else 200).setInterpolator(standard)
+            .setUpdateListener { host.invalidate() }
+            .withEndAction {
+                host.removeView(old); holesOf.remove(old)
+                host.holes.clear(); host.holes.addAll(holesOf[next].orEmpty()); host.invalidate()
+            }.start()
+    }
+
+    private fun page(name: String): View = when (name) {
+        "home" -> homePage()
+        "icons" -> iconsPage()
+        "drawer" -> drawerPage()
+        "hidden" -> hiddenPage()
+        "style" -> stylePage()
+        "about" -> aboutPage()
+        else -> mainPage()
+    }
+
+    // Frames
+
+    /** A sub-page: a 64 dp bar with the back arrow and title, an optional pinned preview, then rows that scroll. */
+    private fun frame(title: String, pinned: View?, vararg rows: View): View {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(k.px(4), insetTop, k.px(16), 0)
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_back); imageTintList = android.content.res.ColorStateList.valueOf(p.onSurface)
+                scaleType = ImageView.ScaleType.CENTER; background = k.ripple(24f); contentDescription = "Back"
+                @Suppress("DEPRECATION") setOnClickListener { onBackPressed() }
+            }, LinearLayout.LayoutParams(k.px(48), k.px(48)))
+            addView(k.text(title, 22f, p.onSurface).apply { setPadding(k.px(8), 0, 0, 0) })
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, insetTop + k.px(64)))
+        pinned?.let { col.addView(it) }
+        val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            minimumHeight = (64 * d).toInt(); gravity = Gravity.CENTER_VERTICAL
-            setPadding((24 * d).toInt(), (8 * d).toInt(), (24 * d).toInt(), (8 * d).toInt())
-            addView(TextView(context).apply { text = t; textSize = 17f })
-            addView(TextView(context).apply { text = sub; textSize = 14f; alpha = 0.7f })
-            isClickable = true
-            background = with(android.util.TypedValue()) {
-                theme.resolveAttribute(android.R.attr.selectableItemBackground, this, true); getDrawable(resourceId)
+            setPadding(0, k.px(8), 0, insetBottom + k.px(16))
+            rows.forEach { addView(it) }
+        }
+        col.addView(ScrollView(this).apply { clipToPadding = false; isVerticalScrollBarEnabled = false; addView(list) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        return col
+    }
+
+    /** A row whose subtitle shows state is re-read after every change. */
+    private fun liveRow(glyph: Int?, title: String, subtitle: (() -> String?)? = null, control: View? = null, onTap: (() -> Unit)? = null): Row =
+        k.row(glyph, title, subtitle, control, onTap).also { r -> if (subtitle != null) live += { r.update() } }
+
+    private fun pref(name: String, default: Boolean) = l.layout.pref(name, default)
+    private fun pref(name: String, default: Int) = l.layout.pref(name, default)
+    private fun pref(name: String, default: String) = l.layout.pref(name, default)
+    private fun set(name: String, value: Any) { l.layout.setPref(name, value); changed() }
+
+    // Main page
+
+    private class Section(val key: String, val title: String, val glyph: Int, val dark: Int, val light: Int, val subtitle: () -> String)
+
+    private fun mainPage(): View {
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, insetBottom + k.px(16)) }
+        list.addView(k.text("Launcher settings", 28f, p.onSurface).apply {
+            gravity = Gravity.BOTTOM; setPadding(k.px(16), insetTop, k.px(16), k.px(16))
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, insetTop + k.px(96)))
+        if (!DefaultHome.held(this)) list.addView(banner())
+        val sections = listOf(
+            Section("home", "Home screen", R.drawable.ic_home, 0xFF7FADFA.toInt(), 0xFF1F63D6.toInt()) { homeSummary() },
+            Section("icons", "Icons", R.drawable.ic_squircle, 0xFF66D9E8.toInt(), 0xFF0B7285.toInt()) { iconsSummary() },
+            Section("drawer", "App drawer", R.drawable.ic_apps, 0xFFF7B955.toInt(), 0xFFB86E00.toInt()) { drawerSummary() },
+            Section("style", "Style", R.drawable.ic_palette, 0xFFBB97F5.toInt(), 0xFF7240D6.toInt()) {
+                if (l.layout.surface == "calm") "Calm: names only" else "Quick: icons, dock and Frequent"
+            },
+            Section("phone", "Phone settings", R.drawable.ic_gear, 0xFFB4B7BF.toInt(), 0xFF5D6069.toInt()) { "Opens Android settings" },
+            Section("about", "About and updates", R.drawable.ic_info, 0xFF5FCB8B.toInt(), 0xFF1E8A4A.toInt()) { aboutSummary() },
+        )
+        for (s in sections) list.addView(sectionRow(s))
+        return ScrollView(this).apply { clipToPadding = false; isVerticalScrollBarEnabled = false; addView(list) }
+    }
+
+    /** 72 dp: a 40 dp circle of the hue at 16 % holding the glyph, then the title and its current state. */
+    private fun sectionRow(s: Section): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = k.px(72); setPadding(k.px(16), k.px(8), k.px(16), k.px(8))
+        background = k.ripple()
+        val hue = if (p.dark) s.dark else s.light
+        addView(FrameLayout(context).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor((hue and 0x00FFFFFF) or 0x29000000) }
+            addView(k.glyph(s.glyph, hue), FrameLayout.LayoutParams(k.px(24), k.px(24), Gravity.CENTER))
+        }, LinearLayout.LayoutParams(k.px(40), k.px(40)).apply { marginEnd = k.px(16) })
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(k.text(s.title, 16f, p.onSurface))
+            addView(k.text(s.subtitle(), 14f, p.variant))
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (s.key == "phone") addView(k.glyph(R.drawable.ic_open_new, p.variant))
+        setOnClickListener {
+            if (s.key == "phone") try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
+            else push(s.key)
+        }
+    }
+
+    private fun banner(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        background = roundRect(p.primaryContainer, 20 * d)
+        setPadding(k.px(16), k.px(16), k.px(16), k.px(16))
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(k.text("dlauncher isn't your home yet", 16f, p.onPrimaryContainer, bold = true))
+            addView(k.text("The home button still opens the old launcher", 14f, p.onPrimaryContainer))
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = k.px(12) })
+        addView(k.filledButton("Set") { DefaultHome.request(this@SettingsActivity) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, k.px(40)))
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            val m = k.px(16); setMargins(m, 0, m, k.px(8))
+        }
+    }
+
+    // Summaries: each section's current state, on the main page.
+
+    private fun rowsNow(): Int = pref("rows", 0).takeIf { it in 5..7 } ?: (l.pageCells() / l.layout.columns).coerceIn(5, 7)
+    private fun frequentOn() = Layout.FREQUENT in l.layout.pageOrder()
+
+    private fun homeSummary() = listOfNotNull("${l.layout.columns} × ${rowsNow()} grid", if (frequentOn()) "Frequent page" else null).joinToString(", ")
+
+    private fun sizeWord() = when (pref("iconSize", "medium")) { "small" -> "Small"; "large" -> "Large"; else -> "Medium" }
+    private fun iconsSummary() = "${sizeWord()} icons"
+
+    private fun drawerSummary(): String {
+        val n = l.layout.hiddenKeys().size
+        return listOf(if (pref("strip", true)) "Letter strip" else "No letter strip",
+            when (n) { 0 -> "no hidden apps"; 1 -> "1 hidden app"; else -> "$n hidden apps" }).joinToString(", ")
+    }
+
+    private fun aboutSummary(): String {
+        val u = l.updater ?: return BuildConfig.VERSION_NAME
+        return BuildConfig.VERSION_NAME + if (u.autoUpdate) ", updates automatically" else ", updates off"
+    }
+
+    // Home screen
+
+    private fun homePage(): View {
+        val cols = Segmented(k, listOf(4, 5, 6), l.layout.columns) { set("columns", it) }
+        val rows = Segmented(k, listOf(0, 5, 6, 7), pref("rows", 0).takeIf { it in 5..7 } ?: 0, label = { if (it == 0) "Auto" else "$it" }) { set("rows", it) }
+        val order = l.layout.pageOrder()
+        val freq = k.switch(Layout.FREQUENT in order) { on ->
+            val o = l.layout.pageOrder()
+            l.layout.setPageOrder(if (!on) o - Layout.FREQUENT else if (Layout.FREQUENT in o) o else o.take(1) + Layout.FREQUENT + o.drop(1))
+            changed()
+        }
+        val usage = liveRow(R.drawable.ic_bars, "Usage access", {
+            if (l.usage.granted()) "On: counts every app you open" else "Off: counts only apps opened here"
+        }) { UsageAccess.open(this) }
+        live += { usage.visibility = if (frequentOn()) View.VISIBLE else View.GONE }
+        changed()
+        return frame("Home screen", null,
+            k.header("Layout"),
+            liveRow(R.drawable.ic_grid, "Columns", null, cols),
+            liveRow(R.drawable.ic_grid, "Rows", { "Auto fits your screen" }, rows),
+            k.header("Frequent"),
+            liveRow(R.drawable.ic_trending, "Frequent page", { "Your most used apps, after home" }, freq),
+            usage,
+        )
+    }
+
+    // Icons
+
+    private fun iconsPage(): View {
+        val sizes = listOf("small", "medium", "large")
+        val size = Segmented(k, sizes, pref("iconSize", "medium"), widthDp = 48,
+            draw = { c, r, s, color -> drawSquare(k, c, r, when (s) { "small" -> 12f; "large" -> 20f; else -> 16f }, color) },
+            label = { it.replaceFirstChar { ch -> ch.uppercase() } }) { set("iconSize", it) }
+        return frame("Icons", null,
+            liveRow(R.drawable.ic_size, "Size", null, size),
+        )
+    }
+
+    // App drawer
+
+    private fun drawerPage(): View {
+        val strip = k.switch(pref("strip", true)) { set("strip", it) }
+        val kb = k.switch(pref("keyboardOnOpen", false)) { set("keyboardOnOpen", it) }
+        return frame("App drawer", null,
+            liveRow(R.drawable.ic_alpha, "Letter strip", { "Jump to a letter from the right edge" }, strip),
+            liveRow(R.drawable.ic_keyboard, "Keyboard on open", { if (pref("keyboardOnOpen", false)) "On: type at once" else "Off: tap search to type" }, kb),
+            liveRow(R.drawable.ic_hide, "Hidden apps", { hiddenSummary() }, k.glyph(R.drawable.ic_chevron, p.variant)) { push("hidden") },
+        )
+    }
+
+    private fun hiddenNames() = l.layout.hiddenKeys().map { l.catalog.byKey[it]?.label ?: it.substringBefore('/') }.sortedBy { it.lowercase() }
+
+    private fun hiddenSummary(): String {
+        val names = hiddenNames()
+        if (names.isEmpty()) return "None"
+        return "${names.size}: " + names.take(3).joinToString(", ") + if (names.size > 3) " +${names.size - 3}" else ""
+    }
+
+    /** One 56 dp row per hidden app; Unhide takes effect at once, slides the row out, and offers Undo. */
+    private fun hiddenPage(): View {
+        val keys = l.layout.hiddenKeys().sortedBy { (l.catalog.byKey[it]?.label ?: it).lowercase() }
+        if (keys.isEmpty()) return frame("Hidden apps", null, k.text("Hide an app from its long-press menu.", 14f, p.variant).apply {
+            setPadding(k.px(16), k.px(16), k.px(16), k.px(16))
+        })
+        val rows = keys.map { key ->
+            val app = l.catalog.byKey[key]
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(k.px(16), 0, k.px(8), 0)
+                val icon = ImageView(context)
+                app?.let { a -> l.icons.get(a) { b -> icon.setImageBitmap(b) } }
+                addView(icon, LinearLayout.LayoutParams(k.px(40), k.px(40)).apply { marginEnd = k.px(16) })
+                addView(k.text(app?.label ?: key.substringBefore('/'), 16f, p.onSurface).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END },
+                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                val row = this
+                addView(k.textButton("Unhide") {
+                    l.layout.setFlag(key, "hidden", null)
+                    row.animate().alpha(0f).translationX(row.width * 0.3f).setDuration(150).withEndAction { row.visibility = View.GONE }.start()
+                    k.snackbar(host, insetBottom, "${app?.label ?: "App"} is back in the drawer") {
+                        l.layout.setFlag(key, "hidden", true)
+                        row.animate().cancel(); row.alpha = 1f; row.translationX = 0f; row.visibility = View.VISIBLE
+                    }
+                })
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(56))
             }
-            setOnClickListener { onTap() }
-        })
+        }
+        return frame("Hidden apps", null, *rows.toTypedArray())
     }
 
-    private fun toggle(t: String, on: Boolean, set: (Boolean) -> Unit) {
-        box.addView(Switch(this).apply {
-            text = t; textSize = 17f; isChecked = on
-            minimumHeight = (64 * d).toInt()
-            setPadding((24 * d).toInt(), 0, (24 * d).toInt(), 0)
-            setOnCheckedChangeListener { _, v -> set(v) }
-        })
+    // Style
+
+    private fun stylePage(): View {
+        val cards = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(k.px(16), k.px(8), k.px(16), k.px(8))
+        }
+        val quick = styleCard("quick", "Quick", "Icons, dock, Frequent")
+        val calm = styleCard("calm", "Calm", "Names only, quiet")
+        cards.addView(quick, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = k.px(6) })
+        cards.addView(calm, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = k.px(6) })
+        val count = Segmented(k, listOf(4, 5, 6, 7, 8), pref("calmCount", 6)) { set("calmCount", it) }
+        val right = k.switch(pref("calmRight", false)) { set("calmRight", it) }
+        return frame("Style", null,
+            cards,
+            k.header("Calm"),
+            liveRow(R.drawable.ic_list_num, "Names", null, count),
+            liveRow(R.drawable.ic_align_right, "Names on the right", { "Easier for the right thumb" }, right),
+        )
     }
 
+    /** A choice card: a 150 dp picture, then its name and a line; the outline turns primary when chosen. */
+    private fun styleCard(value: String, title: String, line: String): View {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(k.px(8), k.px(8), k.px(8), k.px(12)) }
+        val pic: View = if (value == "quick") FrameLayout(this).apply {
+            // His wallpaper shows through; four of his apps sit on it.
+            val g = Grid(context, 2, rows = 2)
+            homeKeys().take(4).forEach { key -> g.addView(Cell(context, false, Color.WHITE).apply { bind(l.catalog.byKey[key], key, null); isClickable = false }) }
+            addView(g, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        } else LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
+            background = roundRect(Color.BLACK, 14 * d)
+            setPadding(k.px(16), 0, k.px(12), 0)
+            addView(k.text(android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date()), 24f, Color.WHITE).apply { typeface = Typeface.create("sans-serif-light", Typeface.NORMAL) })
+            homeKeys().take(4).forEach { key -> addView(k.text(l.catalog.byKey[key]?.label ?: "", 13f, 0xCCFFFFFF.toInt()).apply { maxLines = 1 }) }
+        }
+        box.addView(pic, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(150)))
+        if (value == "quick") hole(pic, 14f)
+        box.addView(k.text(title, 16f, p.onSurface, bold = true).apply { setPadding(k.px(4), k.px(10), 0, 0) })
+        box.addView(k.text(line, 13f, p.variant).apply { setPadding(k.px(4), 0, 0, 0) })
+        fun paint() {
+            val on = l.layout.surface == value
+            box.background = GradientDrawable().apply { cornerRadius = 20 * d; setStroke(k.px(2), if (on) p.primary else p.outlineVariant) }
+        }
+        paint(); live += { paint() }
+        box.foreground = k.ripple(20f)
+        box.setOnClickListener { set("surface", value) }
+        return box
+    }
+
+    /** His apps for previews: the home page's, then the dock's, then any. */
+    private fun homeKeys(): List<String> {
+        val lay = l.layout
+        val keys = (lay.slots(lay.homePage(), l.pageCells()) + lay.slots(Layout.DOCK, Layout.DOCK_SLOTS)).filterNotNull()
+            .filter { l.catalog.byKey[it] != null }.distinct()
+        return (keys + l.catalog.apps.map { it.key }).distinct()
+    }
+
+    /** A window onto the wallpaper behind [v], for as long as the page being built shows. */
+    private fun hole(v: View, radiusDp: Float) { pendingHoles += Backdrop.Hole(v, radiusDp * d) }
+    private var pendingHoles = ArrayList<Backdrop.Hole>()
+
+    // About and updates
+
+    private var checkStatus: String? = null
+
+    private fun aboutPage(): View {
+        val u = l.updater
+        val rows = ArrayList<View>()
+        if (u != null) {
+            rows += liveRow(R.drawable.ic_update, "Automatic updates", { "Installs new builds in the background" }, k.switch(u.autoUpdate) { u.autoUpdate = it; changed() })
+            val ch = Segmented(k, listOf("dev", "stable"), if (u.channel == "stable") "stable" else "dev", label = { it.replaceFirstChar { c -> c.uppercase() } }) { u.channel = it; changed() }
+            rows += liveRow(R.drawable.ic_channel, "Channel", { if (u.channel == "stable") "Stable gets tested releases" else "Dev gets every build of main" }, ch)
+        }
+        val check = u?.let { up ->
+            k.textButton("Check") {
+                checkStatus = "Checking…"; changed()
+                up.checkNow(this) { r ->
+                    runOnUiThread {
+                        checkStatus = r.fold({ dec -> if (dec.update) "${dec.version} ready, installing" else "Up to date, checked just now" },
+                            { "Couldn't check: ${it.message ?: "no connection"}" })
+                        changed()
+                    }
+                }
+            }
+        }
+        rows += liveRow(R.drawable.ic_info, "Version ${BuildConfig.VERSION_NAME}", { checkStatus ?: lastChecked() }, check)
+        rows += liveRow(R.drawable.ic_code, "Source and licence", { "github.com/debkosh/dlauncher, MIT" }) {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/debkosh/dlauncher"))) } catch (_: Exception) {}
+        }
+        return frame("About and updates", null, *rows.toTypedArray())
+    }
+
+    private fun lastChecked(): String? {
+        val u = l.updater ?: return null
+        u.lastDecision?.takeIf { it.update }?.let { return "${it.version} ready" }
+        val t = try { getSharedPreferences("amarit", MODE_PRIVATE).getLong("last_check", 0L) } catch (_: Exception) { 0L }
+        if (t <= 0L) return "Not checked yet"
+        return "Up to date, checked " + DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+    }
 }

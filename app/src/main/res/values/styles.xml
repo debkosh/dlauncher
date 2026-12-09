@@ -11,4 +11,13 @@
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
     <style name="Settings" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Launcher settings: the page draws its own background, leaving windows onto the real
+         wallpaper for the previews (settings.md). -->
+    <style name="SettingsPage" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 </resources>
