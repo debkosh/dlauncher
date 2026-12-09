@@ -2,13 +2,14 @@
 
 This replaces the plain list in `SettingsActivity`, whose values cycle on tap. Sudipta's words: "the
 setting page looks very unpolished... the controls are unintuitive", and he asked for page dots,
-wallpaper, wallpaper sliding with pages, and an icons section (size, shape and so on).
+wallpaper, wallpaper sliding with pages, and an icons section (size, shape and so on), and to keep
+settings functionally minimal.
 
 It follows Microsoft Launcher's model (a main page of sections, each opening one sub-page) and the
 rules in `principles.md` section 8.
 
 Mocks: `mocks/settings.html`, rendered as `mocks/main-dark.png`, `home-dark.png`, `home-undo.png`,
-`icons-dark.png`, `icons-themed.png`, `wallpaper-dark.png`, `drawer-dark.png`, `gestures-dark.png`,
+`icons-dark.png`, `wallpaper-dark.png`, `drawer-dark.png`,
 `style-dark.png`, `about-dark.png` and `main-light.png`.
 
 ## What makes it feel right
@@ -28,7 +29,9 @@ Mocks: `mocks/settings.html`, rendered as `mocks/main-dark.png`, `home-dark.png`
    rows) applies, then offers Undo for 4 seconds.
 6. **Each subtitle says the current state**, on the main page and on rows where the title alone
    doesn't. Rows whose control already shows the value have no subtitle.
-7. **Strong defaults, few settings.** About 25 settings in all, so no search.
+7. **Functionally minimal (Sudipta).** A setting earns its row only if he would change it and the
+   launcher can't choose well for him. 15 settings in all. Anything else waits until he asks for it;
+   see "Cut to stay minimal" below.
 
 ## How to get here
 
@@ -45,9 +48,8 @@ Mock: `main-dark.png`, `main-light.png`.
 |---|---|---|---|---|
 | Home screen | blue `#7FADFA` / `#1F63D6` | home | "5 × 6 grid, page dots, Frequent page" | Home screen page |
 | Icons | teal `#66D9E8` / `#0B7285` | a squircle | "Medium, squircle, names shown" | Icons page |
-| Wallpaper | red `#F48A8A` / `#C93B3B` | image | "Moves with pages, not dimmed" | Wallpaper page |
-| App drawer | amber `#F7B955` / `#B86E00` | apps | "Recent row, letter strip, 3 hidden" | App drawer page |
-| Gestures | orange `#FF9F66` / `#C2410C` | gesture | "Swipe down: notifications" (plus ", double tap: lock" when set) | Gestures page |
+| Wallpaper | red `#F48A8A` / `#C93B3B` | image | "Moves with pages" or "Stays still" | Wallpaper page |
+| App drawer | amber `#F7B955` / `#B86E00` | apps | "Letter strip, 3 hidden apps" | App drawer page |
 | Style | violet `#BB97F5` / `#7240D6` | palette | "Quick: icons, dock and Frequent" or "Calm: names only" | Style page |
 | Phone settings | grey `#B4B7BF` / `#5D6069` | settings | "Opens Android settings", with an "open in new" glyph at the row's end | `Settings.ACTION_SETTINGS` |
 | About and updates | green `#5FCB8B` / `#1E8A4A` | info | "<version> dev, updates automatically", or "... updates off" | About page |
@@ -87,32 +89,23 @@ change on this page or the Icons page. Tapping it does nothing.
 |---|---|---|---|---|---|
 | Layout | Columns | segmented | 4, **5**, 6 | | `columns` |
 | | Rows | segmented | **Auto**, 5, 6, 7 | "Auto fits your screen" | `rows` (0 = Auto) |
-| | Lock layout | switch | **off** | "Stops icons moving by accident" | `lockLayout` (new) |
-| Show | Page dots | switch | **on** | | `pageDots` (new) |
-| | Status bar | switch | **on** | "Time and battery at the top" | `statusBar` (new) |
+| | Page dots | switch | **on** | | `pageDots` (new) |
 | Frequent | Frequent page | switch | **on** | "Your most used apps, after home" | `frequentPage` |
 | | Usage access | row | | "On: counts every app you open", or "Off: counts only apps opened here"; tap opens `UsageAccess.open` | |
 
 - **Fewer columns or rows:** apps that no longer fit move, in order, to a new page after the last
   one. A snackbar says "4 apps moved to a new page" with **Undo** for 4 seconds; Undo restores the
   old value and every app's place. More columns or rows move nothing, so there is no snackbar.
-- **Lock layout on:** a long press on an app still opens its popup, but dragging it does nothing,
-  and the popup's Remove action is absent. A long press on empty space still opens the pages view,
-  where reordering pages is off. The pages view says "Layout is locked" under its title, with an
-  **Unlock** text button.
 - **Page dots off:** the dot strip is gone and its 24 dp go to the grid's bottom margin; the row
   count does not change.
-- **Status bar off:** hidden on home and in the drawer with `WindowInsetsController.hide(statusBars())`,
-  behaviour `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`. Swipe down still opens notifications. The grid
-  keeps its top inset, so nothing jumps when the bar shows briefly.
 - **Usage access** shows only while the Frequent page is on.
 
 ### Icons
 
-Mocks: `icons-dark.png` (defaults), `icons-themed.png` (large, circle, no names, themed).
+Mock: `icons-dark.png`.
 
-**Preview (pinned):** a 128 dp card with five of his own home apps at the chosen size, shape, name
-setting and style, on his wallpaper. It redraws within a frame of any change, so he can tap through
+**Preview (pinned):** a 128 dp card with five of his own home apps at the chosen size, shape and name
+setting, on his wallpaper. It redraws within a frame of any change, so he can tap through
 the shapes and watch them change.
 
 | Row | Control | Values, default first | Pref |
@@ -120,8 +113,6 @@ the shapes and watch them change.
 | Size | visual segmented: three rounded squares at 12, 16 and 20 dp | S 44 dp, **M 52 dp**, L 60 dp | `iconSize` |
 | Shape | visual segmented: "Auto", then a circle, squircle, rounded square and square, each 18 dp | **Auto**, Circle, Squircle, Rounded, Square | `iconShape` (new) |
 | Names under icons | switch | **on** | `iconNames` (new) |
-| Name size | visual segmented: "Aa" at 11, 14 and 17 sp | S 11 sp, **M 13 sp**, L 15 sp | `nameSize` (new) |
-| Themed icons | switch, subtitle "One colour, from your wallpaper" | **off** | `themedIcons` (new) |
 
 - **Shape** applies to adaptive icons: draw the foreground and background layers through the chosen
   path. Circle is a circle; Squircle is a superellipse (n = 4); Rounded is 22 % corners; Square is
@@ -130,11 +121,6 @@ the shapes and watch them change.
   shape, so every icon on the page shares one outline.
 - **Names under icons off** hides labels on home and Frequent (the dock never has them); the drawer keeps
   its names (it is a list to read). The row pitch does not change, so the grid stays where it is.
-  **Name size** hides while names are off.
-- **Themed icons** (Android 13 and later; the row is absent before that): apps with a monochrome
-  layer draw it in the wallpaper's accent (`system_accent1_200` on `system_accent1_800` in dark,
-  reversed in light). Apps without one keep their colour icon. It applies on home, the dock and
-  Frequent, not the drawer.
 - These apply to every place an icon shows on home, the dock, Frequent and the popup header.
 
 ### Wallpaper
@@ -151,7 +137,6 @@ Mock: `wallpaper-dark.png`.
 | Row | Control | Values, default first | Subtitle | Pref |
 |---|---|---|---|---|
 | Moves with pages | switch | **on** | "Slides as you turn pages" | `wallpaperScroll` (new) |
-| Dim | segmented | **Off**, Low, High | "Makes names easier to read" | `wallpaperDim` (new) |
 
 - **Moves with pages on:** on every scroll frame, call
   `WallpaperManager.setWallpaperOffsets(windowToken, x, 0.5f)` with `x = scrollX / (pageWidth ×
@@ -159,16 +144,12 @@ Mock: `wallpaper-dark.png`.
   page, x is 0.5. The Frequent page counts as a page. Off: x stays 0.5. Only a wallpaper wider than
   the screen visibly moves (most system wallpapers and live wallpapers are); a screen-width photo
   stays still, which is the system's doing, not ours.
-- **Dim:** a black scrim over the wallpaper on home only, behind the icons: Low 20 %, High 40 %.
-  The drawer and Calm keep their own backgrounds.
-
 ### App drawer
 
 Mock: `drawer-dark.png`.
 
 | Row | Control | Default | Subtitle | Pref |
 |---|---|---|---|---|
-| Recent row | switch | on | "Your last apps, above A to Z" | `recentRow` (new) |
 | Letter strip | switch | on | "Jump to a letter from the right edge" | `strip` |
 | Keyboard on open | switch | off | "On: type at once", or "Off: tap search to type" | `keyboardOnOpen` |
 | Hidden apps | chevron row | | "None", or "3: Bixby, Galaxy Store, Samsung Free" (the first three, then "+N") | |
@@ -176,28 +157,6 @@ Mock: `drawer-dark.png`.
 **Hidden apps page:** one 56 dp row per hidden app, with its 40 dp icon, its name and an **Unhide**
 text button. Unhide takes effect at once; the row slides out in 150 ms with a 4-second Undo
 snackbar. Empty: one line, "Hide an app from its long-press menu."
-
-### Gestures
-
-Mock: `gestures-dark.png` (the sheet after tapping Lock).
-
-| Row | Control | Values, default first | Pref |
-|---|---|---|---|
-| Swipe down | segmented | **Notifications**, Search | `swipeDown` (new) |
-| Double tap | segmented | **Nothing**, Lock | `doubleTap` (new) |
-
-Under them, one line in on-surface-variant: "Swipe up always opens the drawer, and a long press on
-empty space opens the pages view." Those two are not settings.
-
-- **Search** opens the drawer with the keyboard up, whatever Keyboard on open says.
-- **Lock** needs an accessibility service, since that is the only way a launcher can lock the screen
-  without device admin (`AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN`, Android 9 and later).
-  Tapping Lock while the service is off opens a bottom sheet: "Lock with a double tap. Android only
-  lets an accessibility service lock the screen. Turn on dlauncher in Accessibility; it does nothing
-  else with it." with **Cancel** and **Open Accessibility**. The segment stays on Nothing until the
-  service is on; onResume selects Lock once it is. The service declares no event types and no
-  window content access.
-- Double tap is two taps within 300 ms on empty space, each within touch slop.
 
 ### Style
 
@@ -238,14 +197,28 @@ no Check button.
 
 - **Large font (1.3×):** rows grow and subtitles wrap; segmented controls never wrap. If a row's
   title and its control don't fit side by side, the control drops under the title, right-aligned.
-- **Permission or service revoked while open** (usage access, accessibility): onResume rebuilds the
+- **Usage access revoked while open**: onResume rebuilds the
   rows.
 - **Portrait only**, as everywhere.
 
+## Cut to stay minimal
+
+Each was in the first draft. Each comes back only if he asks for it.
+
+| Cut | Why it can go |
+|---|---|
+| Lock layout | Moving an icon needs a long press and a drag, so accidents are rare, and Undo covers them. |
+| Status bar on or off | The phone's own default is right; hiding it saves 24 dp nobody misses. |
+| Name size | Follows the phone's font size already. |
+| Themed icons | Shape already gives a uniform look; themed is a second look to maintain. |
+| Wallpaper dim | A calmer wallpaper does the same job. |
+| Recent row switch | The recent row is what the drawer is for; always on. |
+| Gestures section (swipe down choice, double tap to lock) | Swipe down opens notifications as on every phone; lock needs an accessibility service, too much for one gesture. |
+
 ## Left out, and why
 
-- **Search:** About 25 settings don't need it.
-- **Icon packs:** a long list of third-party formats for little gain; Shape and Themed cover the
+- **Search:** 15 settings don't need it.
+- **Icon packs:** a long list of third-party formats for little gain; Shape covers the
   common wish for a uniform look. Revisit if he asks.
 - **Drawer sort and columns:** the drawer is A to Z with a recent row; nobody changes it.
 - **Backup and restore, Calm schedule, Reset:** not built. Each gets its row when it ships (Backup
@@ -259,6 +232,5 @@ no Check button.
 - Glyphs as vector drawables copied from Material Symbols (Apache 2.0), 24 dp, tinted in code.
 - The previews draw with the same `Cell` and `Grid` code as home, at scale, so they can never drift
   from the real thing.
-- New prefs: `lockLayout`, `pageDots`, `statusBar`, `iconShape`, `iconNames`, `nameSize`,
-  `themedIcons`, `wallpaperScroll`, `wallpaperDim`, `recentRow`, `swipeDown`, `doubleTap`. No
-  migration: absent means the default.
+- New prefs: `pageDots`, `iconShape`, `iconNames`, `wallpaperScroll`. No migration: absent means
+  the default.
