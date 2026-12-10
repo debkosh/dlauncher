@@ -114,9 +114,17 @@ class Launcher : Application() {
     fun apply(): Boolean {
         val p = pending ?: return false
         pending = null
-        val changed = p.first != frequent || p.second != recent
+        val changed = p.first != frequent || p.second != recent || p.third != usagePartial
         frequent = p.first; recent = p.second; usagePartial = p.third
         return changed
+    }
+
+    /** Usage Access was just turned on (he came back from its switch): the partial hint goes now,
+     *  the full ranking waits for the next prepare, so nothing moves under his eyes. */
+    fun usageGrantedSince(): Boolean {
+        if (!usagePartial || !usage.granted()) return false
+        usagePartial = false
+        return true
     }
 
     fun score(key: String): Double = scores[key] ?: 0.0
