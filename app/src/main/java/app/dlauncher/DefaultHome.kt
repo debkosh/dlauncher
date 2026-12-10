@@ -11,9 +11,16 @@ import android.provider.Settings
 object DefaultHome {
     const val REQUEST = 1
 
-    fun held(c: Context): Boolean =
-        c.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+    /** The home role is the truth from Android 10 on. Some phones (Samsung) hold the role
+     *  without a preferred activity, so resolving HOME gives the system chooser instead. */
+    fun held(c: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val rm = c.getSystemService(RoleManager::class.java)
+            if (rm.isRoleAvailable(RoleManager.ROLE_HOME)) return rm.isRoleHeld(RoleManager.ROLE_HOME)
+        }
+        return c.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
             ?.activityInfo?.packageName == c.packageName
+    }
 
     fun request(a: Activity) {
         if (Build.VERSION.SDK_INT >= 29) {
