@@ -87,10 +87,10 @@ Every scene is drawn three screens wide, so pages can slide over it.
 
 - **Sun:** it rises at the left of its path and sets at the right, highest at solar noon. Sunrise
   and sunset come from the date at a latitude of 25°, so no location is asked for.
-- **Moon:** its phase counts synodic months (29.53 days) from a known new moon. It crosses the
-  sky about phase × 24.8 hours after the sun, so a full moon is up at midnight and a thin crescent
-  near sunset. The lit part is cut by the terminator: waxing is lit on the right, waning on the left.
-  It shows only while the sun is down: a pale moon by day, beside the sun, reads as a second sun.
+- **Moon:** it crosses the sky by night, from sunset to sunrise, as the sun does by day: a simple
+  rule, so the sun and moon are never up together. Its shape is the real phase, counting synodic
+  months (29.53 days) from a known new moon; the lit part is cut by the terminator, waxing lit on
+  the right and waning on the left. Near new moon it is a faint disc with a thin edge.
 - **Day and night:** `when="day"` while the sun is up. The scheme **By the sun** is light by day
   and dark by night.
 

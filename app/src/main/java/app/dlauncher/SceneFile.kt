@@ -71,8 +71,8 @@ class SceneFile(val id: String, text: String) {
         val reach get() = r * 9
         fun at(a: Double) = place(a)
         fun layers(x: Float, y: Float) = draw(x, y)
-        /** Where it is on its arc in `sky`, or null while it isn't shown (the moon only shows while the sun is down). */
-        fun on(sky: Sky): Double? = if (moon) sky.moon?.takeIf { !sky.day } else sky.sun
+        /** Where it is on its arc in `sky`, or null while it isn't up: the sun by day, the moon by night. */
+        fun on(sky: Sky): Double? = if (moon) sky.moon else sky.sun
     }
 
     fun parts(w: Int, h: Int, g: Gulal, palette: List<Gulal.Colour>, sky: Sky, seed: Int, values: Map<String, Double>): Parts {

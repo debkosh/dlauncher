@@ -193,14 +193,14 @@ class SceneWallpaper : WallpaperService() {
             val bodiesAt = if (visible || was == null) now else was
             val bodies = if (bodiesAt == now) sky else Sky(bodiesAt, zone)
             // the sun and moon are placed to the nearest 1/200 of their path, the phase to 1/100
-            val key = listOf(json, dark, w, h, bodies.sun?.let { (it * 200).roundToInt() }, bodies.moon?.takeIf { !bodies.day }?.let { (it * 200).roundToInt() },
+            val key = listOf(json, dark, w, h, bodies.sun?.let { (it * 200).roundToInt() }, bodies.moon?.let { (it * 200).roundToInt() },
                 (sky.moonPhase * 100).roundToInt(), sky.day).joinToString("|")
             if (key == drawnFor || key == busyFor) return
             // light to dark (sunset, or the phone's theme) is a hard cut: not while home shows
             if (visible && !showing && drawnDark != null && dark != drawnDark && json == drawnLook) return
             val from = was?.let { Sky(it, zone) }
             val travel = visible && from != null && look.blur == 0.0 && file.elements.any { it.name == "sun" || it.name == "moon" } &&
-                (travelled(from.sun, sky.sun) >= 0.02 || travelled(from.moon?.takeIf { !from.day }, sky.moon?.takeIf { !sky.day }) >= 0.02)
+                (travelled(from.sun, sky.sun) >= 0.02 || travelled(from.moon, sky.moon) >= 0.02)
             busyFor = key
             worker.execute {
                 if (travel) {

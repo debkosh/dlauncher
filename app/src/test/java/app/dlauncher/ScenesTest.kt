@@ -81,15 +81,18 @@ class ScenesTest {
         return o
     }
 
-    /** By day only the sun shows, not a pale moon beside it that reads as a second sun. */
+    /** The sun crosses the sky by day and the moon by night, whatever the phase: never both at once. */
     @Test
-    fun noMoonByDay() {
-        val f = files().first { it.id == "sea" }
-        // 2026-12-11, near new moon: the moon is up all day with the sun
-        val sky = Sky(millis(2026, 12, 11, 16, 45, india), india)
-        assertNotNull(sky.moon); assertNotNull(sky.sun)
-        val bodies = f.parts(100, 100, Gulal("x"), Gulal("x").fluent(5), sky, 1, emptyMap()).bodies
-        assertEquals(listOf(false), bodies.filter { it.on(sky) != null }.map { it.moon })
+    fun sunByDayMoonByNight() {
+        // 2026-12-11 is near new moon, when the real moon is up all day with the sun
+        for (h in 0 until 24) {
+            val sky = Sky(millis(2026, 12, 11, h, 30, india), india)
+            assertTrue("$h:30", (sky.sun == null) != (sky.moon == null))
+        }
+        // the moon rises at sunset on the left and is highest around midnight
+        val dusk = Sky(millis(2026, 12, 11, 17, 50, india), india)
+        assertEquals(0.0, dusk.moon!!, 0.05)
+        assertEquals(0.5, Sky(millis(2026, 12, 12, 0, 0, india), india).moon!!, 0.06)
     }
 
     /** One file, two schemes: the dark one is darker on average, the light one lighter. */
@@ -106,7 +109,7 @@ class ScenesTest {
     @Test
     fun rangesGetDarkerTowardsTheFront() {
         val f = files().first { it.id == "ranges" }
-        val sky = Sky(millis(2026, 12, 10, 1, 0, india), india) // no sun, and the moon away from the middle
+        val sky = Sky(millis(2026, 12, 10, 1, 0, india), india) // night: the moon, no sun
         for (dark in listOf(false, true)) {
             val px = Painter.paint(f, Look(f.id, "test", values = mapOf("stars" to 0.0)), 300, 400, dark, sky)
             val column = (0 until 400).map { y -> px[y * 300 + 150].let { (it shr 8) and 0xff } }
@@ -131,7 +134,7 @@ class ScenesTest {
         assertEquals(0.5, dec.sun!!, 0.01)
         assertTrue(jun.sunset - jun.sunrise > dec.sunset - dec.sunrise + 1.5)
         assertNull(Sky(millis(2026, 12, 21, 2, 0, india), india).sun)
-        // the full moon is up around midnight, the new moon is not
+        // the moon is up by night
         assertNotNull(Sky(millis(2025, 1, 14, 0, 0, india), india).moon)
     }
 

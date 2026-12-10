@@ -13,8 +13,9 @@ import kotlin.math.tan
  *
  * - Sunrise and sunset come from the date's solar declination at a latitude of 25° (the phone's
  *   own latitude is not asked for), around a solar noon at 12:00 local standard time.
- * - The moon's phase counts synodic months from the new moon of 2000-01-06 18:14 UTC; it
- *   crosses the sky about phase × 24.84 hours after the sun, up for half of that.
+ * - The moon crosses the sky by night, from sunset to sunrise, as the sun does by day: simple,
+ *   so there is never a moon beside the sun. Its phase is the real one, counting synodic months
+ *   from the new moon of 2000-01-06 18:14 UTC.
  *
  * Positions are a fraction of the way across the sky, 0 rising in the east (left) to 1 setting
  * in the west (right), or null while below the horizon.
@@ -42,10 +43,8 @@ class Sky(millis: Long, zone: TimeZone, lat: Double = 25.0) {
         sun = ((hour - sunrise) / (sunset - sunrise)).takeIf { it in 0.0..1.0 }
         val synodic = (millis - NEW_MOON) / (DAY * 29.530588853)
         moonPhase = synodic - floor(synodic)
-        var dt = hour - (noon + moonPhase * 24.84)
-        while (dt > 12.42) dt -= 24.84
-        while (dt < -12.42) dt += 24.84
-        moon = ((dt + 6.21) / 12.42).takeIf { it in 0.0..1.0 }
+        val night = 24 - (sunset - sunrise)
+        moon = if (sun != null) null else ((if (hour >= sunset) hour - sunset else hour + 24 - sunset) / night).coerceIn(0.0, 1.0)
     }
 
     /** True while the sun is up: the "Day and night" scheme is light then. */
