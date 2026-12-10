@@ -22,8 +22,9 @@ sketches; the real ones are scene files, drawn by code.
   file draws both the light and the dark scheme, and any palette works in it.
 - **It follows the phone.** Light or dark goes with the phone's dark theme (or his choice), and
   the sun and moon are where they are now, the moon in its true phase.
-- **Soothing by rule:** few shapes, soft gradients and haze, no text, no motion. Nothing is ever
-  animated; the picture is only redrawn when what it shows changes.
+- **Soothing by rule:** few shapes, soft gradients and haze, no text, almost no motion. The
+  one movement is the sun and moon catching up when home shows again after a while (below);
+  otherwise the picture is only redrawn when what it shows changes.
 
 ## Scenes
 
@@ -146,7 +147,7 @@ Not offered:
 
 ## The wallpaper service
 
-`SceneWallpaper` is a live wallpaper that is never animated:
+`SceneWallpaper` is a live wallpaper that moves only to catch up:
 - It draws the picture once, into a bitmap, in the background. Drawing three screens wide at about
   3.5 million pixels takes a fraction of a second.
 - It slides the bitmap as pages turn: home at **Where home sits**, half a screen per page, or less
@@ -159,6 +160,16 @@ Not offered:
   - the screen's size;
   - the sun or moon moving a visible amount. While it shows, it checks every five minutes; while
     hidden, never.
+- **The one movement, catching up.** While home is hidden, the sun and moon stay where he last saw
+  them (kept across restarts). When home shows again and either has moved at least 2 % of its arc,
+  they travel there over 0.9 to 3 seconds, eased:
+  - from where he saw it, or rising from the left horizon (fading in) if it wasn't up then;
+  - to where it is now, or setting at the right (fading out) if it isn't up now;
+  - it behind the land, as always: the picture is drawn in parts, behind and in front;
+  - time stands still while pages slide (until 0.4 s after the last move);
+  - not with Blur on, nor with the hour fixed.
+  Then the parts are joined into one picture again, and nothing moves until the next time.
+  A change of scheme waiting since he last saw home happens at the same moment.
 - It reports its colours. From Android 12 it also sets its own hint:
   - "supports dark text" on the light scheme, so home's labels turn dark as home-quick.md says,
     unless Dim is a quarter or more;
@@ -205,7 +216,7 @@ It syncs with his other settings.
 
 ## Left out
 
-- **Animation:** a battery cost for a launcher; soothing works without motion.
+- **Animation** beyond the catch-up: a battery cost for a launcher; soothing works without motion.
 - **Downloaded or daily wallpapers:** no network, as everywhere in dlauncher.
 - **A free colour picker:** Shuffle and the hue lean reach any look gulal can make, and every look
   it makes works.

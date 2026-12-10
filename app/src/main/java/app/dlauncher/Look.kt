@@ -110,13 +110,42 @@ object Painter {
     /** How many screens wide every scene is drawn. */
     const val SCREENS = 3
 
-    fun paint(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky): IntArray {
+    fun paint(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, bodies: Sky = sky): IntArray {
         val (g, pal) = look.palette(dark)
         val seed = Gulal.hash(look.seed)
         val px = IntArray(w * h)
-        Scenes.render(file.build(w, h, g, pal, sky, seed, look.values), px, w, h, seed, file.root["grain"]?.toFloat() ?: 1.6f)
+        Scenes.render(file.build(w, h, g, pal, sky, seed, look.values, bodies), px, w, h, seed, file.root["grain"]?.toFloat() ?: 1.6f)
         finish(px, w, h, look)
         return px
+    }
+
+    /**
+     * The picture in parts, for moving the sun and moon over it (SceneFile.Parts): `back` opaque,
+     * `front` with its transparency, and each body as a square sprite `size` wide, centred on it.
+     * Not for a blurred look, since blur would join the parts.
+     */
+    class Layered(val back: IntArray, val front: IntArray, val sprites: List<Sprite>)
+    class Sprite(val body: SceneFile.Body, val px: IntArray, val size: Int)
+
+    fun paintParts(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky): Layered {
+        val (g, pal) = look.palette(dark)
+        val seed = Gulal.hash(look.seed)
+        val grain = file.root["grain"]?.toFloat() ?: 1.6f
+        val parts = file.parts(w, h, g, pal, sky, seed, look.values)
+        val back = IntArray(w * h)
+        Scenes.render(parts.back, back, w, h, seed, grain)
+        val front = IntArray(w * h)
+        Scenes.renderOver(parts.front, front, w, h, seed, grain)
+        val sprites = parts.bodies.map { b ->
+            val size = (2 * b.reach).toInt() + 2
+            val px = IntArray(size * size)
+            Scenes.renderOver(b.layers(size / 2f, size / 2f), px, size, size, seed, grain)
+            Scenes.dim(px, look.dim.toFloat())
+            Sprite(b, px, size)
+        }
+        Scenes.dim(back, look.dim.toFloat())
+        Scenes.dim(front, look.dim.toFloat())
+        return Layered(back, front, sprites)
     }
 
     /** Dim, then blur (in u, up to 3), for scenes and photos alike. */

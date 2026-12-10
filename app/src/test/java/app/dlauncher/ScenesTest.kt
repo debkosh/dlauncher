@@ -33,6 +33,65 @@ class ScenesTest {
         }
     }
 
+    /**
+     * The picture in parts (behind, the sun or moon, in front) put back together is the picture
+     * drawn whole, in every scene with a sun or moon, by day and by night, dimmed or not.
+     */
+    @Test
+    fun partsMakeTheWholePicture() {
+        val w = 300
+        val h = 220
+        for (f in files().filter { it.usesTime }) for ((hour, dark) in listOf(9 to false, 23 to true)) for (dim in listOf(0.0, 0.3)) {
+            val sky = Sky(millis(2026, 12, 10 + (if (dark) 8 else 0), hour, 0, india), india)
+            val look = Look(f.id, "test", dim = dim)
+            val whole = Painter.paint(f, look, w, h, dark, sky)
+            val parts = Painter.paintParts(f, look, w, h, dark, sky)
+            val out = parts.back.copyOf()
+            var shown = 0
+            for (s in parts.sprites) {
+                val at = s.body.on(sky) ?: continue
+                shown++
+                val (cx, cy) = s.body.at(at)
+                val x0 = (cx - s.size / 2f).let { Math.round(it) }
+                val y0 = (cy - s.size / 2f).let { Math.round(it) }
+                for (y in 0 until s.size) for (x in 0 until s.size) {
+                    val X = x0 + x
+                    val Y = y0 + y
+                    if (X in 0 until w && Y in 0 until h) out[Y * w + X] = over(out[Y * w + X], s.px[y * s.size + x])
+                }
+            }
+            assertTrue("${f.id} hour $hour shows a body", shown == 1)
+            for (i in out.indices) out[i] = over(out[i], parts.front[i])
+            val off = whole.indices.map { i -> (0..2).maxOf { k -> abs((whole[i] shr (8 * k) and 0xff) - (out[i] shr (8 * k) and 0xff)) } }
+            assertTrue("${f.id} hour $hour dim $dim: worst ${off.max()}", off.count { it > 6 } < whole.size / 500)
+        }
+    }
+
+    private fun abs(v: Int) = kotlin.math.abs(v)
+
+    /** `top` (with its own alpha) over opaque `under`. */
+    private fun over(under: Int, top: Int): Int {
+        val a = (top ushr 24) / 255f
+        var o = 0xff shl 24
+        for (k in 0..2) {
+            val u = under shr (8 * k) and 0xff
+            val t = top shr (8 * k) and 0xff
+            o = o or (Math.round(u + (t - u) * a) shl (8 * k))
+        }
+        return o
+    }
+
+    /** By day only the sun shows, not a pale moon beside it that reads as a second sun. */
+    @Test
+    fun noMoonByDay() {
+        val f = files().first { it.id == "sea" }
+        // 2026-12-11, near new moon: the moon is up all day with the sun
+        val sky = Sky(millis(2026, 12, 11, 16, 45, india), india)
+        assertNotNull(sky.moon); assertNotNull(sky.sun)
+        val bodies = f.parts(100, 100, Gulal("x"), Gulal("x").fluent(5), sky, 1, emptyMap()).bodies
+        assertEquals(listOf(false), bodies.filter { it.on(sky) != null }.map { it.moon })
+    }
+
     /** One file, two schemes: the dark one is darker on average, the light one lighter. */
     @Test
     fun schemesFollowDarkMode() {

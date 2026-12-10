@@ -302,22 +302,58 @@ object Scenes {
     /** Fine paper grain and dithering, so gradients never band. */
     fun render(layers: List<Layer>, px: IntArray, w: Int, h: Int, seed: Int, grain: Float) {
         val buf = FloatArray(w * 3)
+        val n = FloatArray(w)
         for (y in 0 until h) {
             for (l in layers) l.row(y, buf, w)
+            grainRow(seed, y, grain, n)
             val o = y * w
-            var hsh = Gulal.fmix(seed + y * 0x632be5ab)
+            for (x in 0 until w) px[o + x] = argb(buf, x, n[x], 1f)
+        }
+    }
+
+    /**
+     * Layers that lie over others, drawn on their own with their transparency, so they can go
+     * over something drawn separately: once on black and once on white, the difference is how
+     * much shows through. Exact for every layer here, since each blends towards its own colour.
+     * Grain is added as in [render], so over the same background the result matches it.
+     */
+    fun renderOver(layers: List<Layer>, px: IntArray, w: Int, h: Int, seed: Int, grain: Float, rows: IntRange = 0 until h) {
+        val black = FloatArray(w * 3)
+        val white = FloatArray(w * 3)
+        val n = FloatArray(w)
+        val c = FloatArray(3)
+        for (y in rows) {
+            black.fill(0f); white.fill(1f)
+            for (l in layers) { l.row(y, black, w); l.row(y, white, w) }
+            grainRow(seed, y, grain, n)
+            val o = (y - rows.first) * w
             for (x in 0 until w) {
-                hsh = hsh * 1664525 + 1013904223
-                val n1 = ((hsh ushr 8) and 0xffff) / 65536f
-                val n2 = ((hsh ushr 24) and 0xff) / 256f
-                val n = (n1 + n2 - 1f) * grain // triangular: dithering, or film grain when larger
                 val i = x * 3
-                val r = (buf[i] * 255f + n + 0.5f).toInt().coerceIn(0, 255)
-                val g = (buf[i + 1] * 255f + n + 0.5f).toInt().coerceIn(0, 255)
-                val b = (buf[i + 2] * 255f + n + 0.5f).toInt().coerceIn(0, 255)
-                px[o + x] = (0xff shl 24) or (r shl 16) or (g shl 8) or b
+                val a = 1f - ((white[i] - black[i]) + (white[i + 1] - black[i + 1]) + (white[i + 2] - black[i + 2])) / 3f
+                if (a < 0.5f / 255) { px[o + x] = 0; continue }
+                // on black the colour shows times its cover: divide it out
+                c[0] = black[i] / a; c[1] = black[i + 1] / a; c[2] = black[i + 2] / a
+                px[o + x] = argb(c, 0, n[x], a)
             }
         }
+    }
+
+    private fun grainRow(seed: Int, y: Int, grain: Float, n: FloatArray) {
+        var hsh = Gulal.fmix(seed + y * 0x632be5ab)
+        for (x in n.indices) {
+            hsh = hsh * 1664525 + 1013904223
+            val n1 = ((hsh ushr 8) and 0xffff) / 65536f
+            val n2 = ((hsh ushr 24) and 0xff) / 256f
+            n[x] = (n1 + n2 - 1f) * grain // triangular: dithering, or film grain when larger
+        }
+    }
+
+    private fun argb(buf: FloatArray, x: Int, n: Float, a: Float): Int {
+        val i = x * 3
+        val r = (buf[i] * 255f + n + 0.5f).toInt().coerceIn(0, 255)
+        val g = (buf[i + 1] * 255f + n + 0.5f).toInt().coerceIn(0, 255)
+        val b = (buf[i + 2] * 255f + n + 0.5f).toInt().coerceIn(0, 255)
+        return ((a * 255f + 0.5f).toInt().coerceIn(0, 255) shl 24) or (r shl 16) or (g shl 8) or b
     }
 
     // ---------------------------------------------------------------------------------------

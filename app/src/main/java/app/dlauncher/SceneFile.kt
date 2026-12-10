@@ -54,10 +54,43 @@ class SceneFile(val id: String, text: String) {
      * The layers for a w × h picture. `palette` is gulal's fluent colours, `g` the env they came
      * from (its page is what shades step from), `values` the option values chosen.
      */
-    fun build(w: Int, h: Int, g: Gulal, palette: List<Gulal.Colour>, sky: Sky, seed: Int, values: Map<String, Double>): List<Scenes.Layer> =
-        Builder(w, h, g, palette, sky, seed, values).run()
+    /** `bodies` is when the sun and moon are placed for, if not `sky`'s time: where he last saw them. */
+    fun build(w: Int, h: Int, g: Gulal, palette: List<Gulal.Colour>, sky: Sky, seed: Int, values: Map<String, Double>, bodies: Sky = sky): List<Scenes.Layer> =
+        Builder(w, h, g, palette, sky, seed, values, bodySky = bodies).run()
 
-    private inner class Builder(val w: Int, val h: Int, val g: Gulal, val pal: List<Gulal.Colour>, val sky: Sky, val seed: Int, val values: Map<String, Double>) {
+    /**
+     * The same picture in three parts, so the sun and moon can move over it without drawing it
+     * again: what lies behind them, the sun and moon themselves (placeable anywhere on their arc),
+     * and what lies in front of them (land and water that they set behind).
+     */
+    class Parts(val back: List<Scenes.Layer>, val bodies: List<Body>, val front: List<Scenes.Layer>)
+
+    /** A sun or moon: where it sits at a point `at` of its arc (0 rising, 1 setting), and its layers drawn there. */
+    class Body(val moon: Boolean, val r: Float, private val place: (Double) -> Pair<Float, Float>, private val draw: (Float, Float) -> List<Scenes.Layer>) {
+        /** How far its glow reaches from its centre. */
+        val reach get() = r * 9
+        fun at(a: Double) = place(a)
+        fun layers(x: Float, y: Float) = draw(x, y)
+        /** Where it is on its arc in `sky`, or null while it isn't shown (the moon only shows while the sun is down). */
+        fun on(sky: Sky): Double? = if (moon) sky.moon?.takeIf { !sky.day } else sky.sun
+    }
+
+    fun parts(w: Int, h: Int, g: Gulal, palette: List<Gulal.Colour>, sky: Sky, seed: Int, values: Map<String, Double>): Parts {
+        val b = Builder(w, h, g, palette, sky, seed, values, withBodies = false)
+        val all = b.run()
+        val at = b.bodiesAt ?: all.size
+        return Parts(all.subList(0, at), b.bodies, all.subList(at, all.size))
+    }
+
+    private inner class Builder(
+        val w: Int, val h: Int, val g: Gulal, val pal: List<Gulal.Colour>, val sky: Sky, val seed: Int, val values: Map<String, Double>,
+        /** False when building parts: the sun and moon go into `bodies`, not into the layers. */
+        val withBodies: Boolean = true,
+        val bodySky: Sky = sky,
+    ) {
+        val bodies = ArrayList<Body>()
+        /** Where in the layers the sun and moon would be drawn. */
+        var bodiesAt: Int? = null
         val u = h / 100f
         val named = HashMap<String, Int>()
         val out = ArrayList<Scenes.Layer>()
@@ -181,21 +214,28 @@ class SceneFile(val id: String, text: String) {
 
         /** The sun or moon on its arc: rising at `low` on the left, highest (`high`) at the middle of `x`. */
         fun body(e: Node, moon: Boolean) {
-            // the moon only while the sun is down: by day, a pale moon beside the sun reads as a second sun
-            val at = (if (moon) sky.moon?.takeIf { !sky.day } else sky.sun) ?: return
             val x0 = e.n("from", 30.0)
             val x1 = e.n("to", 70.0)
-            val x = ((x0 + (x1 - x0) * at) / 100 * w).toFloat()
             val low = e.n("low", 60.0)
             val high = e.n("high", 20.0)
-            val y = ((low - (low - high) * sin(PI * at)) / 100 * h).toFloat()
             val r = e.f("r", 4.0) * u
             val c = ok(colour(e["fill"]!!))
             val glow = e.f("glow", 0.4)
+            val b = Body(moon, r, { at ->
+                ((x0 + (x1 - x0) * at) / 100 * w).toFloat() to ((low - (low - high) * sin(PI * at)) / 100 * h).toFloat()
+            }) { x, y -> bodyLayers(e, moon, x, y, r, c, glow) }
+            if (bodiesAt == null) bodiesAt = out.size
+            if (!withBodies) { bodies += b; return }
+            val (x, y) = b.at(b.on(bodySky) ?: return)
+            out += b.layers(x, y)
+        }
+
+        fun bodyLayers(e: Node, moon: Boolean, x: Float, y: Float, r: Float, c: Scenes.Ok, glow: Float): List<Scenes.Layer> {
+            val out = ArrayList<Scenes.Layer>()
             if (!moon) {
                 if (glow > 0) out += Scenes.Glow(x, y, r * 3, c, glow)
                 out += Scenes.Shapes(listOf(Scenes.Shape(x - r, y - r, x + r, y + r, Scenes.Flat(c), 1f, 0.6f, Scenes.circle(x, y, r))))
-                return
+                return out
             }
             // the lit part: the disc, cut by the terminator, an ellipse whose width follows the phase
             val k = cos(2 * PI * sky.moonPhase).toFloat() // 1 new, 0 at the quarters, -1 full
@@ -211,6 +251,7 @@ class SceneFile(val id: String, text: String) {
                 Scenes.Shape(x - r, y - r, x + r, y + r, Scenes.Flat(c), e.f("earthshine", 0.12), 0.6f, disc),
                 Scenes.Shape(x - r, y - r, x + r, y + r, Scenes.Flat(c), 1f, 0.6f, lit),
             ))
+            return out
         }
 
         fun stars(e: Node) {

@@ -23,9 +23,14 @@ import kotlin.math.sqrt
 
 /**
  * dlauncher's scenes as the phone's wallpaper (docs/ux/wallpapers.md, "The wallpaper service").
- * Never animated: the picture is drawn once into a bitmap and only slid as pages turn. It is
- * drawn again only when something it shows changes: his look, the light or dark scheme, the
- * screen's size, or the sun and moon moving (checked every five minutes while it shows).
+ * The picture is drawn once into a bitmap and only slid as pages turn. It is drawn again only
+ * when something it shows changes: his look, the light or dark scheme, the screen's size, or
+ * the sun and moon moving (checked every five minutes while it shows).
+ *
+ * The one movement: when home shows again and the sun or moon has moved a visible way since he
+ * last saw it (say overnight), they travel from where he saw them to where they are now, over
+ * a second or three, pausing while pages slide. Otherwise nothing moves.
+ *
  * It reports its own colours, so Android (and our label ink) knows when it wants dark text.
  */
 class SceneWallpaper : WallpaperService() {
@@ -36,6 +41,30 @@ class SceneWallpaper : WallpaperService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         engines.forEach { it.refresh() }
+    }
+
+    /** The sun and moon travelling over a picture in parts (draw thread only). */
+    private class Anim(val back: Bitmap, val front: Bitmap, val sprites: List<Mover>, val dur: Long, val dark: Boolean, val look: Look) {
+        var t = 0L
+        var last = 0L
+        fun progress(): Float {
+            val p = (t.toFloat() / dur).coerceIn(0f, 1f)
+            return if (p < 0.5f) 4 * p * p * p else 1 - (-2 * p + 2).let { it * it * it } / 2
+        }
+    }
+
+    /**
+     * One body on its way: from `from` along its arc by `length` (past 1 it sets and rises again
+     * at 0). A body not up at the start rises from the horizon and fades in; one not up at the
+     * end sets and fades out.
+     */
+    private class Mover(val s: Painter.Sprite, val bmp: Bitmap, val from: Double, val length: Double, val rises: Boolean, val sets: Boolean) {
+        fun at(p: Float): Double = (from + length * p).let { it - kotlin.math.floor(it) }
+        fun alpha(p: Float): Float = when {
+            rises && p < 0.3f -> p / 0.3f
+            sets && p > 0.7f -> (1 - p) / 0.3f
+            else -> 1f
+        }
     }
 
     inner class Eng : Engine() {
@@ -53,18 +82,29 @@ class SceneWallpaper : WallpaperService() {
         @Volatile private var w = 0
         @Volatile private var h = 0
         @Volatile private var bmp: Bitmap? = null
+        /** The sun and moon on their way (draw thread only). */
+        private var anim: Anim? = null
+        private val choreo by lazy { android.view.Choreographer.getInstance() } // the draw thread's
+        private val animFrame = android.view.Choreographer.FrameCallback { stepAnim() }
+        /** Pages are sliding until then (uptime ms): the sun and moon wait. */
+        @Volatile private var quietUntil = 0L
         private var drawnFor: String? = null
         /** The scheme and look last drawn: a scheme change alone waits until home isn't showing. */
         private var drawnDark: Boolean? = null
         private var drawnLook: String? = null
-        private var visible = false
+        /** The time the sun and moon in the picture are placed for. */
+        private var drawnAt = 0L
+        @Volatile private var visible = false
         private var busyFor: String? = null
         @Volatile private var x = 0.5f
         @Volatile private var xStep = 0f
-        private var colours: WallpaperColors? = null
+        @Volatile private var colours: WallpaperColors? = null
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        private val spritePaint = Paint(Paint.FILTER_BITMAP_FLAG)
         private val tick = Runnable { refresh(); schedule() }
         private val onLayout: () -> Unit = { main.post { refresh() } }
+        /** Where he last saw the sun and moon: the time they were placed for, and the look, kept across restarts. */
+        private val seen get() = getSharedPreferences("scene-wallpaper", MODE_PRIVATE)
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
@@ -77,7 +117,7 @@ class SceneWallpaper : WallpaperService() {
             main.removeCallbacks(tick)
             worker.shutdownNow()
             drawer.removeCallbacks(drawFrame)
-            drawer.post { bmp?.recycle(); bmp = null }
+            drawer.post { anim?.let { drop(it) }; anim = null; bmp?.recycle(); bmp = null }
             drawThread.quitSafely()
             engines -= this
             super.onDestroy()
@@ -109,8 +149,13 @@ class SceneWallpaper : WallpaperService() {
         override fun onVisibilityChanged(visible: Boolean) {
             this.visible = visible
             main.removeCallbacks(tick)
-            // hidden: catch up on a scheme change held back while it showed
-            refresh()
+            if (!visible) {
+                // he has seen the sun and moon here: they wait here for him
+                drawnLook?.let { seen.edit().putLong("at", drawnAt).putString("look", it).apply() }
+                drawer.post { anim?.let { endAnim(it) } }
+            }
+            // hidden: catch up on a scheme change held back while it showed; shown: on the sun and moon
+            refresh(showing = visible)
             if (visible) schedule()
         }
 
@@ -118,43 +163,154 @@ class SceneWallpaper : WallpaperService() {
 
         override fun onOffsetsChanged(xOffset: Float, yOffset: Float, xOffsetStep: Float, yOffsetStep: Float, xPixels: Int, yPixels: Int) {
             x = xOffset; xStep = xOffsetStep
+            quietUntil = android.os.SystemClock.uptimeMillis() + 400
             frame()
         }
 
         override fun onComputeColors(): WallpaperColors? = colours
 
-        /** Draws the picture again in the background if what it shows has changed. */
-        fun refresh() {
+        /**
+         * Draws the picture again in the background if what it shows has changed. While hidden,
+         * the sun and moon stay where he last saw them; when home shows again (`showing`) and they
+         * have moved a visible way, they travel to where they are now.
+         */
+        fun refresh(showing: Boolean = false) {
             if (w == 0) return
             val look = current(l) ?: return
             val file = SceneLibrary.get(this@SceneWallpaper, look.scene) ?: return
+            val zone = TimeZone.getDefault()
             val now = System.currentTimeMillis()
-            val sky = look.sky(now, TimeZone.getDefault())
+            val sky = look.sky(now, zone)
             val dark = look.dark(phoneDark(this@SceneWallpaper), sky)
+            val json = look.toJson()
+            // when the sun and moon in the picture were placed for: the drawn picture's, else where he last saw them
+            val was = when {
+                look.hour != null -> null
+                drawnLook == json -> drawnAt
+                seen.getString("look", null) == json -> seen.getLong("at", 0L).takeIf { it > 0 }
+                else -> null
+            }
+            val bodiesAt = if (visible || was == null) now else was
+            val bodies = if (bodiesAt == now) sky else Sky(bodiesAt, zone)
             // the sun and moon are placed to the nearest 1/200 of their path, the phase to 1/100
-            val key = listOf(look.toJson(), dark, w, h, sky.sun?.let { (it * 200).roundToInt() }, sky.moon?.let { (it * 200).roundToInt() },
+            val key = listOf(json, dark, w, h, bodies.sun?.let { (it * 200).roundToInt() }, bodies.moon?.takeIf { !bodies.day }?.let { (it * 200).roundToInt() },
                 (sky.moonPhase * 100).roundToInt(), sky.day).joinToString("|")
             if (key == drawnFor || key == busyFor) return
             // light to dark (sunset, or the phone's theme) is a hard cut: not while home shows
-            if (visible && drawnDark != null && dark != drawnDark && look.toJson() == drawnLook) return
+            if (visible && !showing && drawnDark != null && dark != drawnDark && json == drawnLook) return
+            val from = was?.let { Sky(it, zone) }
+            val travel = visible && from != null && look.blur == 0.0 && file.elements.any { it.name == "sun" || it.name == "moon" } &&
+                (travelled(from.sun, sky.sun) >= 0.02 || travelled(from.moon?.takeIf { !from.day }, sky.moon?.takeIf { !sky.day }) >= 0.02)
             busyFor = key
             worker.execute {
-                val pic = render(file, look, w, h, dark, sky)
-                main.post {
-                    if (busyFor != key) return@post
-                    busyFor = null
-                    val old = bmp
-                    bmp = pic
-                    // after any frame still drawing the old picture
-                    drawer.post { old?.recycle() }
-                    drawnFor = key
-                    drawnDark = dark
-                    drawnLook = look.toJson()
-                    frame()
-                    colours = homeColours(pic, dark, look)
-                    if (Build.VERSION.SDK_INT >= 27) notifyColorsChanged()
+                if (travel) {
+                    val a = renderTravel(file, look, w, h, dark, sky, from!!)
+                    main.post { if (installed(key, dark, json, now)) drawer.post { startAnim(a) } else drop(a) }
+                } else {
+                    val pic = render(file, look, w, h, dark, sky, bodies = bodies)
+                    val c = homeColours(pic, dark, look)
+                    main.post {
+                        if (!installed(key, dark, json, bodiesAt)) { pic.recycle(); return@post }
+                        drawer.post {
+                            anim?.let { choreo.removeFrameCallback(animFrame); drop(it) }; anim = null
+                            val old = bmp
+                            bmp = pic
+                            old?.recycle()
+                            drawNow()
+                        }
+                        report(c)
+                    }
                 }
             }
+        }
+
+        /** The new picture is the latest asked for: notes what it shows. */
+        private fun installed(key: String, dark: Boolean, json: String, at: Long): Boolean {
+            if (busyFor != key) return false
+            busyFor = null
+            drawnFor = key
+            drawnDark = dark
+            drawnLook = json
+            drawnAt = at
+            return true
+        }
+
+        private fun report(c: WallpaperColors?) {
+            colours = c
+            if (Build.VERSION.SDK_INT >= 27) notifyColorsChanged()
+        }
+
+        /** How far along its arc a body travels from `a` to `b` (a body not up rises at 0 or sets at 1). */
+        private fun travelled(a: Double?, b: Double?): Double {
+            if (a == null && b == null) return 0.0
+            val f = a ?: 0.0
+            val t = b ?: 1.0
+            return if (t >= f) t - f else 1 - f + t
+        }
+
+        /** The picture now, in parts, with each body set to travel from where it was at `from`. */
+        private fun renderTravel(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, from: Sky): Anim {
+            val (bw, bh) = size(look, w, h)
+            val p = Painter.paintParts(file, look, bw, bh, dark, sky)
+            val back = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888).apply { setPixels(p.back, 0, bw, 0, 0, bw, bh) }
+            val front = Bitmap.createBitmap(p.front, bw, bh, Bitmap.Config.ARGB_8888)
+            val movers = p.sprites.mapNotNull { s ->
+                val a = s.body.on(from)
+                val b = s.body.on(sky)
+                if (a == null && b == null) return@mapNotNull null
+                Mover(s, Bitmap.createBitmap(s.px, s.size, s.size, Bitmap.Config.ARGB_8888), a ?: 0.0, travelled(a, b), a == null, b == null)
+            }
+            val longest = movers.maxOfOrNull { it.length } ?: 0.0
+            return Anim(back, front, movers, (900 + 2100 * min(1.0, longest / 0.5)).toLong(), dark, look)
+        }
+
+        private fun drop(a: Anim) {
+            a.back.recycle(); a.front.recycle(); a.sprites.forEach { it.bmp.recycle() }
+        }
+
+        /** Swaps the old picture for the travelling one and starts it (draw thread). */
+        private fun startAnim(a: Anim) {
+            this.anim?.let { drop(it) }
+            anim = a
+            bmp?.recycle(); bmp = null
+            a.last = android.os.SystemClock.uptimeMillis()
+            drawNow()
+            choreo.removeFrameCallback(animFrame)
+            choreo.postFrameCallback(animFrame)
+        }
+
+        /** One frame of the journey; time stands still while pages slide (draw thread). */
+        private fun stepAnim() {
+            val a = anim ?: return
+            val now = android.os.SystemClock.uptimeMillis()
+            val still = now < quietUntil
+            if (!still) a.t += (now - a.last).coerceAtMost(50)
+            a.last = now
+            if (a.t >= a.dur || !visible) { endAnim(a); return }
+            if (!still) drawNow()
+            choreo.postFrameCallback(animFrame)
+        }
+
+        /** Arrived: the bodies and the front go into the back, which is the picture from now on (draw thread). */
+        private fun endAnim(a: Anim) {
+            choreo.removeFrameCallback(animFrame)
+            val c = Canvas(a.back)
+            for (m in a.sprites) if (!m.sets) drawSprite(c, m, m.at(1f), 1f, 0f, 0f, 1f)
+            c.drawBitmap(a.front, 0f, 0f, null)
+            a.front.recycle(); a.sprites.forEach { it.bmp.recycle() }
+            anim = null
+            bmp = a.back
+            drawNow()
+            val colours = homeColours(a.back, a.dark, a.look)
+            main.post { report(colours) }
+        }
+
+        /** A body's sprite at `at` on its arc, the picture's (left, top) at the canvas's origin, scaled by k. */
+        private fun drawSprite(c: Canvas, m: Mover, at: Double, alpha: Float, left: Float, top: Float, k: Float) {
+            val (x, y) = m.s.body.at(at)
+            val half = m.s.size / 2f
+            spritePaint.alpha = (alpha * 255).roundToInt()
+            c.drawBitmap(m.bmp, null, RectF((x - half - left) * k, (y - half - top) * k, (x + half - left) * k, (y + half - top) * k), spritePaint)
         }
 
         /** Asks for a frame at the current offset; only the latest asked for is drawn. */
@@ -165,12 +321,20 @@ class SceneWallpaper : WallpaperService() {
 
         /** Where the screen's window sits on the picture, and draws it there (draw thread only). */
         private fun drawNow() {
-            val b = bmp ?: return
+            val a = anim
+            val b = a?.back ?: bmp ?: return
             if (b.isRecycled || w == 0) return
             val holder = surfaceHolder
             val c: Canvas = try { holder.lockHardwareCanvas() } catch (_: Exception) { null } ?: return
             try {
-                c.drawBitmap(b, window(b, l.layout.pref("wallpaperScroll", true)), RectF(0f, 0f, w.toFloat(), h.toFloat()), paint)
+                val r = window(b, l.layout.pref("wallpaperScroll", true))
+                val dst = RectF(0f, 0f, w.toFloat(), h.toFloat())
+                c.drawBitmap(b, r, dst, paint)
+                if (a != null) {
+                    val p = a.progress()
+                    for (m in a.sprites) drawSprite(c, m, m.at(p), m.alpha(p), r.left.toFloat(), r.top.toFloat(), w.toFloat() / r.width())
+                    c.drawBitmap(a.front, r, dst, paint)
+                }
             } finally {
                 holder.unlockCanvasAndPost(c)
             }
@@ -227,14 +391,18 @@ class SceneWallpaper : WallpaperService() {
          * at up to about 3.5 million pixels and scaled up when shown (scenes are soft, and the
          * grain hides the scaling).
          */
-        fun render(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, budget: Double = 3.5e6): Bitmap {
+        fun render(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, budget: Double = 3.5e6, bodies: Sky = sky): Bitmap {
+            val (bw, bh) = size(look, w, h, budget)
+            val px = Painter.paint(file, look, bw, bh, dark, sky, bodies)
+            return Bitmap.createBitmap(px, bw, bh, Bitmap.Config.ARGB_8888)
+        }
+
+        /** The picture's size in pixels for a w × h screen. */
+        fun size(look: Look, w: Int, h: Int, budget: Double = 3.5e6): Pair<Int, Int> {
             val pw = w * Painter.SCREENS * look.zoom
             val ph = h * look.zoom
             val s = minOf(1.0, sqrt(budget / (pw * ph)))
-            val bw = (pw * s).roundToInt()
-            val bh = (ph * s).roundToInt()
-            val px = Painter.paint(file, look, bw, bh, dark, sky)
-            return Bitmap.createBitmap(px, bw, bh, Bitmap.Config.ARGB_8888)
+            return (pw * s).roundToInt() to (ph * s).roundToInt()
         }
     }
 }
