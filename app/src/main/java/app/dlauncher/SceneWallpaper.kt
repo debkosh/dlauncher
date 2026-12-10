@@ -42,17 +42,25 @@ class SceneWallpaper : WallpaperService() {
         private val l get() = application as Launcher
         private val main = Handler(Looper.getMainLooper())
         private val worker = Executors.newSingleThreadExecutor()
-        private var w = 0
-        private var h = 0
-        private var bmp: Bitmap? = null
+        /**
+         * Frames are drawn here, not on the main thread: home shares that thread, and posting a
+         * frame waits for a free buffer (about a frame long), which stalled home's page slide.
+         * Only the latest offset is drawn; older ones still queued are dropped.
+         */
+        private val drawThread = android.os.HandlerThread("wallpaper-frames").apply { start() }
+        private val drawer = Handler(drawThread.looper)
+        private val drawFrame = Runnable { drawNow() }
+        @Volatile private var w = 0
+        @Volatile private var h = 0
+        @Volatile private var bmp: Bitmap? = null
         private var drawnFor: String? = null
         /** The scheme and look last drawn: a scheme change alone waits until home isn't showing. */
         private var drawnDark: Boolean? = null
         private var drawnLook: String? = null
         private var visible = false
         private var busyFor: String? = null
-        private var x = 0.5f
-        private var xStep = 0f
+        @Volatile private var x = 0.5f
+        @Volatile private var xStep = 0f
         private var colours: WallpaperColors? = null
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
         private val tick = Runnable { refresh(); schedule() }
@@ -68,6 +76,9 @@ class SceneWallpaper : WallpaperService() {
             l.layout.removeOnChange(onLayout)
             main.removeCallbacks(tick)
             worker.shutdownNow()
+            drawer.removeCallbacks(drawFrame)
+            drawer.post { bmp?.recycle(); bmp = null }
+            drawThread.quitSafely()
             engines -= this
             super.onDestroy()
         }
@@ -79,7 +90,21 @@ class SceneWallpaper : WallpaperService() {
             frame()
         }
 
-        override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) = frame()
+        /** Android wants the frame on the surface before this returns. */
+        override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) = onDrawThread { drawNow() }
+
+        /** No frame may touch the surface once it is gone. */
+        override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            drawer.removeCallbacks(drawFrame)
+            onDrawThread {}
+            super.onSurfaceDestroyed(holder)
+        }
+
+        /** Runs [f] on the draw thread and waits for it (briefly), so it follows any frame in flight. */
+        private fun onDrawThread(f: () -> Unit) {
+            val done = java.util.concurrent.CountDownLatch(1)
+            if (drawer.post { try { f() } finally { done.countDown() } }) done.await(500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        }
 
         override fun onVisibilityChanged(visible: Boolean) {
             this.visible = visible
@@ -118,8 +143,10 @@ class SceneWallpaper : WallpaperService() {
                 main.post {
                     if (busyFor != key) return@post
                     busyFor = null
-                    bmp?.recycle()
+                    val old = bmp
                     bmp = pic
+                    // after any frame still drawing the old picture
+                    drawer.post { old?.recycle() }
                     drawnFor = key
                     drawnDark = dark
                     drawnLook = look.toJson()
@@ -130,11 +157,18 @@ class SceneWallpaper : WallpaperService() {
             }
         }
 
-        /** Where the screen's window sits on the picture, and draws it there. */
+        /** Asks for a frame at the current offset; only the latest asked for is drawn. */
         private fun frame() {
+            drawer.removeCallbacks(drawFrame)
+            drawer.post(drawFrame)
+        }
+
+        /** Where the screen's window sits on the picture, and draws it there (draw thread only). */
+        private fun drawNow() {
             val b = bmp ?: return
+            if (b.isRecycled || w == 0) return
             val holder = surfaceHolder
-            val c: Canvas = try { holder.lockCanvas() } catch (_: Exception) { null } ?: return
+            val c: Canvas = try { holder.lockHardwareCanvas() } catch (_: Exception) { null } ?: return
             try {
                 c.drawBitmap(b, window(b, l.layout.pref("wallpaperScroll", true)), RectF(0f, 0f, w.toFloat(), h.toFloat()), paint)
             } finally {
