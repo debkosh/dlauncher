@@ -89,6 +89,7 @@ Every scene is drawn three screens wide, so pages can slide over it.
 - **Moon:** its phase counts synodic months (29.53 days) from a known new moon. It crosses the
   sky about phase × 24.8 hours after the sun, so a full moon is up at midnight and a thin crescent
   near sunset. The lit part is cut by the terminator: waxing is lit on the right, waning on the left.
+  It shows only while the sun is down: a pale moon by day, beside the sun, reads as a second sun.
 - **Day and night:** `when="day"` while the sun is up. The scheme **By the sun** is light by day
   and dark by night.
 

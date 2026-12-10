@@ -181,7 +181,8 @@ class SceneFile(val id: String, text: String) {
 
         /** The sun or moon on its arc: rising at `low` on the left, highest (`high`) at the middle of `x`. */
         fun body(e: Node, moon: Boolean) {
-            val at = (if (moon) sky.moon else sky.sun) ?: return
+            // the moon only while the sun is down: by day, a pale moon beside the sun reads as a second sun
+            val at = (if (moon) sky.moon?.takeIf { !sky.day } else sky.sun) ?: return
             val x0 = e.n("from", 30.0)
             val x1 = e.n("to", 70.0)
             val x = ((x0 + (x1 - x0) * at) / 100 * w).toFloat()
