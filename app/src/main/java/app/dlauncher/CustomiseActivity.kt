@@ -79,7 +79,14 @@ class CustomiseActivity : Activity() {
         root.addView(preview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (sh * 0.36f).toInt()))
         strip = Strip(this)
         root.addView(strip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(64)).apply { topMargin = k.px(8) })
-        root.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(sheet()) },
+        // once the sheet scrolls, a line marks where it goes under the preview, so a half-hidden row never looks covered
+        val edge = View(this).apply { setBackgroundColor(p.variant); alpha = 0.35f; visibility = View.INVISIBLE }
+        root.addView(edge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(1)).apply { topMargin = k.px(8) })
+        root.addView(ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            setOnScrollChangeListener { _, _, y, _, _ -> edge.visibility = if (y > 0) View.VISIBLE else View.INVISIBLE }
+            addView(sheet())
+        },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(k.filledButton("Set wallpaper") { set() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(48)).apply {
             setMargins(k.px(16), k.px(8), k.px(16), k.px(12))
@@ -152,11 +159,15 @@ class CustomiseActivity : Activity() {
         val more = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         val chevron = k.glyph(R.drawable.ic_chevron, p.variant).apply { rotation = 90f }
         val what = listOfNotNull("Sun and moon".takeIf { file.usesTime }, "${file.name}'s own choices".takeIf { file.options.isNotEmpty() }, "dim and blur")
-        col.addView(k.row(null, "More", { what.joinToString(", ").replaceFirstChar { it.uppercase() } }, chevron) {
+        // the summary says what is inside only while it is closed
+        lateinit var moreRow: Row
+        moreRow = k.row(null, "More", { if (more.visibility == View.VISIBLE) null else what.joinToString(", ").replaceFirstChar { it.uppercase() } }, chevron) {
             val open = more.visibility != View.VISIBLE
             more.visibility = if (open) View.VISIBLE else View.GONE
+            moreRow.update()
             chevron.animate().rotation(if (open) 270f else 90f).setDuration(200).start()
-        })
+        }
+        col.addView(moreRow)
         col.addView(more)
         moreSheet(more)
         col.addView(k.text("Drag the picture to choose where home sits; pinch to zoom.", 13f, p.variant).apply { setPadding(k.px(56), k.px(12), k.px(16), 0) })
