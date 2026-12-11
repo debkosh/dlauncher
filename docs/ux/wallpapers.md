@@ -32,10 +32,12 @@ sketches; the real ones are scene files, drawn by code.
 |---|---|---|
 | Ranges | Mountain ranges fading into haze, a sun by day, the moon and stars by night | Ranges 3 to 6; Stars none, a few, many |
 | Hills | Soft rolling hills under a wide sky, sun or moon | Hills 2 to 5 |
-| Forest | Pine woods on ridges, one behind another, in mist; greens by default | Ridges 3 to 6 |
-| Meadow | Green rolling meadows with a few round trees; greens by default | Hills 2 to 4 |
+| Forest | Pine woods on ridges, one behind another, in mist, sun or moon; greens by default | Ridges 3 to 6 |
+| Meadow | Green rolling meadows with a few round trees, sun or moon; greens by default | Hills 2 to 4 |
 | Dunes | Long dunes, one behind another, sun or moon | Dunes 3 to 6 |
 | Sea | A far horizon and swells coming in, sun or moon | Swells 3 to 8 |
+
+Every landscape has the sun and moon; the three abstract scenes have no sky to put them in.
 | Aura | Soft glows of the palette drifting into each other, with film grain | none |
 | Contours | A topographic map: faint level lines over a soft wash | Lines few, some, many |
 | Shapes | Quiet Bauhaus shapes over the three pages, with room to breathe | none |
