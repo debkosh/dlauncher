@@ -364,12 +364,16 @@ class CustomiseActivity : Activity() {
             shown[i] = pal[i].rgb
         }
         editing?.let { s ->
+            // OKLab, for the nearest swatch to his colour
+            fun lab(c: Int) = Gulal.lch(c).let { (l, ch, h) -> doubleArrayOf(l, ch * Math.cos(Math.toRadians(h)), ch * Math.sin(Math.toRadians(h))) }
+            val now = lab(pal[s].rgb)
+            val nearest = swatchViews.minByOrNull { (_, hex) -> lab(Gulal.parse(hex)).zip(now).sumOf { (a, b) -> (a - b) * (a - b) } }?.second
             for ((v, hex) in swatchViews) {
                 val t = Painter.tones(file, look.copy(colours = look.colours + (s to hex)), dark, sky)[s]
                 v.background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, shows(t, Gulal.parse(hex))).apply {
                     cornerRadius = 6 * k.d
-                    // his current colour is ringed
-                    if (look.colours[s] == hex) setStroke(k.px(3), p.onSurface)
+                    // his current colour is ringed, or the nearest to it when it isn't one of these
+                    if (hex == nearest) setStroke(k.px(3), p.onSurface)
                 }
             }
         }
@@ -425,18 +429,22 @@ class CustomiseActivity : Activity() {
         }
 
         override fun onDraw(c: Canvas) {
-            // the colours the scene uses, as this palette would make them
-            val all = look.copy(seed = seeds[i], colours = emptyMap()).palette(dark()).second
-            val pal = file.colours.map { all[it.slot] }
+            // the colours the scene uses, as this palette would paint them, lightest at the top
+            val mine = look.copy(seed = seeds[i], colours = emptyMap())
+            val all = mine.palette(dark()).second
+            val tones = Painter.tones(file, mine, dark(), sky())
+            val pal = file.colours.map { tones[it.slot] ?: listOf(all[it.slot].rgb) }
             val on = look.seed == seeds[i] && look.colours.isEmpty()
             val inset = if (on) 4 * k.d else 0f
             r.set(inset, inset, width - inset, height - inset)
             clip.reset(); clip.addRoundRect(r, 12 * k.d - inset, 12 * k.d - inset, Path.Direction.CW)
             c.save(); c.clipPath(clip)
             val w = r.width() / pal.size
-            pal.forEachIndexed { j, col ->
-                fill.color = 0xff000000.toInt() or col.rgb
-                c.drawRect(r.left + j * w, r.top, r.left + (j + 1) * w + 1, r.bottom, fill)
+            pal.forEachIndexed { j, t ->
+                val x = r.left + j * w
+                val cs = (if (t.size == 1) t + t else t).map { it or 0xff000000.toInt() }.toIntArray()
+                fill.shader = android.graphics.LinearGradient(0f, r.top, 0f, r.bottom, cs, null, android.graphics.Shader.TileMode.CLAMP)
+                c.drawRect(x, r.top, x + w + 1, r.bottom, fill)
             }
             c.restore()
             if (on) c.drawRoundRect(1.25f * k.d, 1.25f * k.d, width - 1.25f * k.d, height - 1.25f * k.d, 13 * k.d, 13 * k.d, ring)

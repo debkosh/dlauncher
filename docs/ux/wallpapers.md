@@ -120,10 +120,10 @@ outlined. Below, a sheet built from what the scene declares. The first view is s
     moon that isn't up doesn't count. The swatches show the same: what each would become there.
   - Every scene starts with its own designed colours.
   - Tapping a chip rings it and opens swatches under the chips: twelve hues round the wheel in four
-    strengths, soft to vivid (gulal's OKLCH, lightness 0.64). Tapping one sets that colour exactly; his current one is ringed.
+    strengths, soft to vivid (gulal's OKLCH, lightness 0.64). Tapping one sets that colour exactly; his current one is ringed, or the nearest to it.
     Tapping the chip again closes them. **Reset** puts the scene's own colour back in that slot.
   - **Or try a ready-made palette:** **Calm** or **Radiant**, then six palettes to tap, two rows of
-    three, each showing the scene's colours from it side by side; his is ringed. Tapping one, Calm
+    three, each showing the scene's colours from it side by side in their painted tones, as the chips; his is ringed. Tapping one, Calm
     or Radiant, or **Shuffle for more** (six new palettes, the first taken) replaces all the colours;
     he can change any of them after. Each palette is a seed, so it brings its own shapes too.
     The six never repeat: each one's main colour (the scene's first) sits at least 30° round the
