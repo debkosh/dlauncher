@@ -218,7 +218,7 @@ class ScenesTest {
         assertEquals(l, Look.parse(l.toJson()))
         val pal = l.copy(colours = mapOf(2 to "#3f6b4a")).palette(false).second
         assertEquals("#3f6b4a", pal[2].hex)
-        assertTrue(pal.all { it.vivid })
+        assertTrue(pal.all { it.kDark == 0.6 && it.kLight == 0.6 })
         assertEquals(Look("x", "look1"), Look.parse(Look("x", "look1").toJson()))
     }
 

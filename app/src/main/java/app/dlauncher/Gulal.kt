@@ -11,7 +11,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The part of gulal (debkosh/gulal v0.7.0) dlauncher needs: an environment of seed, scheme,
+ * The part of gulal (debkosh/gulal v0.8.0) dlauncher needs: an environment of seed, scheme,
  * background, accent, contrast, text and inks; fromText(); fluent(n); scene(n, picks); hue(h); a colour's
  * shade() and mix() for scenes; the seeded stream; and the OKLCH maths. Held to gulal's shared vectors by GulalTest, so a palette made here has
  * the same hex strings as gulal on the web. Hue bands and avoid lists are left out.
@@ -126,16 +126,17 @@ class Gulal(
      * first; the rest are made in harmony with them. With no picks, fluent(n). With `shuffle`,
      * two draws give the picks new companions, still in harmony.
      */
-    fun scene(n: Int, picks: List<Any> = emptyList(), shuffle: Boolean = false, radiant: Boolean = false): List<Colour> {
+    fun scene(n: Int, picks: List<Any> = emptyList(), shuffle: Boolean = false, radiant: Boolean = false, soft: Boolean = false): List<Colour> {
         require(n >= 1 && picks.size <= 2) { "gulal: scene($n, $picks)" }
+        require(!(radiant && soft)) { "gulal: a scene is radiant or soft, not both" }
         if (radiant) return radiant(n, picks, shuffle)
-        if (picks.isEmpty()) return fluent(n)
+        if (picks.isEmpty()) return if (soft) softNoPicks(n) else fluent(n)
         val u1 = if (shuffle) draw() else 0.0
         val u2 = if (shuffle) draw() else 0.0
         val ps = picks.map { p ->
             if (p is String) parse(p).let { c -> lch(c).let { Colour(it[2], it[1], null, fixed = c) } } else hue((p as Number).toDouble())
         }
-        if (n <= ps.size) return ps.take(n)
+        if (n <= ps.size) return ps.take(n).onEach { if (soft) it.softShade() }
         var sum = 0.0
         for (p in ps) sum += p.chroma
         val c = sum / ps.size
@@ -153,9 +154,27 @@ class Gulal(
             val h = if (between) {
                 if (shuffle) a + d * (j + 1) / (n - 1) + (u1 - 0.5) * (d / (n - 1)) else a + d * (j + 1) / (n - 1)
             } else if (j % 2 == 0) b + m * s else a - m * s
-            out += Colour(wrap(h), c, if (page != null) null else 0.6)
+            var hh = wrap(h)
+            if (soft && hh > 75 && hh < 125) hh = if (hh < 100) 75.0 else 125.0
+            out += if (soft) Colour(hh, 0.07, 0.78) else Colour(hh, c, if (page != null) null else 0.6)
         }
+        if (soft) out.forEach { it.softShade() }
         return out
+    }
+
+    /**
+     * scene's soft palette with no picks (gulal 0.8, §3.9): fluent's even steps over the wheel
+     * less the muddy olive band (75 to 125), at chroma 0.07 and fill lightness 0.78.
+     */
+    private fun softNoPicks(n: Int): List<Colour> {
+        val start = draw() * 360
+        val arc = min(360.0, 22.0 * n)
+        val step = if (arc >= 360) 360.0 / n else if (n > 1) arc / (n - 1) else 0.0
+        return List(n) { i ->
+            // along [0, 75) and [125, 360): 310 degrees of wheel
+            val x = wrap(start + i * step) / 360 * 310
+            Colour(if (x < 75) x else x + 50, 0.07, 0.78).apply { softShade() }
+        }
     }
 
     /**
@@ -186,7 +205,7 @@ class Gulal(
                 out += Colour(h, 0.24, l)
             }
         }
-        out.forEach { it.vivid = true }
+        out.forEach { it.kDark = 0.6; it.kLight = 0.6 }
         return out
     }
 
@@ -214,8 +233,11 @@ class Gulal(
         /** The solid fill, as 0xRRGGBB (§5.9); a colour pick's is the pick itself. */
         val rgb: Int by lazy { fixed ?: solid() }
 
-        /** A radiant scene's colour: shade keeps more of its chroma. */
-        var vivid = false
+        /** shade's chroma cap, min(kDark × L, kLight × (1 − L)) (§5.12): 0.6 both radiant, 0.2 dark soft. */
+        var kDark = 0.35
+        var kLight = 0.35
+
+        internal fun softShade() { kDark = 0.2; kLight = 0.35 }
         val hex: String get() = hexOf(rgb)
         val css: String
             get() {
@@ -230,7 +252,7 @@ class Gulal(
         fun shade(steps: Double, from: Int = pageRgb, up: Boolean = false): Int {
             val ref = lch(from)[0]
             val L = soft(ref + (if (up) 1 else -1) * steps * 0.06)
-            val C = min(chroma, (if (vivid) 0.6 else 0.35) * min(L, 1 - L))
+            val C = min(chroma, min(kDark * L, kLight * (1 - L)))
             return oklch(L, C, hue)
         }
 

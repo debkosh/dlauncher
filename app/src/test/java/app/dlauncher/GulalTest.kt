@@ -37,11 +37,11 @@ class GulalTest {
                 if (bands && call["call"] != "shade" && call["call"] != "scene" && call["call"] != "sceneShade") continue
                 when (call["call"]) {
                     "scene" -> {
-                        val at = (call["replay"] as String?)?.substringAfter(";at=")?.toInt() ?: 0
+                        val at = (call["replay"] as String?)?.substringAfter(";at=")?.toInt() ?: next
                         val o = args[1] as Map<*, *>
                         val picks = (o["picks"] as List<*>?).orEmpty().map { it!! }
                                 val env = envOf(e, at)
-                        val p = env.scene((args[0] as Double).toInt(), picks, o["shuffle"] == true, o["radiant"] == true)
+                        val p = env.scene((args[0] as Double).toInt(), picks, o["shuffle"] == true, o["radiant"] == true, o["soft"] == true)
                         next = env.at
                         assertEquals("$e scene $args hex", call["hex"], p.map { it.hex })
                         assertEquals("$e scene $args css", call["css"], p.map { it.css })
@@ -52,7 +52,7 @@ class GulalTest {
                         val o = args[1] as Map<*, *>
                         val picks = (o["picks"] as List<*>?).orEmpty().map { it!! }
                         val env = envOf(e, next)
-                        val c = env.scene((args[0] as Double).toInt(), picks, o["shuffle"] == true, o["radiant"] == true)[(args[2] as Double).toInt()]
+                        val c = env.scene((args[0] as Double).toInt(), picks, o["shuffle"] == true, o["radiant"] == true, o["soft"] == true)[(args[2] as Double).toInt()]
                         val so = args[4] as Map<*, *>
                         val out = Gulal.hexOf(c.shade(args[3] as Double, (so["from"] as String?)?.let { Gulal.parse(it) } ?: env.pageRgb, so["up"] == true))
                         assertEquals("$e sceneShade $args", call["out"], out)

@@ -200,7 +200,7 @@ It syncs with his other settings.
 
 ## Built from gulal
 
-- `Gulal.kt` ports what dlauncher needs of gulal v0.7.0:
+- `Gulal.kt` ports what dlauncher needs of gulal v0.8.0:
   - the `env`;
   - `fromText`, `fluent(n)`, `scene(n, { picks, shuffle, radiant })` and `hue(h)` (Look uses `fluent`, the radiant `scene`, and one-pick `scene` to make his hex colours);
   - a colour's `shade(steps, from, up)`;
