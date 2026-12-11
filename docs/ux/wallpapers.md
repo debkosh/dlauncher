@@ -132,7 +132,7 @@ outlined. Below, a sheet built from what the scene declares. The first view is s
     `scene(5, { radiant: true })`: hues round the whole wheel, neighbours contrasting, much
     stronger, and its shades keep their strength. In a radiant look his own colours keep their
     strength too. Night stays dark either way.
-  - **<Scene>'s colours**, shown only when they differ, puts all the scene's own colours back.
+  - **<Scene> colours** (as "Hills colours": no possessive on scene names), shown only when they differ, puts all the scene's own colours back.
 - **Light or dark:**
   - **Auto** (the default) follows the phone's dark theme;
   - **Light** and **Dark** stay put;

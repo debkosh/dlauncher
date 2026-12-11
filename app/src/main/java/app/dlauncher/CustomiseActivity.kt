@@ -177,7 +177,7 @@ class CustomiseActivity : Activity() {
             }
         })
         col.addView(swatches())
-        val sceneColours = k.textButton("${file.name}'s colours") { editing = null; update(look.copy(colours = Look.of(file, look.seed).colours)) }
+        val sceneColours = k.textButton("${file.name} colours") { editing = null; update(look.copy(colours = Look.of(file, look.seed).colours)) }
         refresh += { sceneColours.visibility = if (look.colours != Look.of(file, look.seed).colours) View.VISIBLE else View.GONE }
         col.addView(k.text("Or try a ready-made palette:", 13f, p.variant).apply { setPadding(k.px(56), k.px(16), k.px(16), k.px(8)) })
         col.addView(LinearLayout(this).apply {
@@ -220,7 +220,7 @@ class CustomiseActivity : Activity() {
         // the rest waits under More, closed, so the first view stays short
         val more = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         val chevron = k.glyph(R.drawable.ic_chevron, p.variant).apply { rotation = 90f }
-        val what = listOfNotNull("${file.name}'s own choices".takeIf { file.options.isNotEmpty() }, "dim and blur")
+        val what = listOfNotNull("${file.name} options".takeIf { file.options.isNotEmpty() }, "dim and blur")
         // the summary says what is inside only while it is closed
         lateinit var moreRow: Row
         moreRow = k.row(null, "More", { if (more.visibility == View.VISIBLE) null else what.joinToString(", ") }, chevron) {
