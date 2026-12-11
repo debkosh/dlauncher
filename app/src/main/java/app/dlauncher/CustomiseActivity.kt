@@ -421,6 +421,7 @@ class CustomiseActivity : Activity() {
     private inner class Tile(c: Context, private val i: Int) : View(c) {
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f * k.d; color = p.onSurface }
+        private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1 * k.d; color = p.outlineVariant }
         private val clip = Path()
         private val r = RectF()
 
@@ -448,6 +449,9 @@ class CustomiseActivity : Activity() {
                 c.drawRect(x, r.top, x + w + 1, r.bottom, fill)
             }
             c.restore()
+            // a hairline, so a near-white tone (a pale moon) doesn't vanish into the page
+            c.drawRoundRect(r.left + edge.strokeWidth / 2, r.top + edge.strokeWidth / 2, r.right - edge.strokeWidth / 2, r.bottom - edge.strokeWidth / 2,
+                12 * k.d - inset, 12 * k.d - inset, edge)
             if (on) c.drawRoundRect(1.25f * k.d, 1.25f * k.d, width - 1.25f * k.d, height - 1.25f * k.d, 13 * k.d, 13 * k.d, ring)
             contentDescription = if (on) "Palette ${i + 1}, chosen" else "Palette ${i + 1}"
         }
