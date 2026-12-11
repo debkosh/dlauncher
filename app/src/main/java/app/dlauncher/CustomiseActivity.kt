@@ -209,8 +209,12 @@ class CustomiseActivity : Activity() {
             addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
             addView(sceneColours)
         })
-        col.addView(k.row(null, "Light or dark", null, Segmented(k, listOf("auto", "light", "dark", "daynight"), look.scheme, widthDp = 72,
-            label = { when (it) { "auto" -> "Auto"; "light" -> "Light"; "dark" -> "Dark"; else -> "By the sun" } }) { update(look.copy(scheme = it)) }))
+        col.addView(k.header("Light or dark"))
+        col.addView(LinearLayout(this).apply {
+            setPadding(k.px(56), 0, k.px(16), k.px(8))
+            addView(Segmented(k, listOf("auto", "light", "dark", "daynight"), look.scheme, widthDp = 64,
+                label = { when (it) { "auto" -> "Auto"; "light" -> "Light"; "dark" -> "Dark"; else -> "By the sun" } }) { update(look.copy(scheme = it)) })
+        })
         col.addView(k.text("Auto follows the phone's dark theme; By the sun is light while the sun is up.", 13f, p.variant).apply { setPadding(k.px(56), 0, k.px(16), k.px(8)) })
         sunAndMoon(col)
         // the rest waits under More, closed, so the first view stays short
