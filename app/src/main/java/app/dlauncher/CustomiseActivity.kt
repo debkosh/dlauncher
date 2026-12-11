@@ -353,15 +353,20 @@ class CustomiseActivity : Activity() {
     private fun set() {
         l.layout.setPref("wallpaperLook", look.toJson())
         SceneWallpaper.remember(l, look)
-        if (!SceneWallpaper.isCurrent(this)) {
-            try {
-                startActivity(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
-                    .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, SceneWallpaper.component(this)))
-            } catch (_: Exception) {
-                startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
-            }
+        if (SceneWallpaper.isCurrent(this)) { finish(); return }
+        // Android's own preview confirms it; Back there returns here, still editing
+        try {
+            startActivityForResult(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, SceneWallpaper.component(this)), CONFIRM)
+        } catch (_: Exception) {
+            startActivityForResult(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER), CONFIRM)
         }
-        finish()
+    }
+
+    @Deprecated("Activity result API needs AndroidX; this app uses none")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == CONFIRM && SceneWallpaper.isCurrent(this)) finish()
     }
 
     /** One of the six palettes: the scene's colours from it side by side, ringed while it is his. */
@@ -511,6 +516,7 @@ class CustomiseActivity : Activity() {
 
     companion object {
         const val SCENE = "scene"
+        private const val CONFIRM = 1
     }
 }
 
