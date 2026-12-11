@@ -111,27 +111,30 @@ Home's Wallpaper button opens this page.
 At the top, his home on the scene, with faint icons; under it, the whole picture with home's window
 outlined. Below, a sheet built from what the scene declares. The first view is short:
 
-- **Colours:** five chips of the palette, and **Shuffle**.
-  - Tapping a chip keeps it: ringed, in its own slot (nothing moves under his finger). Up to two are
-    kept; with two kept, tapping a third lets go of the older one. Tapping a kept one lets it go.
-  - gulal's `scene` makes the other slots in harmony with the kept ones; slots that change fade in
-    over 150 ms.
-  - A scene's own picks start out kept and ringed, like his.
-  - **Shuffle** never touches kept colours. It gives new shapes, and new colours in the other
-    slots: with colours kept, new companions still in harmony with them (gulal's
-    `scene(5, { picks, shuffle: true })`, drawn from the look's seed).
-  - **Scene colours**, a text button shown only when his kept colours differ from the scene's own,
-    goes back to them.
-  - One line under the chips: "Tap a colour to keep it" until he has kept one once, then "Kept
-    colours stay when you shuffle".
-- **Hue:** with nothing kept, it leans the whole palette (gulal's accent); with one or two kept, it
-  turns the first kept colour around the wheel.
+- **Colours:** six palettes to tap, two rows of three, each showing its five colours side by
+  side; his is ringed. Each palette is a seed, so it brings its own shapes too.
+  - **Shuffle for more** brings six new palettes and takes the first. Kept colours stay in all six.
 - **Light or dark:**
   - **Auto** (the default) follows the phone's dark theme;
   - **Light** and **Dark** stay put;
   - **By the sun** is light while the sun is up.
 
 **More**, closed by default, opens in place:
+- **Fine-tune colours:** five chips of the palette.
+  - Tapping a chip keeps it: ringed, in its own slot (nothing moves under his finger). Up to two are
+    kept; with two kept, tapping a third lets go of the older one. Tapping a kept one lets it go.
+  - gulal's `scene` makes the other slots in harmony with the kept ones; slots that change fade in
+    over 150 ms.
+  - A scene's own picks start out kept and ringed, like his.
+  - A new palette never touches kept colours. It gives new shapes, and new colours in the other
+    slots: with colours kept, new companions still in harmony with them (gulal's
+    `scene(5, { picks, shuffle: true })`, drawn from the palette's seed).
+  - **Scene colours**, a text button shown only when his kept colours differ from the scene's own,
+    goes back to them.
+  - One line under the chips: "Tap a colour to keep it" until he has kept one once, then "Kept
+    colours stay when you shuffle".
+  - **Hue:** with nothing kept, it leans the whole palette (gulal's accent); with one or two kept, it
+    turns the first kept colour around the wheel.
 - **Sun and moon** (scenes that have them): **Follows the time of day**, on by default. Off, a slider
   holds the sun and moon at one hour.
 - The scene's own options.

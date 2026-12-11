@@ -44,6 +44,8 @@ class CustomiseActivity : Activity() {
     private lateinit var preview: Preview
     private lateinit var strip: Strip
     private val chips = ArrayList<View>()
+    private val tiles = ArrayList<View>()
+    private val seeds = Array(6) { "" }
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private var asked = 0
@@ -74,6 +76,7 @@ class CustomiseActivity : Activity() {
             @Suppress("DEPRECATION") v.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
             insets
         }
+        initSeeds()
         root.addView(bar(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(56)))
         preview = Preview(this)
         root.addView(preview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (sh * 0.36f).toInt()))
@@ -92,6 +95,11 @@ class CustomiseActivity : Activity() {
             setMargins(k.px(16), k.px(8), k.px(16), k.px(12))
         })
         changed()
+    }
+
+    private fun initSeeds() {
+        seeds[0] = look.seed
+        for (i in 1 until seeds.size) seeds[i] = newSeed()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -122,6 +130,49 @@ class CustomiseActivity : Activity() {
     private fun sheet(): View {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, k.px(8), 0, k.px(8)) }
         col.addView(k.header("Colours"))
+        // six palettes to tap, each a seed (its shapes too); Shuffle brings six more and takes the first
+        repeat(2) { r ->
+            col.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(k.px(56), 0, k.px(16), k.px(8))
+                repeat(3) { c ->
+                    val t = Tile(context, r * 3 + c)
+                    tiles += t
+                    addView(t, LinearLayout.LayoutParams(0, k.px(44), 1f).apply { if (c < 2) marginEnd = k.px(8) })
+                }
+            })
+        }
+        col.addView(LinearLayout(this).apply {
+            setPadding(k.px(44), 0, 0, 0)
+            addView(k.textButton("Shuffle for more") {
+                for (i in seeds.indices) seeds[i] = newSeed()
+                update(look.copy(seed = seeds[0]))
+            })
+        })
+        col.addView(k.row(null, "Light or dark", null, Segmented(k, listOf("auto", "light", "dark", "daynight"), look.scheme, widthDp = 72,
+            label = { when (it) { "auto" -> "Auto"; "light" -> "Light"; "dark" -> "Dark"; else -> "By the sun" } }) { update(look.copy(scheme = it)) }))
+        col.addView(k.text("Auto follows the phone's dark theme; By the sun is light while the sun is up.", 13f, p.variant).apply { setPadding(k.px(56), 0, k.px(16), k.px(8)) })
+        // the rest waits under More, closed, so the first view stays short
+        val more = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val chevron = k.glyph(R.drawable.ic_chevron, p.variant).apply { rotation = 90f }
+        val what = listOfNotNull("Fine-tune colours", "sun and moon".takeIf { file.usesTime }, "${file.name}'s own choices".takeIf { file.options.isNotEmpty() }, "dim and blur")
+        // the summary says what is inside only while it is closed
+        lateinit var moreRow: Row
+        moreRow = k.row(null, "More", { if (more.visibility == View.VISIBLE) null else what.joinToString(", ") }, chevron) {
+            val open = more.visibility != View.VISIBLE
+            more.visibility = if (open) View.VISIBLE else View.GONE
+            moreRow.update()
+            chevron.animate().rotation(if (open) 270f else 90f).setDuration(200).start()
+        }
+        col.addView(moreRow)
+        col.addView(more)
+        moreSheet(more)
+        col.addView(k.text("Drag the picture to choose where home sits; pinch to zoom.", 13f, p.variant).apply { setPadding(k.px(56), k.px(12), k.px(16), 0) })
+        return col
+    }
+
+    private fun moreSheet(col: LinearLayout) {
+        col.addView(k.header("Fine-tune colours"))
         col.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(k.px(56), 0, k.px(8), 0)
@@ -131,9 +182,6 @@ class CustomiseActivity : Activity() {
                 chips += chip
                 addView(chip, LinearLayout.LayoutParams(k.px(32), k.px(32)).apply { marginEnd = k.px(8) })
             }
-            addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-            // Shuffle never touches kept colours: new shapes, and new companions in the other slots
-            addView(k.textButton("Shuffle") { update(look.copy(seed = newSeed())) })
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(56)))
         val hint = k.text("", 13f, p.variant).apply { setPadding(k.px(56), 0, k.px(16), 0) }
         val sceneColours = k.textButton("Scene colours") {
@@ -152,29 +200,10 @@ class CustomiseActivity : Activity() {
             if (look.picks.isEmpty()) update(look.copy(hue = it * 360.0)) // nothing kept: the whole palette leans
             else update(look.copy(picks = listOf("%.0f".format(java.util.Locale.ROOT, it * 360.0)) + look.picks.drop(1))) // the first kept colour turns
         })
-        col.addView(k.row(null, "Light or dark", null, Segmented(k, listOf("auto", "light", "dark", "daynight"), look.scheme, widthDp = 72,
-            label = { when (it) { "auto" -> "Auto"; "light" -> "Light"; "dark" -> "Dark"; else -> "By the sun" } }) { update(look.copy(scheme = it)) }))
-        col.addView(k.text("Auto follows the phone's dark theme; By the sun is light while the sun is up.", 13f, p.variant).apply { setPadding(k.px(56), 0, k.px(16), k.px(8)) })
-        // the rest waits under More, closed, so the first view stays short
-        val more = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        val chevron = k.glyph(R.drawable.ic_chevron, p.variant).apply { rotation = 90f }
-        val what = listOfNotNull("Sun and moon".takeIf { file.usesTime }, "${file.name}'s own choices".takeIf { file.options.isNotEmpty() }, "dim and blur")
-        // the summary says what is inside only while it is closed
-        lateinit var moreRow: Row
-        moreRow = k.row(null, "More", { if (more.visibility == View.VISIBLE) null else what.joinToString(", ").replaceFirstChar { it.uppercase() } }, chevron) {
-            val open = more.visibility != View.VISIBLE
-            more.visibility = if (open) View.VISIBLE else View.GONE
-            moreRow.update()
-            chevron.animate().rotation(if (open) 270f else 90f).setDuration(200).start()
-        }
-        col.addView(moreRow)
-        col.addView(more)
-        moreSheet(more)
-        col.addView(k.text("Drag the picture to choose where home sits; pinch to zoom.", 13f, p.variant).apply { setPadding(k.px(56), k.px(12), k.px(16), 0) })
-        return col
+        moreTime(col)
     }
 
-    private fun moreSheet(col: LinearLayout) {
+    private fun moreTime(col: LinearLayout) {
         if (file.usesTime) {
             col.addView(k.header("Sun and moon"))
             val hour = slider("Time of day", { (look.hour ?: 12.0) / 24 }, { look.hour?.let { "%d:%02d".format(it.toInt(), ((it % 1) * 60).toInt()) } ?: "" }) {
@@ -260,6 +289,7 @@ class CustomiseActivity : Activity() {
             shown[i] = pal[i].rgb
             v.contentDescription = if (kept) "Kept colour ${i + 1}" else "Colour ${i + 1}"
         }
+        tiles.forEach { it.invalidate() }
         strip.invalidate(); preview.invalidate()
         val ask = ++asked
         val now = look
@@ -289,6 +319,37 @@ class CustomiseActivity : Activity() {
             }
         }
         finish()
+    }
+
+    /** One of the six palettes: its five colours side by side, ringed while it is his. */
+    @SuppressLint("ViewConstructor")
+    private inner class Tile(c: Context, private val i: Int) : View(c) {
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f * k.d; color = p.onSurface }
+        private val clip = Path()
+        private val r = RectF()
+
+        init {
+            background = k.ripple(14f)
+            setOnClickListener { if (look.seed != seeds[i]) update(look.copy(seed = seeds[i])) }
+        }
+
+        override fun onDraw(c: Canvas) {
+            val pal = look.copy(seed = seeds[i]).palette(dark()).second
+            val on = look.seed == seeds[i]
+            val inset = if (on) 4 * k.d else 0f
+            r.set(inset, inset, width - inset, height - inset)
+            clip.reset(); clip.addRoundRect(r, 12 * k.d - inset, 12 * k.d - inset, Path.Direction.CW)
+            c.save(); c.clipPath(clip)
+            val w = r.width() / pal.size
+            pal.forEachIndexed { j, col ->
+                fill.color = 0xff000000.toInt() or col.rgb
+                c.drawRect(r.left + j * w, r.top, r.left + (j + 1) * w + 1, r.bottom, fill)
+            }
+            c.restore()
+            if (on) c.drawRoundRect(1.25f * k.d, 1.25f * k.d, width - 1.25f * k.d, height - 1.25f * k.d, 13 * k.d, 13 * k.d, ring)
+            contentDescription = if (on) "Palette ${i + 1}, chosen" else "Palette ${i + 1}"
+        }
     }
 
     // The two pictures
