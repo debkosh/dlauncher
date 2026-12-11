@@ -65,7 +65,7 @@ class CustomiseActivity : Activity() {
         file = SceneLibrary.get(this, id) ?: SceneLibrary.all(this).first()
         look = savedInstanceState?.getString("look")?.let { Look.parse(it) }
             ?: SceneWallpaper.remembered(l, file.id)
-            ?: Look.of(file, newSeed())
+            ?: Look.of(file)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
             View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or (if (p.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)

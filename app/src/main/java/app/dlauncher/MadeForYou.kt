@@ -55,7 +55,7 @@ object MadeForYou {
                 col.addView(this)
             }
             val chosen = ours && saved?.scene == f.id
-            val look = SceneWallpaper.remembered(l, f.id) ?: Look.of(f, saved?.seed ?: "dlauncher")
+            val look = SceneWallpaper.remembered(l, f.id) ?: Look.of(f)
             val img = ImageView(a).apply {
                 scaleType = ImageView.ScaleType.FIT_XY
                 clipToOutline = true

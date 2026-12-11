@@ -73,8 +73,11 @@ data class Look(
     }
 
     companion object {
-        /** A scene's look before he changes anything: its designed colours and its options' defaults. */
-        fun of(file: SceneFile, seed: String) = Look(file.id, seed, colours = file.colours.associate { it.slot to it.value },
+        /**
+         * A scene's look before he changes anything: its designed colours, its options' defaults,
+         * and one fixed seed, so it is the same picture everywhere every time.
+         */
+        fun of(file: SceneFile, seed: String = "dlauncher") = Look(file.id, seed, colours = file.colours.associate { it.slot to it.value },
             values = file.options.associate { it.id to it.value })
 
         fun parse(s: String): Look? = try {
