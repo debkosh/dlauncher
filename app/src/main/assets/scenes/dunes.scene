@@ -1,5 +1,7 @@
 <!-- Long dunes, one behind another, under the sun or moon. -->
 <scene name="Dunes" order="5">
+  <colour slot="c1" label="Sky and dunes" value="#c98a5a"/>
+  <colour slot="c2" label="Sun and moon" value="#f4d7a1"/>
   <option id="dunes" label="Dunes" min="3" max="6" value="4"/>
 
   <sky top="c1 -2.5" bottom="c1 +2 from sky.top" horizon="58"/>

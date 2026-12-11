@@ -1,5 +1,10 @@
 <!-- Quiet shapes in the Bauhaus way, spread over the three pages with room to breathe. -->
 <scene name="Shapes" order="9">
+  <colour slot="c0" label="Paper" value="#efe6d6"/>
+  <colour slot="c1" label="Shape 1" value="#c8553d"/>
+  <colour slot="c2" label="Shape 2" value="#e0a33a"/>
+  <colour slot="c3" label="Shape 3" value="#2f4b7c"/>
+  <colour slot="c4" label="Shape 4" value="#5f8f7e"/>
   <sky top="c0 away 0.4" bottom="c0 away 1"/>
   <circle cx="8" cy="22" r="9" fill="c1 away 3"/>
   <half cx="20" cy="70" r="11" angle="270" fill="c2 away 4"/>

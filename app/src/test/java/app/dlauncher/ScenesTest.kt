@@ -156,24 +156,31 @@ class ScenesTest {
 
     @Test
     fun lookRoundTrips() {
-        val l = Look("ranges", "abc", picks = listOf("210", "#3f6b4a"), scheme = "daynight", hour = 18.5, values = mapOf("ridges" to 5.0), start = 0.3, zoom = 1.4, dim = 0.2, blur = 0.5)
+        val l = Look("ranges", "abc", colours = mapOf(0 to "#5b6f9a", 3 to "#3f6b4a"), scheme = "daynight", hour = 18.5, values = mapOf("ridges" to 5.0), start = 0.3, zoom = 1.4, dim = 0.2, blur = 0.5)
         assertEquals(l, Look.parse(l.toJson()))
         assertNull(Look.parse(""))
-        assertEquals(Look("x", "s", hue = 40.0), Look.parse(Look("x", "s", hue = 40.0).toJson()))
     }
 
-    /** Kept colours stay in their chip's slot; a third keep lets go of the oldest; tapping a kept one lets it go. */
+    /** His colours sit in their slots exactly as chosen; the others are gulal's palette. */
     @Test
-    fun keptColoursStayInTheirSlots() {
-        var l = Look("x", "s").keep(3, "#3f6b4a")
-        assertEquals("#3f6b4a", Gulal.hexOf(l.palette(false).second[3].rgb))
-        l = l.keep(1, "#a7c48a")
-        assertEquals("#a7c48a", Gulal.hexOf(l.palette(false).second[1].rgb))
-        assertEquals("#3f6b4a", Gulal.hexOf(l.palette(false).second[3].rgb))
-        l = l.keep(0, "#f5a623")
-        assertEquals(listOf(1, 0), l.slots)
-        assertEquals(listOf("#a7c48a", "#f5a623"), l.picks)
-        assertEquals(Look("x", "s", picks = listOf("#f5a623"), slots = listOf(0)), l.keep(1, "#a7c48a"))
+    fun hisColoursSitInTheirSlots() {
+        val l = Look("x", "s", colours = mapOf(3 to "#3f6b4a", 1 to "#a7c48a"))
+        val pal = l.palette(false).second
+        assertEquals("#3f6b4a", pal[3].hex)
+        assertEquals("#a7c48a", pal[1].hex)
+        assertEquals(Look("x", "s").palette(false).second[0].hex, pal[0].hex)
+    }
+
+    /** Every scene names the colours it uses, starts with its own designed ones, and uses no others. */
+    @Test
+    fun everySceneNamesItsColours() {
+        for (f in java.io.File("src/main/assets/scenes").listFiles()!!.filter { it.name.endsWith(".scene") }) {
+            val file = SceneFile(f.name.removeSuffix(".scene"), f.readText())
+            assertTrue(f.name, file.colours.isNotEmpty())
+            val used = Regex("""\bc([0-4])\b""").findAll(f.readText().substringAfterLast("<colour ")).map { it.groupValues[1].toInt() }.toSet()
+            assertEquals(f.name, used, file.colours.map { it.slot }.toSet())
+            assertEquals(f.name, file.colours.associate { it.slot to it.value }, Look.of(file, "s").colours)
+        }
     }
 
     /** A fixed day and hour hold the sun and moon there, this year; the day survives saving. */
@@ -188,14 +195,13 @@ class ScenesTest {
         assertEquals(l, Look.parse(l.toJson()))
     }
 
-    /** Radiant is gulal's radiant scene, with or without kept colours, and survives saving. */
+    /** Radiant is gulal's radiant scene, his own colours included, and survives saving. */
     @Test
     fun radiantIsGulalsRadiantScene() {
         val l = Look("x", "look1", radiant = true)
         assertEquals(listOf("#009a43", "#8d52fe", "#a97500", "#008eaf", "#e8036c"), l.palette(false).second.map { it.hex })
         assertEquals(l, Look.parse(l.toJson()))
-        val kept = l.keep(2, "#3f6b4a")
-        val pal = kept.palette(false).second
+        val pal = l.copy(colours = mapOf(2 to "#3f6b4a")).palette(false).second
         assertEquals("#3f6b4a", pal[2].hex)
         assertTrue(pal.all { it.vivid })
         assertEquals(Look("x", "look1"), Look.parse(Look("x", "look1").toJson()))

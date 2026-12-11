@@ -14,7 +14,7 @@ import org.junit.Test
 /**
  * Renders the scene files to PNGs for looking at, only when SCENES_PREVIEW names a folder:
  * SCENES_PREVIEW=/some/dir ./gradlew :app:testDebugUnitTest --tests app.dlauncher.ScenesPreview --rerun
- * Optional: SCENES (comma-separated file names), SCENES_SEEDS, SCENES_HUE, SCENES_DIM, SCENES_BLUR.
+ * Optional: SCENES (comma-separated file names), SCENES_SEEDS, SCENES_DIM, SCENES_BLUR.
  *
  * Per scene, `<scene>.png`: the home screen (the middle of the picture) with icons on top, through
  * a day in the light scheme and a night in the dark one; and `<scene>-wide.png`: the whole picture.
@@ -51,7 +51,7 @@ class ScenesPreview {
             val strips = ArrayList<IntArray>()
             for ((hour, days, dark) in frames) {
                 val sky = Sky(at(hour, days), zone)
-                val look = Look(f.id, seed, picks = System.getenv("SCENES_PICKS")?.split(",") ?: f.picks,
+                val look = Look.of(f, seed).copy(
                     dim = System.getenv("SCENES_DIM")?.toDouble() ?: 0.0, blur = System.getenv("SCENES_BLUR")?.toDouble() ?: 0.0)
                 val t0 = System.nanoTime()
                 val px = Painter.paint(f, look, w, h, dark, sky)

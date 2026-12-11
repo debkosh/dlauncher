@@ -38,15 +38,18 @@ class SceneFile(val id: String, text: String) {
     val root: Node = Xml(text).parse()
     val name = root["name"] ?: id
     val order = root["order"]?.toIntOrNull() ?: 99
-    /** The colours the scene starts with (`picks="#3f6b4a #a7c48a"`), before he picks his own. */
-    val picks = root["picks"]?.split(" ")?.filter { it.isNotBlank() }.orEmpty()
+    /** A colour the scene uses, by slot: what it paints, and its designed value. */
+    class Colour(val slot: Int, val label: String, val value: String)
+
+    /** `<colour slot="c0" label="Sky" value="#7fa8c9"/>`: the slots he can change, and how the scene starts. */
+    val colours = root.children.filter { it.name == "colour" }.map { Colour(it["slot"]!!.removePrefix("c").toInt(), it["label"]!!, it["value"]!!) }
     val options = root.children.filter { it.name == "option" }.map { o ->
         val choices = o["choices"]?.split(",")?.map { c -> c.trim().split(":").let { it[0].trim() to it[1].trim().toDouble() } }.orEmpty()
         Option(o["id"]!!, o["label"] ?: o["id"]!!, o["type"] ?: if (choices.isNotEmpty()) "choice" else "range",
             o["min"]?.toDouble() ?: 0.0, o["max"]?.toDouble() ?: 1.0, o["step"]?.toDouble() ?: 1.0,
             o["value"]?.toDouble() ?: 0.0, choices)
     }
-    val elements = root.children.filter { it.name != "option" }
+    val elements = root.children.filter { it.name != "option" && it.name != "colour" }
     /** Whether the scene has a sun or moon, so the time-of-day choice means something. */
     val usesTime = elements.any { e -> e.name == "sun" || e.name == "moon" || e["when"].orEmpty().split(" ").any { it == "day" || it == "night" } }
 

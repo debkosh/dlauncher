@@ -1,5 +1,7 @@
 <!-- Mountain ranges fading into haze, under the sun by day and the moon by night. -->
 <scene name="Ranges" order="1">
+  <colour slot="c0" label="Sky and ranges" value="#5b6f9a"/>
+  <colour slot="c1" label="Sun and moon" value="#e8b06a"/>
   <option id="ridges" label="Ranges" min="3" max="6" value="4"/>
   <option id="stars" label="Stars" choices="None:0, A few:40, Many:140" value="40"/>
 

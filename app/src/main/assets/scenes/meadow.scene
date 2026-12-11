@@ -1,5 +1,8 @@
 <!-- Green rolling meadows with a few round trees, under the sun by day and the moon by night. -->
-<scene name="Meadow" order="4" picks="#6f9a56 #c9d98a">
+<scene name="Meadow" order="4">
+  <colour slot="c3" label="Sky" value="#9fc3d8"/>
+  <colour slot="c0" label="Meadows" value="#6f9a56"/>
+  <colour slot="c1" label="Sun and moon" value="#f2d38a"/>
   <option id="hills" label="Hills" min="2" max="4" value="3"/>
 
   <sky top="c3 -2.5" bottom="c3 +2.5 from sky.top" horizon="58"/>

@@ -1,5 +1,8 @@
 <!-- Soft rolling hills under a wide sky. -->
 <scene name="Hills" order="2">
+  <colour slot="c0" label="Sky" value="#7fa8c9"/>
+  <colour slot="c4" label="Hills" value="#7a9a5a"/>
+  <colour slot="c1" label="Sun and moon" value="#f0c27a"/>
   <option id="hills" label="Hills" min="2" max="5" value="3"/>
 
   <sky top="c0 -2.5" bottom="c0 +2 from sky.top" horizon="62"/>

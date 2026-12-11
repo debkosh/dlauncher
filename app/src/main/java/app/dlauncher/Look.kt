@@ -6,12 +6,11 @@ import org.json.JSONObject
  * His wallpaper choices for a scene (docs/ux/wallpapers.md, "Customise"), kept in the layout's
  * prefs as `wallpaperLook`, so they sync with the rest of his setup.
  *
- * - `seed` makes the shapes and the palette; Shuffle picks a new one.
- * - `picks`: up to two colours he kept, "#rrggbb" or a hue in degrees, each in its chip's slot
- *   (`slots`); gulal's scene(5) makes the rest in harmony. None: the seed's own fluent palette,
- *   leaned towards `hue` when he moved the Hue slider. (Not the phone's accent:
- *   Android takes its accent from the wallpaper, so following it would chase our own tail.)
+ * - `seed` makes the shapes and gulal's palette; a palette tile or Shuffle picks a new one.
  * - `radiant`: gulal's radiant palette, vivid and round the whole wheel, instead of the calm one.
+ * - `colours`: "#rrggbb" by slot, his own or the scene's designed ones, over gulal's palette.
+ *   (Not the phone's accent: Android takes its accent from the wallpaper, so following it would
+ *   chase our own tail.)
  * - `scheme`: "auto" follows the phone's dark theme, "light", "dark", or "daynight", dark
  *   while the sun is down.
  * - `hour`: null follows the time; otherwise the sun and moon hold at that hour, on `day` of the
@@ -23,10 +22,8 @@ import org.json.JSONObject
 data class Look(
     val scene: String,
     val seed: String,
-    val picks: List<String> = emptyList(),
-    val slots: List<Int> = picks.indices.toList(),
-    val hue: Double? = null,
     val radiant: Boolean = false,
+    val colours: Map<Int, String> = emptyMap(),
     val scheme: String = "auto",
     val hour: Double? = null,
     val day: Int? = null,
@@ -38,9 +35,8 @@ data class Look(
 ) {
     fun toJson(): String = JSONObject().apply {
         put("scene", scene); put("seed", seed); put("scheme", scheme)
-        if (picks.isNotEmpty()) { put("picks", org.json.JSONArray(picks)); put("slots", org.json.JSONArray(slots)) }
-        hue?.let { put("hue", it) }
         if (radiant) put("radiant", true)
+        put("colours", JSONObject().apply { colours.forEach { (k, v) -> put(k.toString(), v) } })
         hour?.let { put("hour", it) }
         day?.let { put("day", it) }
         put("values", JSONObject().apply { values.forEach { (k, v) -> put(k, v) } })
@@ -67,42 +63,27 @@ data class Look(
     }
 
     /**
-     * gulal's environment and the scene's five colours: his kept colours in their slots and
-     * gulal's harmony in the others, else the seed's own palette: calm (fluent, a narrow arc) or
-     * radiant.
+     * gulal's environment and the scene's five colours: the seed's own palette, calm (fluent, a
+     * narrow arc) or radiant, with his colours (or the scene's) in their slots, exactly as chosen.
      */
     fun palette(dark: Boolean): Pair<Gulal, List<Gulal.Colour>> {
-        if (picks.isEmpty()) {
-            val g = Gulal(seed, scheme = if (dark) "dark" else "light", accent = hue?.let { Gulal.hexOf(Gulal.oklch(0.6, 0.12, it)) })
-            return g to if (radiant) g.scene(5, radiant = true) else g.fluent(5, arc = 110.0)
-        }
         val g = Gulal(seed, scheme = if (dark) "dark" else "light")
-        // a new seed gives the kept colours new companions
-        val made = g.scene(5, picks.map { if (it.startsWith("#")) it else it.toDouble() }, shuffle = true, radiant = radiant)
-        val out = arrayOfNulls<Gulal.Colour>(5)
-        picks.indices.forEach { out[slots[it]] = made[it] }
-        val rest = made.drop(picks.size).iterator()
-        for (i in out.indices) if (out[i] == null) out[i] = rest.next()
-        return g to out.map { it!! }
-    }
-
-    /** Keeps the colour in chip `i`, or lets it go if kept; a third keep lets go of the oldest. */
-    fun keep(i: Int, hex: String): Look {
-        val k = slots.indexOf(i)
-        if (k >= 0) return copy(picks = picks.filterIndexed { j, _ -> j != k }, slots = slots.filterIndexed { j, _ -> j != k })
-        return copy(picks = (picks + hex).takeLast(2), slots = (slots + i).takeLast(2))
+        val base = if (radiant) g.scene(5, radiant = true) else g.fluent(5, arc = 110.0)
+        return g to base.mapIndexed { i, c -> colours[i]?.let { g.scene(1, listOf(it), radiant = radiant)[0] } ?: c }
     }
 
     companion object {
+        /** A scene's look before he changes anything: its designed colours and its options' defaults. */
+        fun of(file: SceneFile, seed: String) = Look(file.id, seed, colours = file.colours.associate { it.slot to it.value },
+            values = file.options.associate { it.id to it.value })
+
         fun parse(s: String): Look? = try {
             val o = JSONObject(s)
             val v = o.optJSONObject("values")
             Look(
                 o.getString("scene"), o.getString("seed"),
-                o.optJSONArray("picks")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
-                o.optJSONArray("slots")?.let { a -> List(a.length()) { a.getInt(it) } } ?: o.optJSONArray("picks")?.let { List(it.length()) { i -> i } }.orEmpty(),
-                if (o.has("hue")) o.getDouble("hue") else null,
                 o.optBoolean("radiant", false),
+                o.optJSONObject("colours")?.let { c -> c.keys().asSequence().associate { it.toInt() to c.getString(it) } }.orEmpty(),
                 o.optString("scheme", "auto"),
                 if (o.has("hour")) o.getDouble("hour") else null,
                 if (o.has("day")) o.getInt("day") else null,

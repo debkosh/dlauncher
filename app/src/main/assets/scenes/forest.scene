@@ -1,5 +1,8 @@
 <!-- Pine woods on ridges, one behind another, in mist, under the sun by day and the moon by night. -->
-<scene name="Forest" order="3" picks="#3f6b4a #a7c48a">
+<scene name="Forest" order="3">
+  <colour slot="c3" label="Sky" value="#a9bfa8"/>
+  <colour slot="c0" label="Woods" value="#3f6b4a"/>
+  <colour slot="c1" label="Sun and moon" value="#e9d9a0"/>
   <option id="ridges" label="Ridges" min="3" max="6" value="4"/>
 
   <sky top="c3 -2" bottom="c3 +2 from sky.top" horizon="50"/>

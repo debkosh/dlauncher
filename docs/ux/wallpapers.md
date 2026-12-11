@@ -60,8 +60,8 @@ Every scene is drawn three screens wide, so pages can slide over it.
 - **Place:** `x` in percent of the picture's width (three screens), `y` in percent of its height,
   sizes in u, one percent of the height.
 - **Colour:**
-  - `c0` to `c4` are the palette's five colours: gulal's `scene(5, picks)` from his picks or the
-    scene's own (`<scene picks="#3f6b4a #a7c48a">`), else `fluent(5)` over a 110° arc.
+  - `c0` to `c4` are the palette's five colours: his own or the scene's in the slots it names
+    (`<colour slot="c0" label="Sky" value="#7fa8c9"/>`), over gulal's palette from the seed.
   - `#rrggbb` is a fixed colour: its own hue and chroma, shaded the same way, for things that keep
     their colour whatever the palette.
   - `c0 -2` is two steps darker than the page, `c1 +3` three steps lighter.
@@ -113,37 +113,31 @@ Home's Wallpaper button opens this page.
 At the top, his home on the scene, with faint icons; under it, the whole picture with home's window
 outlined. Below, a sheet built from what the scene declares. The first view is short:
 
-- **Colours:** **Calm** or **Radiant**, then six palettes to tap, two rows of three, each showing its five colours side by
-  side; his is ringed. Each palette is a seed, so it brings its own shapes too.
-  - **Shuffle for more** brings six new palettes and takes the first. Kept colours stay in all six.
-  - **Calm** (the default) is gulal's `fluent(5)` over a 110° arc: one family of hues. **Radiant** is
-    gulal's `scene(5, { radiant: true })`: hues round the whole wheel, neighbours contrasting, much
-    stronger, and its shades keep their strength; with kept colours, the companions are the hues
-    farthest from them. Night stays dark either way.
+- **Colours:** the colours the scene uses, by name (Sky, Woods, Sun and moon; Shape 1 to 4), each a
+  round chip with its name under it. A scene uses only the colours it names.
+  - Every scene starts with its own designed colours.
+  - Tapping a chip rings it and opens swatches under the chips: twelve hues round the wheel in four
+    strengths, soft to vivid (gulal's OKLCH, lightness 0.64). Tapping one sets that colour exactly.
+    Tapping the chip again closes them. **Reset** puts the scene's own colour back in that slot.
+  - **Or try a ready-made palette:** **Calm** or **Radiant**, then six palettes to tap, two rows of
+    three, each showing the scene's colours from it side by side; his is ringed. Tapping one, Calm
+    or Radiant, or **Shuffle for more** (six new palettes, the first taken) replaces all the colours;
+    he can change any of them after. Each palette is a seed, so it brings its own shapes too.
+  - **Calm** is gulal's `fluent(5)` over a 110° arc: one family of hues. **Radiant** is gulal's
+    `scene(5, { radiant: true })`: hues round the whole wheel, neighbours contrasting, much
+    stronger, and its shades keep their strength. In a radiant look his own colours keep their
+    strength too. Night stays dark either way.
+  - **<Scene>'s colours**, shown only when they differ, puts all the scene's own colours back.
 - **Light or dark:**
   - **Auto** (the default) follows the phone's dark theme;
   - **Light** and **Dark** stay put;
   - **By the sun** is light while the sun is up.
 
+- **Sun and moon** (every landscape): **Follows the time**, on by default. Off, two sliders hold
+  them: **Time of day**, and **Date** through the year, which sets the moon's phase and how high
+  the sun climbs. Turning it off starts from 18:00 today.
+
 **More**, closed by default, opens in place:
-- **Fine-tune colours:** five chips of the palette.
-  - Tapping a chip keeps it: ringed, in its own slot (nothing moves under his finger). Up to two are
-    kept; with two kept, tapping a third lets go of the older one. Tapping a kept one lets it go.
-  - gulal's `scene` makes the other slots in harmony with the kept ones; slots that change fade in
-    over 150 ms.
-  - A scene's own picks start out kept and ringed, like his.
-  - A new palette never touches kept colours. It gives new shapes, and new colours in the other
-    slots: with colours kept, new companions still in harmony with them (gulal's
-    `scene(5, { picks, shuffle: true })`, drawn from the palette's seed).
-  - **Scene colours**, a text button shown only when his kept colours differ from the scene's own,
-    goes back to them.
-  - One line under the chips: "Tap a colour to keep it" until he has kept one once, then "Kept
-    colours stay when you shuffle".
-  - **Hue:** with nothing kept, it leans the whole palette (gulal's accent); with one or two kept, it
-    turns the first kept colour around the wheel.
-- **Sun and moon** (scenes that have them): **Follows the time**, on by default. Off, two sliders
-  hold them: **Time of day**, and **Date** through the year, which sets the moon's phase and how
-  high the sun climbs. Turning it off starts from 18:00 today.
 - The scene's own options.
 - **For your icons:** **Dim**, up to 60 %, and **Blur**.
 - **Where home sits** and **zoom:** drag the picture or the strip to move home's window across the
@@ -188,7 +182,7 @@ Not offered:
 
 The look is one pref, `wallpaperLook`: a JSON object with
 - the scene;
-- seed, Radiant, kept colours and their slots, hue, scheme, hour and day;
+- seed, Radiant, his colours by slot, scheme, hour and day;
 - the option values;
 - start, zoom, dim and blur.
 
@@ -198,7 +192,7 @@ It syncs with his other settings.
 
 - `Gulal.kt` ports what dlauncher needs of gulal v0.7.0:
   - the `env`;
-  - `fromText`, `fluent(n)`, `scene(n, { picks, shuffle, radiant })` and `hue(h)`;
+  - `fromText`, `fluent(n)`, `scene(n, { picks, shuffle, radiant })` and `hue(h)` (Look uses `fluent`, the radiant `scene`, and one-pick `scene` to make his hex colours);
   - a colour's `shade(steps, from, up)`;
   - `mix(a, b, t)`;
   - the seeded stream;
@@ -228,6 +222,6 @@ It syncs with his other settings.
 
 - **Animation** beyond the catch-up: a battery cost for a launcher; soothing works without motion.
 - **Downloaded or daily wallpapers:** no network, as everywhere in dlauncher.
-- **A free colour picker:** Shuffle and the hue lean reach any look gulal can make, and every look
-  it makes works.
+- **A free colour picker:** the swatches cover the wheel in strengths that work in a scene; a
+  free picker would let colours too dark or too grey to shade well.
 - **His location for the sun:** the time zone is enough for a calm sky.

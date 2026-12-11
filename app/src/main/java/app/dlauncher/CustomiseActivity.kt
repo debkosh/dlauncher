@@ -43,7 +43,9 @@ class CustomiseActivity : Activity() {
     private lateinit var look: Look
     private lateinit var preview: Preview
     private lateinit var strip: Strip
-    private val chips = ArrayList<View>()
+    private val chips = arrayOfNulls<View>(5)
+    /** The colour slot he is choosing a colour for, while the swatches are open. */
+    private var editing: Int? = null
     private val tiles = ArrayList<View>()
     private val seeds = Array(6) { "" }
     private val main = Handler(Looper.getMainLooper())
@@ -63,7 +65,7 @@ class CustomiseActivity : Activity() {
         file = SceneLibrary.get(this, id) ?: SceneLibrary.all(this).first()
         look = savedInstanceState?.getString("look")?.let { Look.parse(it) }
             ?: saved?.takeIf { it.scene == file.id }
-            ?: Look(file.id, newSeed(), picks = file.picks, values = file.options.associate { it.id to it.value })
+            ?: Look.of(file, newSeed())
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
             View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or (if (p.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
@@ -130,9 +132,31 @@ class CustomiseActivity : Activity() {
     private fun sheet(): View {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, k.px(8), 0, k.px(8)) }
         col.addView(k.header("Colours"))
+        // the colours the scene uses, by name: tap one to change it
+        col.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(k.px(48), 0, k.px(8), 0)
+            for (c in file.colours) {
+                val chip = View(context).apply { contentDescription = c.label }
+                chip.setOnClickListener { editing = if (editing == c.slot) null else c.slot; changed() }
+                chips[c.slot] = chip
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                    addView(chip, LinearLayout.LayoutParams(k.px(44), k.px(44)))
+                    addView(k.text(c.label, 12f, p.variant).apply { gravity = Gravity.CENTER; setPadding(0, k.px(4), 0, 0) })
+                }, LinearLayout.LayoutParams(k.px(76), ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+        })
+        col.addView(swatches())
+        val sceneColours = k.textButton("${file.name}'s colours") { editing = null; update(look.copy(colours = Look.of(file, look.seed).colours)) }
+        refresh += { sceneColours.visibility = if (look.colours != Look.of(file, look.seed).colours) View.VISIBLE else View.GONE }
+        col.addView(k.text("Or try a ready-made palette:", 13f, p.variant).apply { setPadding(k.px(56), k.px(16), k.px(16), k.px(8)) })
         col.addView(LinearLayout(this).apply {
             setPadding(k.px(56), 0, k.px(16), k.px(12))
-            addView(Segmented(k, listOf(false, true), look.radiant, widthDp = 96, label = { if (it) "Radiant" else "Calm" }) { update(look.copy(radiant = it)) })
+            // a palette replaces all the colours; he changes any of them after
+            addView(Segmented(k, listOf(false, true), look.radiant, widthDp = 96, label = { if (it) "Radiant" else "Calm" }) {
+                editing = null; update(look.copy(radiant = it, colours = emptyMap()))
+            })
         })
         // six palettes to tap, each a seed (its shapes too); Shuffle brings six more and takes the first
         repeat(2) { r ->
@@ -147,19 +171,23 @@ class CustomiseActivity : Activity() {
             })
         }
         col.addView(LinearLayout(this).apply {
-            setPadding(k.px(44), 0, 0, 0)
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(k.px(44), 0, k.px(8), 0)
             addView(k.textButton("Shuffle for more") {
                 for (i in seeds.indices) seeds[i] = newSeed()
-                update(look.copy(seed = seeds[0]))
+                editing = null; update(look.copy(seed = seeds[0], colours = emptyMap()))
             })
+            addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(sceneColours)
         })
         col.addView(k.row(null, "Light or dark", null, Segmented(k, listOf("auto", "light", "dark", "daynight"), look.scheme, widthDp = 72,
             label = { when (it) { "auto" -> "Auto"; "light" -> "Light"; "dark" -> "Dark"; else -> "By the sun" } }) { update(look.copy(scheme = it)) }))
         col.addView(k.text("Auto follows the phone's dark theme; By the sun is light while the sun is up.", 13f, p.variant).apply { setPadding(k.px(56), 0, k.px(16), k.px(8)) })
+        sunAndMoon(col)
         // the rest waits under More, closed, so the first view stays short
         val more = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         val chevron = k.glyph(R.drawable.ic_chevron, p.variant).apply { rotation = 90f }
-        val what = listOfNotNull("Fine-tune colours", "sun and moon".takeIf { file.usesTime }, "${file.name}'s own choices".takeIf { file.options.isNotEmpty() }, "dim and blur")
+        val what = listOfNotNull("${file.name}'s own choices".takeIf { file.options.isNotEmpty() }, "dim and blur")
         // the summary says what is inside only while it is closed
         lateinit var moreRow: Row
         moreRow = k.row(null, "More", { if (more.visibility == View.VISIBLE) null else what.joinToString(", ") }, chevron) {
@@ -175,39 +203,41 @@ class CustomiseActivity : Activity() {
         return col
     }
 
-    private fun moreSheet(col: LinearLayout) {
-        col.addView(k.header("Fine-tune colours"))
-        col.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(k.px(56), 0, k.px(8), 0)
-            repeat(5) { i ->
-                val chip = View(context)
-                chip.setOnClickListener { pin(i) }
-                chips += chip
-                addView(chip, LinearLayout.LayoutParams(k.px(32), k.px(32)).apply { marginEnd = k.px(8) })
-            }
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(56)))
-        val hint = k.text("", 13f, p.variant).apply { setPadding(k.px(56), 0, k.px(16), 0) }
-        val sceneColours = k.textButton("Scene colours") {
-            update(look.copy(picks = file.picks, slots = file.picks.indices.toList()))
+    /**
+     * The colours to choose from for the slot he is changing: gulal's hues round the wheel, in
+     * four strengths from soft to vivid, and Reset to the scene's own.
+     */
+    private fun swatches(): View {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(k.px(56), k.px(12), k.px(16), 0); visibility = View.GONE }
+        for (strength in listOf(0.03, 0.07, 0.12, 0.18)) {
+            box.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                for (h in 0 until 12) {
+                    val hex = Gulal.hexOf(Gulal.oklch(0.64, strength, h * 30.0 + 15))
+                    addView(View(context).apply {
+                        background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 6 * k.d; setColor(Gulal.parse(hex) or 0xff000000.toInt()) }
+                        contentDescription = "Colour $hex"
+                        setOnClickListener { editing?.let { s -> update(look.copy(colours = look.colours + (s to hex))) } }
+                    }, LinearLayout.LayoutParams(0, k.px(30), 1f).apply { setMargins(k.px(2), k.px(2), k.px(2), k.px(2)) })
+                }
+            })
         }
-        col.addView(LinearLayout(this).apply {
+        fun designed(s: Int) = file.colours.first { it.slot == s }.value
+        val own = k.textButton("Reset") { editing?.let { s -> update(look.copy(colours = look.colours + (s to designed(s)))) } }
+        box.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(hint, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(sceneColours)
+            addView(k.text("", 13f, p.variant).also { t -> refresh += { t.text = editing?.let { s -> "Choose a colour for ${file.colours.first { it.slot == s }.label.lowercase()}" } ?: "" } },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(own)
         })
         refresh += {
-            hint.text = if (l.layout.pref("wallpaperKeptOnce", false)) "Kept colours stay when you shuffle" else "Tap a colour to keep it"
-            sceneColours.visibility = if (file.picks.isNotEmpty() && (look.picks != file.picks || look.slots != file.picks.indices.toList())) View.VISIBLE else View.GONE
+            box.visibility = if (editing != null) View.VISIBLE else View.GONE
+            own.visibility = editing?.let { s -> if (look.colours[s] != designed(s)) View.VISIBLE else View.INVISIBLE } ?: View.GONE
         }
-        col.addView(slider("Hue", { hueNow() / 360 }, { "%.0f°".format(hueNow()) }) {
-            if (look.picks.isEmpty()) update(look.copy(hue = it * 360.0)) // nothing kept: the whole palette leans
-            else update(look.copy(picks = listOf("%.0f".format(java.util.Locale.ROOT, it * 360.0)) + look.picks.drop(1))) // the first kept colour turns
-        })
-        moreTime(col)
+        return box
     }
 
-    private fun moreTime(col: LinearLayout) {
+    private fun sunAndMoon(col: LinearLayout) {
         if (file.usesTime) {
             col.addView(k.header("Sun and moon"))
             val hour = slider("Time of day", { (look.hour ?: 12.0) / 24 }, { look.hour?.let { "%d:%02d".format(it.toInt(), ((it % 1) * 60).toInt()) } ?: "" }) {
@@ -223,6 +253,9 @@ class CustomiseActivity : Activity() {
             col.addView(date)
             refresh += { val v = if (look.hour == null) View.GONE else View.VISIBLE; hour.visibility = v; date.visibility = v }
         }
+    }
+
+    private fun moreSheet(col: LinearLayout) {
         if (file.options.isNotEmpty()) col.addView(k.header(file.name))
         for (o in file.options) col.addView(option(o))
         col.addView(k.header("For your icons"))
@@ -260,18 +293,6 @@ class CustomiseActivity : Activity() {
         }
     }
 
-    private fun hueNow(): Double {
-        val pal = look.palette(dark()).second
-        return if (look.picks.isEmpty()) look.hue ?: pal[0].hue else pal[look.slots[0]].hue
-    }
-
-    /** Tapping a chip keeps its colour in its slot, or lets it go; a third lets go of the oldest. */
-    private fun pin(i: Int) {
-        val hex = Gulal.hexOf(look.palette(dark()).second[i].rgb)
-        if (!l.layout.pref("wallpaperKeptOnce", false)) l.layout.setPref("wallpaperKeptOnce", true)
-        update(look.keep(i, hex))
-    }
-
     private val shown = IntArray(5) { -1 }
 
     private fun today() = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
@@ -294,16 +315,15 @@ class CustomiseActivity : Activity() {
         refresh.forEach { it() }
         val pal = look.palette(dark()).second
         chips.forEachIndexed { i, v ->
-            val kept = i in look.slots
+            v ?: return@forEachIndexed
             v.background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xff000000.toInt() or pal[i].rgb)
-                // kept ones wear a ring and stay in their slot
-                if (kept) setStroke(k.px(3), p.onSurface)
+                // the one being changed wears a ring
+                if (editing == i) setStroke(k.px(3), p.onSurface) else setStroke(k.px(1), p.outlineVariant)
             }
-            // a slot whose colour changed fades in; nothing moves under his finger
-            if (shown[i] != -1 && shown[i] != pal[i].rgb && !kept) { v.alpha = 0f; v.animate().alpha(1f).setDuration(150).start() }
+            // a colour that changed fades in
+            if (shown[i] != -1 && shown[i] != pal[i].rgb) { v.alpha = 0f; v.animate().alpha(1f).setDuration(150).start() }
             shown[i] = pal[i].rgb
-            v.contentDescription = if (kept) "Kept colour ${i + 1}" else "Colour ${i + 1}"
         }
         tiles.forEach { it.invalidate() }
         strip.invalidate(); preview.invalidate()
@@ -337,7 +357,7 @@ class CustomiseActivity : Activity() {
         finish()
     }
 
-    /** One of the six palettes: its five colours side by side, ringed while it is his. */
+    /** One of the six palettes: the scene's colours from it side by side, ringed while it is his. */
     @SuppressLint("ViewConstructor")
     private inner class Tile(c: Context, private val i: Int) : View(c) {
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -347,12 +367,14 @@ class CustomiseActivity : Activity() {
 
         init {
             background = k.ripple(14f)
-            setOnClickListener { if (look.seed != seeds[i]) update(look.copy(seed = seeds[i])) }
+            setOnClickListener { editing = null; update(look.copy(seed = seeds[i], colours = emptyMap())) }
         }
 
         override fun onDraw(c: Canvas) {
-            val pal = look.copy(seed = seeds[i]).palette(dark()).second
-            val on = look.seed == seeds[i]
+            // the colours the scene uses, as this palette would make them
+            val all = look.copy(seed = seeds[i], colours = emptyMap()).palette(dark()).second
+            val pal = file.colours.map { all[it.slot] }
+            val on = look.seed == seeds[i] && look.colours.isEmpty()
             val inset = if (on) 4 * k.d else 0f
             r.set(inset, inset, width - inset, height - inset)
             clip.reset(); clip.addRoundRect(r, 12 * k.d - inset, 12 * k.d - inset, Path.Direction.CW)
