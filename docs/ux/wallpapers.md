@@ -111,9 +111,13 @@ Home's Wallpaper button opens this page.
 At the top, his home on the scene, with faint icons; under it, the whole picture with home's window
 outlined. Below, a sheet built from what the scene declares. The first view is short:
 
-- **Colours:** six palettes to tap, two rows of three, each showing its five colours side by
+- **Colours:** **Calm** or **Radiant**, then six palettes to tap, two rows of three, each showing its five colours side by
   side; his is ringed. Each palette is a seed, so it brings its own shapes too.
   - **Shuffle for more** brings six new palettes and takes the first. Kept colours stay in all six.
+  - **Calm** (the default) is gulal's `fluent(5)` over a 110° arc: one family of hues. **Radiant** is
+    gulal's `scene(5, { radiant: true })`: hues round the whole wheel, neighbours contrasting, much
+    stronger, and its shades keep their strength; with kept colours, the companions are the hues
+    farthest from them. Night stays dark either way.
 - **Light or dark:**
   - **Auto** (the default) follows the phone's dark theme;
   - **Light** and **Dark** stay put;
@@ -181,7 +185,7 @@ Not offered:
 
 The look is one pref, `wallpaperLook`: a JSON object with
 - the scene;
-- seed, kept colours and their slots, hue, scheme and hour;
+- seed, Radiant, kept colours and their slots, hue, scheme and hour;
 - the option values;
 - start, zoom, dim and blur.
 
@@ -189,9 +193,9 @@ It syncs with his other settings.
 
 ## Built from gulal
 
-- `Gulal.kt` ports what dlauncher needs of gulal v0.6.0:
+- `Gulal.kt` ports what dlauncher needs of gulal v0.7.0:
   - the `env`;
-  - `fromText`, `fluent(n)`, `scene(n, { picks, shuffle })` and `hue(h)`;
+  - `fromText`, `fluent(n)`, `scene(n, { picks, shuffle, radiant })` and `hue(h)`;
   - a colour's `shade(steps, from, up)`;
   - `mix(a, b, t)`;
   - the seeded stream;

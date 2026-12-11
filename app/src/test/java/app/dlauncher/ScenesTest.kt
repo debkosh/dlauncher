@@ -176,6 +176,19 @@ class ScenesTest {
         assertEquals(Look("x", "s", picks = listOf("#f5a623"), slots = listOf(0)), l.keep(1, "#a7c48a"))
     }
 
+    /** Radiant is gulal's radiant scene, with or without kept colours, and survives saving. */
+    @Test
+    fun radiantIsGulalsRadiantScene() {
+        val l = Look("x", "look1", radiant = true)
+        assertEquals(listOf("#009a43", "#8d52fe", "#a97500", "#008eaf", "#e8036c"), l.palette(false).second.map { it.hex })
+        assertEquals(l, Look.parse(l.toJson()))
+        val kept = l.keep(2, "#3f6b4a")
+        val pal = kept.palette(false).second
+        assertEquals("#3f6b4a", pal[2].hex)
+        assertTrue(pal.all { it.vivid })
+        assertEquals(Look("x", "look1"), Look.parse(Look("x", "look1").toJson()))
+    }
+
     @Test
     fun coloursComeFromTheExpressions() {
         val f = SceneFile("t", """<scene><sky top="c0 -2" bottom="mix(c0 -2, page, 0.5)"/></scene>""")

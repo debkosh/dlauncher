@@ -130,6 +130,10 @@ class CustomiseActivity : Activity() {
     private fun sheet(): View {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, k.px(8), 0, k.px(8)) }
         col.addView(k.header("Colours"))
+        col.addView(LinearLayout(this).apply {
+            setPadding(k.px(56), 0, k.px(16), k.px(12))
+            addView(Segmented(k, listOf(false, true), look.radiant, widthDp = 96, label = { if (it) "Radiant" else "Calm" }) { update(look.copy(radiant = it)) })
+        })
         // six palettes to tap, each a seed (its shapes too); Shuffle brings six more and takes the first
         repeat(2) { r ->
             col.addView(LinearLayout(this).apply {
