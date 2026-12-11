@@ -113,6 +113,12 @@ object Painter {
         return px
     }
 
+    /** What each colour slot becomes in the picture, lightest first (SceneFile.tones), from a small draft. */
+    fun tones(file: SceneFile, look: Look, dark: Boolean, sky: Sky): Map<Int, List<Int>> {
+        val (g, pal) = look.palette(dark)
+        return file.tones(270, 195, g, pal, sky, Gulal.hash(look.seed), look.values)
+    }
+
     /**
      * The picture in parts, for moving the sun and moon over it (SceneFile.Parts): `back` opaque,
      * `front` with its transparency, and each body as a square sprite `size` wide, centred on it.

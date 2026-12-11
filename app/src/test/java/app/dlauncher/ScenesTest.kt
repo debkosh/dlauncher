@@ -171,6 +171,21 @@ class ScenesTest {
         assertEquals(Look("x", "s").palette(false).second[0].hex, pal[0].hex)
     }
 
+    /** A chip shows what its colour becomes: Ranges' sun by day is far lighter than the colour chosen. */
+    @Test
+    fun tonesAreWhatThePictureIsPaintedIn() {
+        val f = SceneFile("ranges", java.io.File("src/main/assets/scenes/ranges.scene").readText())
+        val look = Look.of(f)
+        val sky = Sky(millis(2026, 12, 10, 12, 0), utc)
+        val t0 = System.nanoTime()
+        val tones = Painter.tones(f, look, false, sky)
+        val ms = (System.nanoTime() - t0) / 1e6
+        assertEquals(setOf(0, 1), tones.keys)
+        assertTrue(Gulal.lch(tones[1]!!.first())[0] > Gulal.lch(Gulal.parse("#e8b06a"))[0] + 0.1)
+        assertTrue(tones.values.all { l -> l.zipWithNext().all { (a, b) -> Gulal.lch(a)[0] >= Gulal.lch(b)[0] } })
+        println("tones in %.1f ms".format(ms))
+    }
+
     /** Every scene names the colours it uses, starts with its own designed ones, and uses no others. */
     @Test
     fun everySceneNamesItsColours() {

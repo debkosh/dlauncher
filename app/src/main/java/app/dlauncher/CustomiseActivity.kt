@@ -47,6 +47,7 @@ class CustomiseActivity : Activity() {
     /** The colour slot he is choosing a colour for, while the swatches are open. */
     private var editing: Int? = null
     private val tiles = ArrayList<View>()
+    private val swatchViews = ArrayList<Pair<View, String>>()
     private val seeds = Array(6) { "" }
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -221,9 +222,9 @@ class CustomiseActivity : Activity() {
                 for (h in 0 until 12) {
                     val hex = Gulal.hexOf(Gulal.oklch(0.64, strength, h * 30.0 + 15))
                     addView(View(context).apply {
-                        background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 6 * k.d; setColor(Gulal.parse(hex) or 0xff000000.toInt()) }
                         contentDescription = "Colour $hex"
                         setOnClickListener { editing?.let { s -> update(look.copy(colours = look.colours + (s to hex))) } }
+                        swatchViews += this to hex
                     }, LinearLayout.LayoutParams(0, k.px(30), 1f).apply { setMargins(k.px(2), k.px(2), k.px(2), k.px(2)) })
                 }
             })
@@ -320,16 +321,31 @@ class CustomiseActivity : Activity() {
     private fun changed() {
         refresh.forEach { it() }
         val pal = look.palette(dark()).second
+        // chips and swatches show what the colour becomes in the picture: its tones, lightest at the top
+        val dark = dark()
+        val sky = sky()
+        val tones = Painter.tones(file, look, dark, sky)
+        fun shows(t: List<Int>?, fallback: Int) = (t ?: listOf(fallback)).let { if (it.size == 1) it + it else it }.map { it or 0xff000000.toInt() }.toIntArray()
         chips.forEachIndexed { i, v ->
             v ?: return@forEachIndexed
-            v.background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xff000000.toInt() or pal[i].rgb)
+            v.background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, shows(tones[i], pal[i].rgb)).apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
                 // the one being changed wears a ring
                 if (editing == i) setStroke(k.px(3), p.onSurface) else setStroke(k.px(1), p.outlineVariant)
             }
             // a colour that changed fades in
             if (shown[i] != -1 && shown[i] != pal[i].rgb) { v.alpha = 0f; v.animate().alpha(1f).setDuration(150).start() }
             shown[i] = pal[i].rgb
+        }
+        editing?.let { s ->
+            for ((v, hex) in swatchViews) {
+                val t = Painter.tones(file, look.copy(colours = look.colours + (s to hex)), dark, sky)[s]
+                v.background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, shows(t, Gulal.parse(hex))).apply {
+                    cornerRadius = 6 * k.d
+                    // his current colour is ringed
+                    if (look.colours[s] == hex) setStroke(k.px(3), p.onSurface)
+                }
+            }
         }
         tiles.forEach { it.invalidate() }
         strip.invalidate(); preview.invalidate()

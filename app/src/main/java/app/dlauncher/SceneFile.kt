@@ -85,6 +85,19 @@ class SceneFile(val id: String, text: String) {
         return Parts(all.subList(0, at), b.bodies, all.subList(at, all.size))
     }
 
+    /**
+     * The tones each palette slot is painted in, lightest first (up to three: lightest, middle,
+     * darkest), so a colour chip can show what the colour becomes in the picture.
+     */
+    fun tones(w: Int, h: Int, g: Gulal, palette: List<Gulal.Colour>, sky: Sky, seed: Int, values: Map<String, Double>): Map<Int, List<Int>> {
+        val b = Builder(w, h, g, palette, sky, seed, values)
+        b.run()
+        return b.painted.mapValues { (_, l) ->
+            val s = l.distinct().sortedByDescending { Gulal.lch(it)[0] }
+            listOf(s.first(), s[s.size / 2], s.last()).distinct()
+        }
+    }
+
     private inner class Builder(
         val w: Int, val h: Int, val g: Gulal, val pal: List<Gulal.Colour>, val sky: Sky, val seed: Int, val values: Map<String, Double>,
         /** False when building parts: the sun and moon go into `bodies`, not into the layers. */
@@ -96,6 +109,8 @@ class SceneFile(val id: String, text: String) {
         var bodiesAt: Int? = null
         val u = h / 100f
         val named = HashMap<String, Int>()
+        /** Every tone each palette slot was painted in. */
+        val painted = HashMap<Int, MutableList<Int>>()
         val out = ArrayList<Scenes.Layer>()
         var rng = Scenes.Rng(seed)
         var t = 0.0 // where this repeat is, 0..1
@@ -165,7 +180,9 @@ class SceneFile(val id: String, text: String) {
             // away: darker in the light scheme, lighter in the dark one
             if (m.groupValues[2].isNotEmpty()) steps = if (g.dark) steps else -steps
             val from = m.groupValues[4].takeIf { it.isNotEmpty() }?.let { colour(it) } ?: g.pageRgb
-            return c.shade(kotlin.math.abs(steps), from, up = steps > 0)
+            val out = c.shade(kotlin.math.abs(steps), from, up = steps > 0)
+            if (name.startsWith("c")) painted.getOrPut(name[1].digitToInt() % pal.size) { ArrayList() } += out
+            return out
         }
 
         fun split(s: String): List<String> {
@@ -222,7 +239,10 @@ class SceneFile(val id: String, text: String) {
             val low = e.n("low", 60.0)
             val high = e.n("high", 20.0)
             val r = e.f("r", 4.0) * u
+            val before = painted.mapValues { it.value.size }
             val c = ok(colour(e["fill"]!!))
+            // a sun or moon that isn't up now isn't one of the picture's tones
+            if ((if (moon) sky.moon else sky.sun) == null) painted.forEach { (k, l) -> while (l.size > (before[k] ?: 0)) l.removeAt(l.size - 1) }
             val glow = e.f("glow", 0.4)
             val b = Body(moon, r, { at ->
                 ((x0 + (x1 - x0) * at) / 100 * w).toFloat() to ((low - (low - high) * sin(PI * at)) / 100 * h).toFloat()
