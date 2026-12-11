@@ -128,10 +128,11 @@ outlined. Below, a sheet built from what the scene declares. The first view is s
     he can change any of them after. Each palette is a seed, so it brings its own shapes too.
     The six never repeat: each one's main colour (the scene's first) sits at least 30° round the
     wheel from the others shown.
-  - **Calm** is gulal's `fluent(5)` over a 110° arc: one family of hues. **Radiant** is gulal's
+  - **Calm** is gulal's soft scene, `scene(5, { soft: true })`: airy (chroma 0.07, light fills), hues
+    kept out of the olive and mustard band, and night shades that go slate rather than brown. **Radiant** is gulal's
     `scene(5, { radiant: true })`: hues round the whole wheel, neighbours contrasting, much
     stronger, and its shades keep their strength. In a radiant look his own colours keep their
-    strength too. Night stays dark either way.
+    strength too; in a calm one they shade softly the same way. Night stays dark either way.
   - **<Scene> colours** (as "Hills colours": no possessive on scene names), shown only when they differ, puts all the scene's own colours back.
 - **Light or dark:**
   - **Auto** (the default) follows the phone's dark theme;

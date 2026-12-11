@@ -7,7 +7,7 @@ import org.json.JSONObject
  * prefs as `wallpaperLook`, so they sync with the rest of his setup.
  *
  * - `seed` makes the shapes and gulal's palette; a palette tile or Shuffle picks a new one.
- * - `radiant`: gulal's radiant palette, vivid and round the whole wheel, instead of the calm one.
+ * - `radiant`: gulal's radiant palette, vivid and round the whole wheel, instead of the calm (soft) one.
  * - `colours`: "#rrggbb" by slot, his own or the scene's designed ones, over gulal's palette.
  *   (Not the phone's accent: Android takes its accent from the wallpaper, so following it would
  *   chase our own tail.)
@@ -63,13 +63,14 @@ data class Look(
     }
 
     /**
-     * gulal's environment and the scene's five colours: the seed's own palette, calm (fluent, a
-     * narrow arc) or radiant, with his colours (or the scene's) in their slots, exactly as chosen.
+     * gulal's environment and the scene's five colours: the seed's own palette, calm (gulal's
+     * soft scene: airy, never olive) or radiant, with his colours (or the scene's) in their slots,
+     * exactly as chosen and shaded the same way.
      */
     fun palette(dark: Boolean): Pair<Gulal, List<Gulal.Colour>> {
         val g = Gulal(seed, scheme = if (dark) "dark" else "light")
-        val base = if (radiant) g.scene(5, radiant = true) else g.fluent(5, arc = 110.0)
-        return g to base.mapIndexed { i, c -> colours[i]?.let { g.scene(1, listOf(it), radiant = radiant)[0] } ?: c }
+        val base = g.scene(5, radiant = radiant, soft = !radiant)
+        return g to base.mapIndexed { i, c -> colours[i]?.let { g.scene(1, listOf(it), radiant = radiant, soft = !radiant)[0] } ?: c }
     }
 
     companion object {
