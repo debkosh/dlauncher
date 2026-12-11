@@ -11,7 +11,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The part of gulal (debkosh/gulal v0.6.0) dlauncher needs: an environment of seed, scheme,
+ * The part of gulal (debkosh/gulal v0.7.0) dlauncher needs: an environment of seed, scheme,
  * background, accent, contrast, text and inks; fromText(); fluent(n); scene(n, picks); hue(h); a colour's
  * shade() and mix() for scenes; the seeded stream; and the OKLCH maths. Held to gulal's shared vectors by GulalTest, so a palette made here has
  * the same hex strings as gulal on the web. Hue bands and avoid lists are left out.
@@ -126,8 +126,9 @@ class Gulal(
      * first; the rest are made in harmony with them. With no picks, fluent(n). With `shuffle`,
      * two draws give the picks new companions, still in harmony.
      */
-    fun scene(n: Int, picks: List<Any> = emptyList(), shuffle: Boolean = false): List<Colour> {
+    fun scene(n: Int, picks: List<Any> = emptyList(), shuffle: Boolean = false, radiant: Boolean = false): List<Colour> {
         require(n >= 1 && picks.size <= 2) { "gulal: scene($n, $picks)" }
+        if (radiant) return radiant(n, picks, shuffle)
         if (picks.isEmpty()) return fluent(n)
         val u1 = if (shuffle) draw() else 0.0
         val u2 = if (shuffle) draw() else 0.0
@@ -157,6 +158,51 @@ class Gulal(
         return out
     }
 
+    /**
+     * scene's radiant palette (gulal 0.7, §3.9): companions round the whole wheel at chroma 0.24,
+     * in an order that makes neighbours contrast; every colour keeps its strength in shade().
+     */
+    private fun radiant(n: Int, picks: List<Any>, shuffle: Boolean): List<Colour> {
+        val l = if (page != null) null else 0.6
+        val out = ArrayList<Colour>()
+        if (picks.isEmpty()) {
+            val start = draw() * 360
+            val step = 360.0 / n
+            for (i in (0 until n step 2) + (1 until n step 2)) out += Colour(wrap(start + i * step), 0.24, l)
+        } else {
+            val made = picks.map { p ->
+                if (p is String) parse(p).let { c -> lch(c).let { Colour(it[2], it[1], null, fixed = c) } } else hue((p as Number).toDouble())
+            }
+            val taken = made.mapTo(ArrayList()) { it.hue }
+            val phantom = ArrayList<Double>()
+            if (shuffle) {
+                phantom += wrap(taken[0] + draw() * 360)
+                draw()
+            }
+            out += made.take(n)
+            while (out.size < n) {
+                val h = farthest(taken + phantom)
+                taken += h
+                out += Colour(h, 0.24, l)
+            }
+        }
+        out.forEach { it.vivid = true }
+        return out
+    }
+
+    /** The hue on the 0.5° grid farthest round the wheel from all of `from`, ties to the smaller (§5.7). */
+    private fun farthest(from: List<Double>): Double {
+        var best = 0.0
+        var score = -1.0
+        for (k in 0 until 720) {
+            val h = k * 0.5
+            var d = 360.0
+            for (f in from) { val a = abs(wrap(h - f)); d = min(d, min(a, 360 - a)) }
+            if (d > score) { score = d; best = h }
+        }
+        return best
+    }
+
     /** The page colours sit on: the background, else the scheme's own, else white. */
     val pageRgb: Int get() = page ?: WHITE
     val dark: Boolean get() = pageDark
@@ -167,6 +213,9 @@ class Gulal(
     inner class Colour(val hue: Double, val chroma: Double, private val free: Double?, private val shift: Double = 0.0, private val fixed: Int? = null) {
         /** The solid fill, as 0xRRGGBB (§5.9); a colour pick's is the pick itself. */
         val rgb: Int by lazy { fixed ?: solid() }
+
+        /** A radiant scene's colour: shade keeps more of its chroma. */
+        var vivid = false
         val hex: String get() = hexOf(rgb)
         val css: String
             get() {
@@ -181,7 +230,7 @@ class Gulal(
         fun shade(steps: Double, from: Int = pageRgb, up: Boolean = false): Int {
             val ref = lch(from)[0]
             val L = soft(ref + (if (up) 1 else -1) * steps * 0.06)
-            val C = min(chroma, 0.35 * min(L, 1 - L))
+            val C = min(chroma, (if (vivid) 0.6 else 0.35) * min(L, 1 - L))
             return oklch(L, C, hue)
         }
 

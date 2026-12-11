@@ -28,19 +28,35 @@ class GulalTest {
         for (case in vectors["cases"] as List<*>) {
             val e = (case as Map<*, *>)["env"] as Map<*, *>
             val bands = e.containsKey("hues") || e.containsKey("avoid")
+            // where the case's shared stream stands after the last replayed call, for sceneShade's radiant draws
+            var next = 0
             for (call in case["calls"] as List<*>) {
                 call as Map<*, *>
                 val args = call["args"] as List<*>
                 // hue(), shade() and scene() with picks ignore hue bands, so they hold in every environment
-                if (bands && call["call"] != "shade" && call["call"] != "scene") continue
+                if (bands && call["call"] != "shade" && call["call"] != "scene" && call["call"] != "sceneShade") continue
                 when (call["call"]) {
                     "scene" -> {
                         val at = (call["replay"] as String?)?.substringAfter(";at=")?.toInt() ?: 0
                         val o = args[1] as Map<*, *>
                         val picks = (o["picks"] as List<*>?).orEmpty().map { it!! }
-                        val p = envOf(e, at).let { if (picks.isEmpty()) it.fluent((args[0] as Double).toInt()) else it.scene((args[0] as Double).toInt(), picks, o["shuffle"] == true) }
+                                val env = envOf(e, at)
+                        val p = env.scene((args[0] as Double).toInt(), picks, o["shuffle"] == true, o["radiant"] == true)
+                        next = env.at
                         assertEquals("$e scene $args hex", call["hex"], p.map { it.hex })
                         assertEquals("$e scene $args css", call["css"], p.map { it.css })
+                        checked++
+                    }
+                    "sceneShade" -> {
+                        // scene(n, opts)[index].shade(steps, shadeOpts), in a fresh environment
+                        val o = args[1] as Map<*, *>
+                        val picks = (o["picks"] as List<*>?).orEmpty().map { it!! }
+                        val env = envOf(e, next)
+                        val c = env.scene((args[0] as Double).toInt(), picks, o["shuffle"] == true, o["radiant"] == true)[(args[2] as Double).toInt()]
+                        val so = args[4] as Map<*, *>
+                        val out = Gulal.hexOf(c.shade(args[3] as Double, (so["from"] as String?)?.let { Gulal.parse(it) } ?: env.pageRgb, so["up"] == true))
+                        assertEquals("$e sceneShade $args", call["out"], out)
+                        next = env.at
                         checked++
                     }
                     "shade" -> {
