@@ -64,7 +64,7 @@ class CustomiseActivity : Activity() {
         val id = intent.getStringExtra(SCENE) ?: saved?.scene ?: SceneLibrary.all(this).first().id
         file = SceneLibrary.get(this, id) ?: SceneLibrary.all(this).first()
         look = savedInstanceState?.getString("look")?.let { Look.parse(it) }
-            ?: saved?.takeIf { it.scene == file.id }
+            ?: SceneWallpaper.remembered(l, file.id)
             ?: Look.of(file, newSeed())
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
@@ -102,6 +102,12 @@ class CustomiseActivity : Activity() {
     private fun initSeeds() {
         seeds[0] = look.seed
         for (i in 1 until seeds.size) seeds[i] = newSeed()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // he never loses changes: the scene keeps them, though only Set makes them the wallpaper
+        SceneWallpaper.remember(l, look)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -346,6 +352,7 @@ class CustomiseActivity : Activity() {
 
     private fun set() {
         l.layout.setPref("wallpaperLook", look.toJson())
+        SceneWallpaper.remember(l, look)
         if (!SceneWallpaper.isCurrent(this)) {
             try {
                 startActivity(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)

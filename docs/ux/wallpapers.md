@@ -143,7 +143,11 @@ outlined. Below, a sheet built from what the scene declares. The first view is s
 - **Where home sits** and **zoom:** drag the picture or the strip to move home's window across the
   three screens; pinch to zoom up to 2×.
 - **Set wallpaper** saves. If our scenes aren't the wallpaper yet, Android's own preview opens to
-  confirm it once (an app can't set a live wallpaper by itself). Back changes nothing.
+  confirm it once (an app can't set a live wallpaper by itself). Back leaves the wallpaper as it
+  was.
+- **Each scene remembers** its colours, palette, time and choices as he last left them, set or not
+  (`wallpaperLooks`, by scene), so coming back to a scene, here or in Made for you, shows his
+  version, never a fresh random one.
 
 Not offered:
 - **The phone's accent as a colour source:** Android takes its accent from the wallpaper, so

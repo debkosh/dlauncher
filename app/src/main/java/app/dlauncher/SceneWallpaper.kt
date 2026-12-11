@@ -384,6 +384,20 @@ class SceneWallpaper : WallpaperService() {
 
         fun current(l: Launcher): Look? = Look.parse(l.layout.pref("wallpaperLook", ""))
 
+        /**
+         * Each scene's look as he last left it (`wallpaperLooks`, by scene), so a scene he comes
+         * back to keeps his colours and choices; the wallpaper itself is `wallpaperLook`.
+         */
+        fun remembered(l: Launcher, scene: String): Look? =
+            Look.parse(org.json.JSONObject(l.layout.pref("wallpaperLooks", "{}")).optString(scene)) ?: current(l)?.takeIf { it.scene == scene }
+
+        fun remember(l: Launcher, look: Look) {
+            val all = org.json.JSONObject(l.layout.pref("wallpaperLooks", "{}"))
+            if (all.optString(look.scene) == look.toJson()) return
+            all.put(look.scene, look.toJson())
+            l.layout.setPref("wallpaperLooks", all.toString())
+        }
+
         fun phoneDark(c: Context) = (c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
         /**
