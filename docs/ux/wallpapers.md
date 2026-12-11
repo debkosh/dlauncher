@@ -141,8 +141,9 @@ outlined. Below, a sheet built from what the scene declares. The first view is s
     colours stay when you shuffle".
   - **Hue:** with nothing kept, it leans the whole palette (gulal's accent); with one or two kept, it
     turns the first kept colour around the wheel.
-- **Sun and moon** (scenes that have them): **Follows the time of day**, on by default. Off, a slider
-  holds the sun and moon at one hour.
+- **Sun and moon** (scenes that have them): **Follows the time**, on by default. Off, two sliders
+  hold them: **Time of day**, and **Date** through the year, which sets the moon's phase and how
+  high the sun climbs. Turning it off starts from 18:00 today.
 - The scene's own options.
 - **For your icons:** **Dim**, up to 60 %, and **Blur**.
 - **Where home sits** and **zoom:** drag the picture or the strip to move home's window across the
@@ -187,7 +188,7 @@ Not offered:
 
 The look is one pref, `wallpaperLook`: a JSON object with
 - the scene;
-- seed, Radiant, kept colours and their slots, hue, scheme and hour;
+- seed, Radiant, kept colours and their slots, hue, scheme, hour and day;
 - the option values;
 - start, zoom, dim and blur.
 

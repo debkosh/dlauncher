@@ -176,6 +176,18 @@ class ScenesTest {
         assertEquals(Look("x", "s", picks = listOf("#f5a623"), slots = listOf(0)), l.keep(1, "#a7c48a"))
     }
 
+    /** A fixed day and hour hold the sun and moon there, this year; the day survives saving. */
+    @Test
+    fun aFixedDayHoldsTheMoon() {
+        val now = millis(2026, 12, 10, 12, 0)
+        val l = Look("x", "s", hour = 21.0, day = 32)
+        val held = l.sky(now, utc)
+        val feb1 = Sky(millis(2026, 2, 1, 21, 0), utc)
+        assertEquals(feb1.moonPhase, held.moonPhase, 1e-9)
+        assertEquals(21.0, held.hour, 0.02)
+        assertEquals(l, Look.parse(l.toJson()))
+    }
+
     /** Radiant is gulal's radiant scene, with or without kept colours, and survives saving. */
     @Test
     fun radiantIsGulalsRadiantScene() {

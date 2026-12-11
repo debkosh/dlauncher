@@ -14,7 +14,8 @@ import org.json.JSONObject
  * - `radiant`: gulal's radiant palette, vivid and round the whole wheel, instead of the calm one.
  * - `scheme`: "auto" follows the phone's dark theme, "light", "dark", or "daynight", dark
  *   while the sun is down.
- * - `hour`: null follows the time of day; otherwise the sun and moon hold at that hour.
+ * - `hour`: null follows the time; otherwise the sun and moon hold at that hour, on `day` of the
+ *   year (1 to 365; null is today), which sets the moon's phase and the season.
  * - `values`: the scene's own options.
  * - `start`: where home sits across the picture, 0 (left) to 1 (right); `zoom`, 1 to 2.
  * - `dim` 0 to 0.6 and `blur` 0 to 1, for the icons' sake.
@@ -28,6 +29,7 @@ data class Look(
     val radiant: Boolean = false,
     val scheme: String = "auto",
     val hour: Double? = null,
+    val day: Int? = null,
     val values: Map<String, Double> = emptyMap(),
     val start: Double = 0.5,
     val zoom: Double = 1.0,
@@ -40,6 +42,7 @@ data class Look(
         hue?.let { put("hue", it) }
         if (radiant) put("radiant", true)
         hour?.let { put("hour", it) }
+        day?.let { put("day", it) }
         put("values", JSONObject().apply { values.forEach { (k, v) -> put(k, v) } })
         put("start", start); put("zoom", zoom); put("dim", dim); put("blur", blur)
     }.toString()
@@ -52,11 +55,12 @@ data class Look(
         else -> phoneDark
     }
 
-    /** The sun and moon's clock: now, or now's date at the hour he fixed. */
+    /** The sun and moon's clock: now, or the day and hour he fixed (this year). */
     fun sky(now: Long, zone: java.util.TimeZone): Sky {
         val h = hour ?: return Sky(now, zone)
         val cal = java.util.Calendar.getInstance(zone).apply {
             timeInMillis = now
+            day?.let { set(java.util.Calendar.DAY_OF_YEAR, it) }
             set(java.util.Calendar.HOUR_OF_DAY, h.toInt()); set(java.util.Calendar.MINUTE, ((h % 1) * 60).toInt())
         }
         return Sky(cal.timeInMillis, zone)
@@ -101,6 +105,7 @@ data class Look(
                 o.optBoolean("radiant", false),
                 o.optString("scheme", "auto"),
                 if (o.has("hour")) o.getDouble("hour") else null,
+                if (o.has("day")) o.getInt("day") else null,
                 v?.keys()?.asSequence()?.associateWith { v.getDouble(it) }.orEmpty(),
                 o.optDouble("start", 0.5), o.optDouble("zoom", 1.0), o.optDouble("dim", 0.0), o.optDouble("blur", 0.0),
             )

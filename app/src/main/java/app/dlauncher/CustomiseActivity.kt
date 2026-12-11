@@ -213,10 +213,15 @@ class CustomiseActivity : Activity() {
             val hour = slider("Time of day", { (look.hour ?: 12.0) / 24 }, { look.hour?.let { "%d:%02d".format(it.toInt(), ((it % 1) * 60).toInt()) } ?: "" }) {
                 update(look.copy(hour = (it * 24 * 4).roundToInt() / 4.0))
             }
-            col.addView(k.row(null, "Follows the time of day", { "The sun and moon are where they are now, the moon in its phase" },
-                k.switch(look.hour == null) { on -> update(look.copy(hour = if (on) null else 18.0)) }))
+            // the date sets the moon's phase and how high the sun climbs
+            val date = slider("Date", { ((look.day ?: today()) - 1) / 364.0 }, { dayName(look.day ?: today()) }) {
+                update(look.copy(day = 1 + (it * 364).roundToInt()))
+            }
+            col.addView(k.row(null, "Follows the time", { "The sun and moon are where they are now, the moon in its phase" },
+                k.switch(look.hour == null) { on -> update(if (on) look.copy(hour = null, day = null) else look.copy(hour = 18.0, day = today())) }))
             col.addView(hour)
-            refresh += { hour.visibility = if (look.hour == null) View.GONE else View.VISIBLE }
+            col.addView(date)
+            refresh += { val v = if (look.hour == null) View.GONE else View.VISIBLE; hour.visibility = v; date.visibility = v }
         }
         if (file.options.isNotEmpty()) col.addView(k.header(file.name))
         for (o in file.options) col.addView(option(o))
@@ -268,6 +273,13 @@ class CustomiseActivity : Activity() {
     }
 
     private val shown = IntArray(5) { -1 }
+
+    private fun today() = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
+
+    private fun dayName(d: Int): String {
+        val c = java.util.Calendar.getInstance().apply { set(java.util.Calendar.DAY_OF_YEAR, d) }
+        return java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault()).format(c.time)
+    }
 
     private fun sky() = look.sky(System.currentTimeMillis(), TimeZone.getDefault())
     private fun dark() = look.dark(SceneWallpaper.phoneDark(this), sky())
