@@ -102,7 +102,29 @@ class CustomiseActivity : Activity() {
 
     private fun initSeeds() {
         seeds[0] = look.seed
-        for (i in 1 until seeds.size) seeds[i] = newSeed()
+        fill(1)
+    }
+
+    /**
+     * New palettes from `from` on that don't repeat: each one's main colour (the scene's first)
+     * at least 30° round the wheel from every other shown, so six tiles are six different looks.
+     */
+    private fun fill(from: Int) {
+        fun hue(seed: String) = look.copy(seed = seed, colours = emptyMap()).palette(false).second[file.colours.firstOrNull()?.slot ?: 0].hue
+        val taken = (0 until from).map { hue(seeds[it]) }.toMutableList()
+        for (i in from until seeds.size) {
+            var best = newSeed()
+            var gap = -1.0
+            for (t in 0 until 200) {
+                val s = newSeed()
+                val h = hue(s)
+                val d = taken.minOfOrNull { val a = Math.abs(Gulal.wrap(h - it)); minOf(a, 360 - a) } ?: 360.0
+                if (d > gap) { gap = d; best = s }
+                if (d >= 30) break
+            }
+            seeds[i] = best
+            taken += hue(best)
+        }
     }
 
     override fun onPause() {
@@ -162,7 +184,7 @@ class CustomiseActivity : Activity() {
             setPadding(k.px(56), 0, k.px(16), k.px(12))
             // a palette replaces all the colours; he changes any of them after
             addView(Segmented(k, listOf(false, true), look.radiant, widthDp = 96, label = { if (it) "Radiant" else "Calm" }) {
-                editing = null; update(look.copy(radiant = it, colours = emptyMap()))
+                editing = null; look = look.copy(radiant = it, colours = emptyMap()); fill(1); changed()
             })
         })
         // six palettes to tap, each a seed (its shapes too); Shuffle brings six more and takes the first
@@ -181,7 +203,7 @@ class CustomiseActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(k.px(44), 0, k.px(8), 0)
             addView(k.textButton("Shuffle for more") {
-                for (i in seeds.indices) seeds[i] = newSeed()
+                fill(0)
                 editing = null; update(look.copy(seed = seeds[0], colours = emptyMap()))
             })
             addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))

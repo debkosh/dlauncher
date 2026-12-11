@@ -126,6 +126,8 @@ outlined. Below, a sheet built from what the scene declares. The first view is s
     three, each showing the scene's colours from it side by side; his is ringed. Tapping one, Calm
     or Radiant, or **Shuffle for more** (six new palettes, the first taken) replaces all the colours;
     he can change any of them after. Each palette is a seed, so it brings its own shapes too.
+    The six never repeat: each one's main colour (the scene's first) sits at least 30° round the
+    wheel from the others shown.
   - **Calm** is gulal's `fluent(5)` over a 110° arc: one family of hues. **Radiant** is gulal's
     `scene(5, { radiant: true })`: hues round the whole wheel, neighbours contrasting, much
     stronger, and its shades keep their strength. In a radiant look his own colours keep their
