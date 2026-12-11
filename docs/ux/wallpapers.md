@@ -119,8 +119,9 @@ outlined. Below, a sheet built from what the scene declares. The first view is s
     the top (a small draft of the scene, about a millisecond), not the colour as picked. A sun or
     moon that isn't up doesn't count. The swatches show the same: what each would become there.
   - Every scene starts with its own designed colours.
-  - Tapping a chip rings it and opens swatches under the chips: twelve hues round the wheel in four
-    strengths, soft to vivid (gulal's OKLCH, lightness 0.64). Tapping one sets that colour exactly; his current one is ringed, or the nearest to it.
+  - Tapping a chip rings it and opens swatches under the chips: twelve hues round the wheel in two
+    strengths, muted and clear (gulal's OKLCH, lightness 0.64, chroma 0.04 and 0.12; stronger rows
+    looked the same once shaded). Tapping one sets that colour exactly; his current one is ringed, or the nearest to it.
     Tapping the chip again closes them. **Reset** puts the scene's own colour back in that slot.
   - **Or try a ready-made palette:** **Calm** or **Radiant**, then six palettes to tap, two rows of
     three, each showing the scene's colours from it side by side in their painted tones, as the chips; his is ringed. Tapping one, Calm

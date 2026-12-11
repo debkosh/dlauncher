@@ -237,12 +237,13 @@ class CustomiseActivity : Activity() {
     }
 
     /**
-     * The colours to choose from for the slot he is changing: gulal's hues round the wheel, in
-     * four strengths from soft to vivid, and Reset to the scene's own.
+     * The colours to choose from for the slot he is changing: gulal's hues round the wheel, muted
+     * and clear, and Reset to the scene's own.
      */
     private fun swatches(): View {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(k.px(56), k.px(12), k.px(16), 0); visibility = View.GONE }
-        for (strength in listOf(0.03, 0.07, 0.12, 0.18)) {
+        // muted and clear: past about 0.12 the shades cap chroma, so stronger rows would look the same
+        for (strength in listOf(0.04, 0.12)) {
             box.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 for (h in 0 until 12) {
