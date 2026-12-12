@@ -139,6 +139,10 @@ outlined. Below, a sheet built from what the scene declares. The first view is s
   - **Auto** (the default) follows the phone's dark theme;
   - **Light** and **Dark** stay put;
   - **By the sun** is light while the sun is up.
+  - **Brightness in light** and **Brightness in dark**, 60 to 120 %, in steps of 5: each scales the
+    picture's lightness (OKLab L, so the colours keep their hue rather than greying as Dim does)
+    in its own scheme only, so a scene too bright by day turns down without darkening its night.
+    Only the ones the scheme can show appear: Light shows the first, Dark the second.
 
 - **Sun and moon** (every landscape): **Follows the time**, on by default. Off, two sliders hold
   them: **Time of day**, and **Date** through the year, which sets the moon's phase and how high
@@ -188,7 +192,7 @@ Not offered:
   A change of scheme waiting since he last saw home happens at the same moment.
 - It reports its colours. From Android 12 it also sets its own hint:
   - "supports dark text" on the light scheme, so home's labels turn dark as home-quick.md says,
-    unless Dim is a quarter or more;
+    unless Brightness in light and Dim together take a quarter or more off;
   - "dark theme" on the dark one.
 - An app update keeps it as the wallpaper.
 
@@ -196,7 +200,8 @@ The look is one pref, `wallpaperLook`: a JSON object with
 - the scene;
 - seed, Radiant, his colours by slot, scheme, hour and day;
 - the option values;
-- start, zoom, dim and blur.
+- start, zoom, dim and blur;
+- the brightness in light and in dark.
 
 It syncs with his other settings.
 

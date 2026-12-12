@@ -2,6 +2,7 @@ package app.dlauncher
 
 import java.io.File
 import java.util.TimeZone
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -105,6 +106,23 @@ class ScenesTest {
         }
     }
 
+    /** Brightness in light turns the light picture down and leaves the dark one alone; at 1 it changes nothing. */
+    @Test
+    fun brightnessIsPerScheme() {
+        val sky = Sky(millis(2026, 12, 10, 12, 0, india), india)
+        val f = files().first { it.id == "meadow" }
+        fun paint(l: Look, dark: Boolean) = Painter.paint(f, l, 120, 260, dark, sky)
+        fun mean(px: IntArray) = px.map { (it shr 8) and 0xff }.average()
+        val base = Look(f.id, "test")
+        val down = base.copy(lightLevel = 0.8)
+        assertTrue(mean(paint(down, false)) < mean(paint(base, false)) - 20)
+        assertArrayEquals(paint(base, true), paint(down, true))
+        assertTrue(mean(paint(base.copy(darkLevel = 1.2), true)) > mean(paint(base, true)))
+        val px = paint(base, false).copyOf()
+        Scenes.expose(px, 1f)
+        assertArrayEquals(paint(base, false), px)
+    }
+
     /** Ranges step darker towards the front in both schemes: land below sky, nearer below farther. */
     @Test
     fun rangesGetDarkerTowardsTheFront() {
@@ -156,7 +174,7 @@ class ScenesTest {
 
     @Test
     fun lookRoundTrips() {
-        val l = Look("ranges", "abc", colours = mapOf(0 to "#5b6f9a", 3 to "#3f6b4a"), scheme = "daynight", hour = 18.5, values = mapOf("ridges" to 5.0), start = 0.3, zoom = 1.4, dim = 0.2, blur = 0.5)
+        val l = Look("ranges", "abc", colours = mapOf(0 to "#5b6f9a", 3 to "#3f6b4a"), scheme = "daynight", hour = 18.5, values = mapOf("ridges" to 5.0), start = 0.3, zoom = 1.4, dim = 0.2, blur = 0.5, lightLevel = 0.8, darkLevel = 1.15)
         assertEquals(l, Look.parse(l.toJson()))
         assertNull(Look.parse(""))
     }

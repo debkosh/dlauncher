@@ -18,6 +18,8 @@ import org.json.JSONObject
  * - `values`: the scene's own options.
  * - `start`: where home sits across the picture, 0 (left) to 1 (right); `zoom`, 1 to 2.
  * - `dim` 0 to 0.6 and `blur` 0 to 1, for the icons' sake.
+ * - `lightLevel` and `darkLevel`: how bright the picture is in light and in dark, 0.6 to 1.2 of
+ *   its designed lightness, so a scene too bright by day can be turned down without darkening its night.
  */
 data class Look(
     val scene: String,
@@ -32,7 +34,11 @@ data class Look(
     val zoom: Double = 1.0,
     val dim: Double = 0.0,
     val blur: Double = 0.0,
+    val lightLevel: Double = 1.0,
+    val darkLevel: Double = 1.0,
 ) {
+    fun level(dark: Boolean) = if (dark) darkLevel else lightLevel
+
     fun toJson(): String = JSONObject().apply {
         put("scene", scene); put("seed", seed); put("scheme", scheme)
         if (radiant) put("radiant", true)
@@ -41,6 +47,7 @@ data class Look(
         day?.let { put("day", it) }
         put("values", JSONObject().apply { values.forEach { (k, v) -> put(k, v) } })
         put("start", start); put("zoom", zoom); put("dim", dim); put("blur", blur)
+        put("lightLevel", lightLevel); put("darkLevel", darkLevel)
     }.toString()
 
     /** Light or dark, from the scheme, the phone's theme and the sun. */
@@ -93,6 +100,7 @@ data class Look(
                 if (o.has("day")) o.getInt("day") else null,
                 v?.keys()?.asSequence()?.associateWith { v.getDouble(it) }.orEmpty(),
                 o.optDouble("start", 0.5), o.optDouble("zoom", 1.0), o.optDouble("dim", 0.0), o.optDouble("blur", 0.0),
+                o.optDouble("lightLevel", 1.0), o.optDouble("darkLevel", 1.0),
             )
         } catch (_: Exception) {
             null
@@ -110,6 +118,7 @@ object Painter {
         val seed = Gulal.hash(look.seed)
         val px = IntArray(w * h)
         Scenes.render(file.build(w, h, g, pal, sky, seed, look.values, bodies), px, w, h, seed, file.root["grain"]?.toFloat() ?: 1.6f)
+        Scenes.expose(px, look.level(dark).toFloat())
         finish(px, w, h, look)
         return px
     }
@@ -117,7 +126,9 @@ object Painter {
     /** What each colour slot becomes in the picture, lightest first (SceneFile.tones), from a small draft. */
     fun tones(file: SceneFile, look: Look, dark: Boolean, sky: Sky): Map<Int, List<Int>> {
         val (g, pal) = look.palette(dark)
+        val k = look.level(dark).toFloat()
         return file.tones(270, 195, g, pal, sky, Gulal.hash(look.seed), look.values)
+            .mapValues { (_, t) -> t.toIntArray().also { Scenes.expose(it, k) }.toList() }
     }
 
     /**
@@ -141,11 +152,14 @@ object Painter {
             val size = (2 * b.reach).toInt() + 2
             val px = IntArray(size * size)
             Scenes.renderOver(b.layers(size / 2f, size / 2f), px, size, size, seed, grain)
+            Scenes.expose(px, look.level(dark).toFloat())
             Scenes.dim(px, look.dim.toFloat())
             Sprite(b, px, size)
         }
-        Scenes.dim(back, look.dim.toFloat())
-        Scenes.dim(front, look.dim.toFloat())
+        for (px in listOf(back, front)) {
+            Scenes.expose(px, look.level(dark).toFloat())
+            Scenes.dim(px, look.dim.toFloat())
+        }
         return Layered(back, front, sprites)
     }
 

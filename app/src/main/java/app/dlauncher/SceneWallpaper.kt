@@ -362,10 +362,10 @@ class SceneWallpaper : WallpaperService() {
             val small = Bitmap.createScaledBitmap(crop, 112, (112f * r.height() / r.width()).toInt().coerceAtLeast(1), true)
             val found = WallpaperColors.fromBitmap(small)
             if (Build.VERSION.SDK_INT < 31) return found
-            // dimmed by a quarter or more, the light scheme is no longer light enough for dark text
+            // turned down or dimmed by a quarter or more, the light scheme is no longer light enough for dark text
             val hints = when {
                 dark -> WallpaperColors.HINT_SUPPORTS_DARK_THEME
-                look.dim < 0.25 -> WallpaperColors.HINT_SUPPORTS_DARK_TEXT
+                look.lightLevel * (1 - look.dim) > 0.75 -> WallpaperColors.HINT_SUPPORTS_DARK_TEXT
                 else -> 0
             }
             return WallpaperColors(found.primaryColor, found.secondaryColor, found.tertiaryColor, hints)

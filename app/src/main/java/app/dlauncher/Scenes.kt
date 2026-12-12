@@ -359,6 +359,26 @@ object Scenes {
     // ---------------------------------------------------------------------------------------
     // Finishing, for our scenes and for photos alike: dim, then blur.
 
+    /**
+     * Brightness: scales every colour's OKLab lightness by `k`, keeping its hue. Lightness is the
+     * cube root of linear light, so this is linear light times k³ on each channel, a table lookup;
+     * chroma follows lightness, as in less light rather than grey over the top. Alpha is kept.
+     */
+    fun expose(px: IntArray, k: Float) {
+        if (k == 1f) return
+        val gain = k.toDouble() * k * k
+        val lut = IntArray(256) { v ->
+            val c = v / 255.0
+            val lin = (if (c <= 0.04045) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)) * gain
+            val e = if (lin <= 0.0031308) 12.92 * lin else 1.055 * Math.pow(lin, 1 / 2.4) - 0.055
+            (e * 255 + 0.5).toInt().coerceIn(0, 255)
+        }
+        for (i in px.indices) {
+            val c = px[i]
+            px[i] = (c and 0xff000000.toInt()) or (lut[(c shr 16) and 0xff] shl 16) or (lut[(c shr 8) and 0xff] shl 8) or lut[c and 0xff]
+        }
+    }
+
     /** Darkens towards black by `amount` (0..1). */
     fun dim(px: IntArray, amount: Float) {
         if (amount <= 0f) return

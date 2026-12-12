@@ -217,6 +217,16 @@ class CustomiseActivity : Activity() {
                 label = { when (it) { "auto" -> "Auto"; "light" -> "Light"; "dark" -> "Dark"; else -> "By the sun" } }) { update(look.copy(scheme = it)) })
         })
         col.addView(k.text("Auto follows the phone's dark theme; By the sun is light while the sun is up.", 13f, p.variant).apply { setPadding(k.px(56), 0, k.px(16), k.px(8)) })
+        // how bright each is, so a scene too bright by day turns down without darkening its night
+        fun level(title: String, get: () -> Double, set: (Double) -> Unit) =
+            slider(title, { (get() - 0.6) / 0.6 }, { "${(get() * 100).roundToInt()} %" }) { set(0.6 + (it * 12).roundToInt() * 0.05) }
+        val light = level("Brightness in light", { look.lightLevel }) { update(look.copy(lightLevel = it)) }
+        val darkLevel = level("Brightness in dark", { look.darkLevel }) { update(look.copy(darkLevel = it)) }
+        col.addView(light); col.addView(darkLevel)
+        refresh += {
+            light.visibility = if (look.scheme == "dark") View.GONE else View.VISIBLE
+            darkLevel.visibility = if (look.scheme == "light") View.GONE else View.VISIBLE
+        }
         sunAndMoon(col)
         // the rest waits under More, closed, so the first view stays short
         val more = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
