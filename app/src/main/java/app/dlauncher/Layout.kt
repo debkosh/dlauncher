@@ -112,6 +112,7 @@ class Layout(private val store: Store) {
     fun pref(name: String, default: String): String = prefsObj().optString(name, default)
     fun pref(name: String, default: Int): Int = prefsObj().optInt(name, default)
     fun pref(name: String, default: Boolean): Boolean = prefsObj().optBoolean(name, default)
+    fun pref(name: String, default: Double): Double = prefsObj().optDouble(name, default)
 
     // Pages (docs/ux/pages-view.md): an ordered list of "frequent" and his own pages ("page1",
     // "page2", ...), one of which is home. Any page can come first; Frequent can be left out.

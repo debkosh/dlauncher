@@ -38,6 +38,7 @@ class HomeActivity : Activity() {
             if (which and android.app.WallpaperManager.FLAG_SYSTEM != 0 && c != null) {
                 val dark = Ink.darkFor(c)
                 if (dark != l.darkInk) { l.darkInk = dark; inkStatusBar(); root.refresh() }
+                backdrop()
             }
         }, android.os.Handler(mainLooper))
         root = HomeView(this)
@@ -49,7 +50,26 @@ class HomeActivity : Activity() {
             // The first catalog of this process: rank once so Frequent and recent are not empty.
             if (!ranked) { ranked = true; l.prepare { if (l.apply()) root.refresh() } }
         }
-        l.layout.onChange { root.refresh() }
+        l.layout.onChange { root.refresh(); backdrop() }
+        backdrop()
+    }
+
+    /**
+     * Dim (settings, Home screen) for any wallpaper but our scene, which dims and blurs itself
+     * (SceneWallpaper): a black scrim in home's window. Blur stays the scene's alone: Android
+     * blurs only behind translucent windows, and home is not one.
+     */
+    fun backdrop() {
+        val wm = android.app.WallpaperManager.getInstance(this)
+        val ours = try { wm.wallpaperInfo?.packageName == packageName } catch (_: Exception) { false }
+        val dim = if (ours) 0.0 else l.layout.pref(WALLPAPER_DIM, 0.0)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.argb((dim * 255).toInt(), 0, 0, 0)))
+    }
+
+    companion object {
+        const val WALLPAPER_DIM = "wallpaperDim"
+        const val WALLPAPER_BLUR = "wallpaperBlur"
+        const val MAX_DIM = 0.6
     }
 
     override fun onStart() {
@@ -72,6 +92,7 @@ class HomeActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (l.apply() or l.usageGrantedSince()) root.refresh()
+        backdrop()
         l.cadence?.homeShown()
         root.shown()
     }
@@ -231,7 +252,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     /** Every pref that changes how home is drawn, as one string. */
     private fun lookKey() = LOOK.joinToString("|") { l.layout.pref(it, "") } + "|ink=" + l.darkInk
     private var look = ""
-    private companion object { val LOOK = listOf("surface", "iconSize", "rows", "columns", "iconShape", "iconNames", "pageDots", "wallpaperScroll", "spacing") }
+    private companion object { val LOOK = listOf("surface", "iconSize", "rows", "columns", "iconShape", "iconNames", "pageDots", "wallpaperScroll", "spacing", Ink.SHADOW) }
 
     /** Home came to the front: the page in view is shown again (its widgets hear it). */
     fun shown() { surface?.shown() }

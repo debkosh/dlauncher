@@ -37,8 +37,8 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
         color = labelColor
         textAlign = Paint.Align.CENTER
         // Light ink: a soft black shadow; dark ink: a soft white glow (home-quick.md, home ink).
-        if (Color.luminance(labelColor) > 0.5f) setShadowLayer(3 * d, 0f, d, 0x99000000.toInt())
-        else if (labelColor == Ink.DARK_LABEL) setShadowLayer(2 * d, 0f, 0f, 0x59FFFFFF)
+        if (Color.luminance(labelColor) > 0.5f) with(Ink) { shaded(false, d) }
+        else if (labelColor == Ink.DARK_LABEL) with(Ink) { shaded(true, d) }
     }
     private val iconPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val grey = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })

@@ -1,5 +1,6 @@
 package app.dlauncher
 
+import kotlin.math.roundToInt
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
@@ -339,7 +340,37 @@ class SettingsActivity : Activity() {
             k.header("Frequent"),
             liveRow(R.drawable.ic_trending, "Frequent page", { "Your most used apps, after home" }, freq),
             usage,
+            k.header("Wallpaper"),
+            wallSlider("Dim", HomeActivity.WALLPAPER_DIM, HomeActivity.MAX_DIM) { if (it < 0.005) "Off" else "${(it / HomeActivity.MAX_DIM * 100).roundToInt()} %" },
+            wallSlider("Blur", HomeActivity.WALLPAPER_BLUR, 1.0, note = "On dlauncher scenes") { if (it < 0.01) "Off" else "${(it * 100).roundToInt()} %" },
+            liveRow(R.drawable.ic_title, "Label shadows", { "Under names and text on the wallpaper" },
+                Segmented(k, listOf("off", "soft", "strong"), pref(Ink.SHADOW, "soft"), widthDp = 68, label = { it.replaceFirstChar(Char::uppercase) }) { set(Ink.SHADOW, it) }),
         )
+    }
+
+    /**
+     * A wallpaper slider for every wallpaper (our scene reads it, home dims or blurs any other).
+     * Written once the finger rests, so the scene isn't redrawn at every step of a drag.
+     */
+    private fun wallSlider(title: String, name: String, max: Double, note: String? = null, shows: (Double) -> String): View {
+        var v = l.layout.pref(name, 0.0)
+        val value = k.text(shows(v), 14f, p.variant)
+        val save = Runnable { set(name, v) }
+        val s = Slider(this, k, (v / max).toFloat()) { at ->
+            v = at * max; value.text = shows(v)
+            host.removeCallbacks(save); host.postDelayed(save, 250)
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(k.px(56), k.px(8), k.px(16), 0)
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(k.text(title, 16f, p.onSurface), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(value)
+            })
+            note?.let { addView(k.text(it, 14f, p.variant)) }
+            addView(s, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, k.px(40)))
+        }
     }
 
     // Previews: the real Cell and Grid that home uses, so they can't drift from it.

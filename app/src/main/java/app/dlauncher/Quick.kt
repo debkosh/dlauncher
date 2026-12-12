@@ -149,8 +149,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         hint.apply {
             text = "Your home page\nLong-press an app in the drawer and drag it here"
             textSize = 14f; gravity = Gravity.CENTER
-            if (l.darkInk) { setTextColor(0xCC1F1F1F.toInt()); setShadowLayer(2 * d, 0f, 0f, 0x59FFFFFF) }
-            else { setTextColor(0xCCFFFFFF.toInt()); setShadowLayer(3 * d, 0f, d, 0x99000000.toInt()) }
+            setTextColor(if (l.darkInk) 0xCC1F1F1F.toInt() else 0xCCFFFFFF.toInt())
+            with(Ink) { shaded(l.darkInk, d) }
         }
         addView(hint, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         dots.orientation = LinearLayout.HORIZONTAL
@@ -159,7 +159,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         partial.apply {
             text = "Frequent is partial. Allow usage access   ✕"
             setTextColor(Color.WHITE); textSize = 13f; gravity = Gravity.CENTER
-            setShadowLayer(3 * d, 0f, d, 0x99000000.toInt())
+            with(Ink) { shaded(false, d) }
             setPadding(0, (12 * d).toInt(), 0, (12 * d).toInt())
             setOnClickListener { home.openUsageAccess() }
             setOnLongClickListener { l.layout.setPref("partialDismissed", true); true }

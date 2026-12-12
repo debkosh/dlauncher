@@ -119,8 +119,7 @@ class WorldClock(private val wid: String, private val model: Layout) : Widget {
                 it.color = if (dark) Ink.DARK_LABEL else Color.WHITE
                 when {
                     !p.full -> it.clearShadowLayer()
-                    dark -> it.setShadowLayer(2 * d, 0f, 0f, 0x59FFFFFF)
-                    else -> it.setShadowLayer(4 * d, 0f, d, 0x80000000.toInt())
+                    else -> with(Ink) { it.shaded(dark, d) }
                 }
             }
             name.alpha = 0xCC
