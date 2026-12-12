@@ -51,7 +51,8 @@ class CustomiseActivity : Activity() {
     private val seeds = Array(6) { "" }
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
-    private var asked = 0
+    private var drawing = false
+    private var again = false
     private val refresh = ArrayList<() -> Unit>()
     private val sw get() = resources.displayMetrics.widthPixels
     private val sh get() = resources.displayMetrics.heightPixels
@@ -380,21 +381,26 @@ class CustomiseActivity : Activity() {
         }
         tiles.forEach { it.invalidate() }
         strip.invalidate(); preview.invalidate()
-        val ask = ++asked
+        draw()
+    }
+
+    /** Draws the preview off the main thread, one at a time: a change made while one draws is drawn the moment it lands,
+     *  so a dragged slider moves the picture as fast as the phone can paint it. */
+    private fun draw() {
+        if (drawing) { again = true; return }
+        drawing = true; again = false
         val now = look
-        main.removeCallbacksAndMessages(null)
-        main.postDelayed({
-            worker.execute {
-                val sky = now.sky(System.currentTimeMillis(), TimeZone.getDefault())
-                val bmp = SceneWallpaper.render(file, now, sw, sh, now.dark(SceneWallpaper.phoneDark(this), sky), sky, budget = 1.2e6)
-                main.post {
-                    if (ask != asked) { bmp.recycle(); return@post }
-                    preview.bmp?.recycle()
-                    preview.bmp = bmp
-                    preview.invalidate(); strip.invalidate()
-                }
+        worker.execute {
+            val sky = now.sky(System.currentTimeMillis(), TimeZone.getDefault())
+            val bmp = SceneWallpaper.render(file, now, sw, sh, now.dark(SceneWallpaper.phoneDark(this), sky), sky, budget = 1.2e6)
+            main.post {
+                preview.bmp?.recycle()
+                preview.bmp = bmp
+                preview.invalidate(); strip.invalidate()
+                drawing = false
+                if (again) draw()
             }
-        }, 80)
+        }
     }
 
     private fun set() {
