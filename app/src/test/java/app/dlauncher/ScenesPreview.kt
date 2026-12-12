@@ -51,10 +51,10 @@ class ScenesPreview {
             val strips = ArrayList<IntArray>()
             for ((hour, days, dark) in frames) {
                 val sky = Sky(at(hour, days), zone)
-                val look = Look.of(f, seed).copy(
-                    dim = System.getenv("SCENES_DIM")?.toDouble() ?: 0.0, blur = System.getenv("SCENES_BLUR")?.toDouble() ?: 0.0)
+                val look = Look.of(f, seed)
+                val fin = Finish(System.getenv("SCENES_DIM")?.toDouble() ?: 0.0, System.getenv("SCENES_BLUR")?.toDouble() ?: 0.0)
                 val t0 = System.nanoTime()
-                val px = Painter.paint(f, look, w, h, dark, sky)
+                val px = Painter.paint(f, look, w, h, dark, sky, fin = fin)
                 val ms = (System.nanoTime() - t0) / 1_000_000
                 val mid = crop(px, w, h, (w - sw) / 2, sw)
                 val (white, ink) = labels(mid, sw, h, dp)

@@ -17,7 +17,6 @@ import org.json.JSONObject
  *   year (1 to 365; null is today), which sets the moon's phase and the season.
  * - `values`: the scene's own options.
  * - `start`: where home sits across the picture, 0 (left) to 1 (right); `zoom`, 1 to 2.
- * - `dim` 0 to 0.6 and `blur` 0 to 1, for the icons' sake.
  * - `lightLevel` and `darkLevel`: how bright the picture is in light and in dark, 0.6 to 1.2 of
  *   its designed lightness, so a scene too bright by day can be turned down without darkening its night.
  */
@@ -32,8 +31,6 @@ data class Look(
     val values: Map<String, Double> = emptyMap(),
     val start: Double = 0.5,
     val zoom: Double = 1.0,
-    val dim: Double = 0.0,
-    val blur: Double = 0.0,
     val lightLevel: Double = 1.0,
     val darkLevel: Double = 1.0,
 ) {
@@ -46,7 +43,7 @@ data class Look(
         hour?.let { put("hour", it) }
         day?.let { put("day", it) }
         put("values", JSONObject().apply { values.forEach { (k, v) -> put(k, v) } })
-        put("start", start); put("zoom", zoom); put("dim", dim); put("blur", blur)
+        put("start", start); put("zoom", zoom)
         put("lightLevel", lightLevel); put("darkLevel", darkLevel)
     }.toString()
 
@@ -99,7 +96,7 @@ data class Look(
                 if (o.has("hour")) o.getDouble("hour") else null,
                 if (o.has("day")) o.getInt("day") else null,
                 v?.keys()?.asSequence()?.associateWith { v.getDouble(it) }.orEmpty(),
-                o.optDouble("start", 0.5), o.optDouble("zoom", 1.0), o.optDouble("dim", 0.0), o.optDouble("blur", 0.0),
+                o.optDouble("start", 0.5), o.optDouble("zoom", 1.0),
                 o.optDouble("lightLevel", 1.0), o.optDouble("darkLevel", 1.0),
             )
         } catch (_: Exception) {
@@ -108,18 +105,29 @@ data class Look(
     }
 }
 
+/**
+ * Dim (0 to 0.6) and blur (0 to 1), for the icons' sake: the launcher's, one for every wallpaper
+ * (settings, Home screen, Wallpaper), so not part of a scene's look.
+ */
+data class Finish(val dim: Double = 0.0, val blur: Double = 0.0) {
+    companion object {
+        val NONE = Finish()
+        fun of(l: Launcher) = Finish(l.layout.pref(HomeActivity.WALLPAPER_DIM, 0.0), l.layout.pref(HomeActivity.WALLPAPER_BLUR, 0.0))
+    }
+}
+
 /** Drawing a scene for a look: the picture three screens wide, dimmed and blurred as he chose. */
 object Painter {
     /** How many screens wide every scene is drawn. */
     const val SCREENS = 3
 
-    fun paint(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, bodies: Sky = sky): IntArray {
+    fun paint(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, bodies: Sky = sky, fin: Finish = Finish.NONE): IntArray {
         val (g, pal) = look.palette(dark)
         val seed = Gulal.hash(look.seed)
         val px = IntArray(w * h)
         Scenes.render(file.build(w, h, g, pal, sky, seed, look.values, bodies), px, w, h, seed, file.root["grain"]?.toFloat() ?: 1.6f)
         Scenes.expose(px, look.level(dark).toFloat())
-        finish(px, w, h, look)
+        finish(px, w, h, fin)
         return px
     }
 
@@ -139,7 +147,7 @@ object Painter {
     class Layered(val back: IntArray, val front: IntArray, val sprites: List<Sprite>)
     class Sprite(val body: SceneFile.Body, val px: IntArray, val size: Int)
 
-    fun paintParts(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky): Layered {
+    fun paintParts(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, fin: Finish = Finish.NONE): Layered {
         val (g, pal) = look.palette(dark)
         val seed = Gulal.hash(look.seed)
         val grain = file.root["grain"]?.toFloat() ?: 1.6f
@@ -153,19 +161,19 @@ object Painter {
             val px = IntArray(size * size)
             Scenes.renderOver(b.layers(size / 2f, size / 2f), px, size, size, seed, grain)
             Scenes.expose(px, look.level(dark).toFloat())
-            Scenes.dim(px, look.dim.toFloat())
+            Scenes.dim(px, fin.dim.toFloat())
             Sprite(b, px, size)
         }
         for (px in listOf(back, front)) {
             Scenes.expose(px, look.level(dark).toFloat())
-            Scenes.dim(px, look.dim.toFloat())
+            Scenes.dim(px, fin.dim.toFloat())
         }
         return Layered(back, front, sprites)
     }
 
     /** Dim, then blur (in u, up to 3), for scenes and photos alike. */
-    fun finish(px: IntArray, w: Int, h: Int, look: Look) {
-        Scenes.dim(px, look.dim.toFloat())
-        Scenes.blur(px, w, h, (look.blur * 3 * h / 100).toInt())
+    fun finish(px: IntArray, w: Int, h: Int, fin: Finish) {
+        Scenes.dim(px, fin.dim.toFloat())
+        Scenes.blur(px, w, h, (fin.blur * 3 * h / 100).toInt())
     }
 }

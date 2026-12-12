@@ -31,8 +31,8 @@ import kotlin.math.roundToInt
  * Customising one scene (docs/ux/wallpapers.md, "Customise"): his home screen on the scene at
  * the top, the whole picture under it with the window home shows, and the scene's choices below.
  * The sheet is built from what the scene declares: colours and light or dark for every scene,
- * the time of day for scenes with a sun or moon, then the scene's own options; dim and blur
- * for all. Drag the picture to move where home sits; pinch to zoom. Set saves and, if our
+ * the time of day for scenes with a sun or moon, then the scene's own options. Dim and blur are
+ * the launcher's, for every wallpaper (Finish), so the preview shows them but they aren't set here. Drag the picture to move where home sits; pinch to zoom. Set saves and, if our
  * scenes aren't the wallpaper yet, hands over to Android's own confirmation.
  */
 class CustomiseActivity : Activity() {
@@ -228,22 +228,24 @@ class CustomiseActivity : Activity() {
             darkLevel.visibility = if (look.scheme == "light") View.GONE else View.VISIBLE
         }
         sunAndMoon(col)
-        // the rest waits under More, closed, so the first view stays short
-        val more = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        val chevron = k.glyph(R.drawable.ic_chevron, p.variant).apply { rotation = 90f }
-        val what = listOfNotNull("${file.name} options".takeIf { file.options.isNotEmpty() }, "dim and blur")
-        // the summary says what is inside only while it is closed
-        lateinit var moreRow: Row
-        moreRow = k.row(null, "More", { if (more.visibility == View.VISIBLE) null else what.joinToString(", ") }, chevron) {
-            val open = more.visibility != View.VISIBLE
-            more.visibility = if (open) View.VISIBLE else View.GONE
-            moreRow.update()
-            chevron.animate().rotation(if (open) 270f else 90f).setDuration(200).start()
+        if (file.options.isNotEmpty()) {
+            // the scene's own options wait under More, closed, so the first view stays short
+            val more = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+            val chevron = k.glyph(R.drawable.ic_chevron, p.variant).apply { rotation = 90f }
+            // the summary says what is inside only while it is closed
+            lateinit var moreRow: Row
+            moreRow = k.row(null, "More", { if (more.visibility == View.VISIBLE) null else "${file.name} options" }, chevron) {
+                val open = more.visibility != View.VISIBLE
+                more.visibility = if (open) View.VISIBLE else View.GONE
+                moreRow.update()
+                chevron.animate().rotation(if (open) 270f else 90f).setDuration(200).start()
+            }
+            col.addView(moreRow)
+            col.addView(more)
+            more.addView(k.header(file.name))
+            for (o in file.options) more.addView(option(o))
         }
-        col.addView(moreRow)
-        col.addView(more)
-        moreSheet(more)
-        col.addView(k.text("Drag the picture to choose where home sits; pinch to zoom.", 13f, p.variant).apply { setPadding(k.px(56), k.px(12), k.px(16), 0) })
+        col.addView(k.text("Drag the picture to choose where home sits; pinch to zoom. Dim and blur, for every wallpaper, are in Settings, Home screen.", 13f, p.variant).apply { setPadding(k.px(56), k.px(12), k.px(16), 0) })
         return col
     }
 
@@ -300,13 +302,6 @@ class CustomiseActivity : Activity() {
         }
     }
 
-    private fun moreSheet(col: LinearLayout) {
-        if (file.options.isNotEmpty()) col.addView(k.header(file.name))
-        for (o in file.options) col.addView(option(o))
-        col.addView(k.header("For your icons"))
-        col.addView(slider("Dim", { look.dim / 0.6 }, { "${(look.dim * 100).roundToInt()} %" }) { update(look.copy(dim = it * 0.6)) })
-        col.addView(slider("Blur", { look.blur }, { if (look.blur < 0.01) "Off" else "${(look.blur * 100).roundToInt()} %" }) { update(look.copy(blur = it.toDouble())) })
-    }
 
     private fun option(o: SceneFile.Option): View {
         fun value() = look.values[o.id] ?: o.value
@@ -400,9 +395,10 @@ class CustomiseActivity : Activity() {
         if (drawing) { again = true; return }
         drawing = true; again = false
         val now = look
+        val fin = Finish.of(l)
         worker.execute {
             val sky = now.sky(System.currentTimeMillis(), TimeZone.getDefault())
-            val bmp = SceneWallpaper.render(file, now, sw, sh, now.dark(SceneWallpaper.phoneDark(this), sky), sky, budget = 1.2e6)
+            val bmp = SceneWallpaper.render(file, now, sw, sh, now.dark(SceneWallpaper.phoneDark(this), sky), sky, budget = 1.2e6, fin = fin)
             main.post {
                 preview.bmp?.recycle()
                 preview.bmp = bmp

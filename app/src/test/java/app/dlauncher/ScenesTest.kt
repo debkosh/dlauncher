@@ -44,9 +44,9 @@ class ScenesTest {
         val h = 220
         for (f in files().filter { it.usesTime }) for ((hour, dark) in listOf(9 to false, 23 to true)) for (dim in listOf(0.0, 0.3)) {
             val sky = Sky(millis(2026, 12, 10 + (if (dark) 8 else 0), hour, 0, india), india)
-            val look = Look(f.id, "test", dim = dim)
-            val whole = Painter.paint(f, look, w, h, dark, sky)
-            val parts = Painter.paintParts(f, look, w, h, dark, sky)
+            val look = Look(f.id, "test")
+            val whole = Painter.paint(f, look, w, h, dark, sky, fin = Finish(dim))
+            val parts = Painter.paintParts(f, look, w, h, dark, sky, Finish(dim))
             val out = parts.back.copyOf()
             var shown = 0
             for (s in parts.sprites) {
@@ -174,7 +174,7 @@ class ScenesTest {
 
     @Test
     fun lookRoundTrips() {
-        val l = Look("ranges", "abc", colours = mapOf(0 to "#5b6f9a", 3 to "#3f6b4a"), scheme = "daynight", hour = 18.5, values = mapOf("ridges" to 5.0), start = 0.3, zoom = 1.4, dim = 0.2, blur = 0.5, lightLevel = 0.8, darkLevel = 1.15)
+        val l = Look("ranges", "abc", colours = mapOf(0 to "#5b6f9a", 3 to "#3f6b4a"), scheme = "daynight", hour = 18.5, values = mapOf("ridges" to 5.0), start = 0.3, zoom = 1.4, lightLevel = 0.8, darkLevel = 1.15)
         assertEquals(l, Look.parse(l.toJson()))
         assertNull(Look.parse(""))
     }

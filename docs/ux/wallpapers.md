@@ -148,9 +148,11 @@ outlined. Below, a sheet built from what the scene declares. The first view is s
   them: **Time of day**, and **Date** through the year, which sets the moon's phase and how high
   the sun climbs. Turning it off starts from 18:00 today.
 
-**More**, closed by default, opens in place:
-- The scene's own options.
-- **For your icons:** **Dim**, up to 60 %, and **Blur**.
+**More**, closed by default, opens in place the scene's own options; a scene without any has no More.
+- **Dim** and **Blur** aren't here: they are the launcher's, one for every wallpaper (Settings,
+  Home screen, Wallpaper: `wallpaperDim`, 0 to 0.6, and `wallpaperBlur`, 0 to 1). The scene draws
+  both itself, and the preview shows them; a line under the sheet says where they are. Home dims
+  any other wallpaper with a scrim of its own.
 - **Where home sits** and **zoom:** drag the picture or the strip to move home's window across the
   three screens; pinch to zoom up to 2×.
 - **Set wallpaper** saves. If our scenes aren't the wallpaper yet, Android's own preview opens to
@@ -200,7 +202,7 @@ The look is one pref, `wallpaperLook`: a JSON object with
 - the scene;
 - seed, Radiant, his colours by slot, scheme, hour and day;
 - the option values;
-- start, zoom, dim and blur;
+- start and zoom;
 - the brightness in light and in dark.
 
 It syncs with his other settings.

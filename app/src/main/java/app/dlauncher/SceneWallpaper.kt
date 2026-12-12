@@ -44,7 +44,7 @@ class SceneWallpaper : WallpaperService() {
     }
 
     /** The sun and moon travelling over a picture in parts (draw thread only). */
-    private class Anim(val back: Bitmap, val front: Bitmap, val sprites: List<Mover>, val dur: Long, val dark: Boolean, val look: Look) {
+    private class Anim(val back: Bitmap, val front: Bitmap, val sprites: List<Mover>, val dur: Long, val dark: Boolean, val look: Look, val fin: Finish) {
         var t = 0L
         var last = 0L
         fun progress(): Float {
@@ -182,7 +182,9 @@ class SceneWallpaper : WallpaperService() {
             val now = System.currentTimeMillis()
             val sky = look.sky(now, zone)
             val dark = look.dark(phoneDark(this@SceneWallpaper), sky)
-            val json = look.toJson()
+            val fin = Finish.of(l)
+            // dim and blur are the launcher's, not the look's, but a change to them is a new picture too
+            val json = look.toJson() + fin
             // when the sun and moon in the picture were placed for: the drawn picture's, else where he last saw them
             val was = when {
                 look.hour != null -> null
@@ -199,16 +201,16 @@ class SceneWallpaper : WallpaperService() {
             // light to dark (sunset, or the phone's theme) is a hard cut: not while home shows
             if (visible && !showing && drawnDark != null && dark != drawnDark && json == drawnLook) return
             val from = was?.let { Sky(it, zone) }
-            val travel = visible && from != null && look.blur == 0.0 && file.elements.any { it.name == "sun" || it.name == "moon" } &&
+            val travel = visible && from != null && fin.blur == 0.0 && file.elements.any { it.name == "sun" || it.name == "moon" } &&
                 (travelled(from.sun, sky.sun) >= 0.02 || travelled(from.moon, sky.moon) >= 0.02)
             busyFor = key
             worker.execute {
                 if (travel) {
-                    val a = renderTravel(file, look, w, h, dark, sky, from!!)
+                    val a = renderTravel(file, look, w, h, dark, sky, from!!, fin)
                     main.post { if (installed(key, dark, json, now)) drawer.post { startAnim(a) } else drop(a) }
                 } else {
-                    val pic = render(file, look, w, h, dark, sky, bodies = bodies)
-                    val c = homeColours(pic, dark, look)
+                    val pic = render(file, look, w, h, dark, sky, bodies = bodies, fin = fin)
+                    val c = homeColours(pic, dark, look, fin)
                     main.post {
                         if (!installed(key, dark, json, bodiesAt)) { pic.recycle(); return@post }
                         drawer.post {
@@ -249,9 +251,9 @@ class SceneWallpaper : WallpaperService() {
         }
 
         /** The picture now, in parts, with each body set to travel from where it was at `from`. */
-        private fun renderTravel(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, from: Sky): Anim {
+        private fun renderTravel(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, from: Sky, fin: Finish): Anim {
             val (bw, bh) = size(look, w, h)
-            val p = Painter.paintParts(file, look, bw, bh, dark, sky)
+            val p = Painter.paintParts(file, look, bw, bh, dark, sky, fin)
             val back = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888).apply { setPixels(p.back, 0, bw, 0, 0, bw, bh) }
             val front = Bitmap.createBitmap(p.front, bw, bh, Bitmap.Config.ARGB_8888)
             val movers = p.sprites.mapNotNull { s ->
@@ -261,7 +263,7 @@ class SceneWallpaper : WallpaperService() {
                 Mover(s, Bitmap.createBitmap(s.px, s.size, s.size, Bitmap.Config.ARGB_8888), a ?: 0.0, travelled(a, b), a == null, b == null)
             }
             val longest = movers.maxOfOrNull { it.length } ?: 0.0
-            return Anim(back, front, movers, (900 + 2100 * min(1.0, longest / 0.5)).toLong(), dark, look)
+            return Anim(back, front, movers, (900 + 2100 * min(1.0, longest / 0.5)).toLong(), dark, look, fin)
         }
 
         private fun drop(a: Anim) {
@@ -301,7 +303,7 @@ class SceneWallpaper : WallpaperService() {
             anim = null
             bmp = a.back
             drawNow()
-            val colours = homeColours(a.back, a.dark, a.look)
+            val colours = homeColours(a.back, a.dark, a.look, a.fin)
             main.post { report(colours) }
         }
 
@@ -355,7 +357,7 @@ class SceneWallpaper : WallpaperService() {
          * since we know the scheme: dark text on the light scheme (home-quick.md's ink rule), a
          * dark theme on the dark one.
          */
-        private fun homeColours(b: Bitmap, dark: Boolean, look: Look): WallpaperColors? {
+        private fun homeColours(b: Bitmap, dark: Boolean, look: Look, fin: Finish): WallpaperColors? {
             if (Build.VERSION.SDK_INT < 27) return null
             val r = Placement.window(b.width, b.height, w, h, look, 0f)
             val crop = Bitmap.createBitmap(b, r.left, r.top, r.width(), r.height())
@@ -365,7 +367,7 @@ class SceneWallpaper : WallpaperService() {
             // turned down or dimmed by a quarter or more, the light scheme is no longer light enough for dark text
             val hints = when {
                 dark -> WallpaperColors.HINT_SUPPORTS_DARK_THEME
-                look.lightLevel * (1 - look.dim) > 0.75 -> WallpaperColors.HINT_SUPPORTS_DARK_TEXT
+                look.lightLevel * (1 - fin.dim) > 0.75 -> WallpaperColors.HINT_SUPPORTS_DARK_TEXT
                 else -> 0
             }
             return WallpaperColors(found.primaryColor, found.secondaryColor, found.tertiaryColor, hints)
@@ -405,9 +407,9 @@ class SceneWallpaper : WallpaperService() {
          * at up to about 3.5 million pixels and scaled up when shown (scenes are soft, and the
          * grain hides the scaling).
          */
-        fun render(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, budget: Double = 3.5e6, bodies: Sky = sky): Bitmap {
+        fun render(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, budget: Double = 3.5e6, bodies: Sky = sky, fin: Finish = Finish.NONE): Bitmap {
             val (bw, bh) = size(look, w, h, budget)
-            val px = Painter.paint(file, look, bw, bh, dark, sky, bodies)
+            val px = Painter.paint(file, look, bw, bh, dark, sky, bodies, fin)
             return Bitmap.createBitmap(px, bw, bh, Bitmap.Config.ARGB_8888)
         }
 
