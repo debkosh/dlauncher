@@ -14,14 +14,14 @@ Mocks: `mocks/settings.html`, rendered as `mocks/main-dark.png`, `home-dark.png`
 
 ## What makes it feel right
 
-1. **Change things where they live first.** A long press on empty home gives Wallpaper, Pages,
-   Widgets and Settings; a long press on an app gives its own actions. Settings holds only what has
-   no natural place to touch.
+1. **Change things where they live first.** A long press on empty home opens the pages view, with
+   Widgets, Wallpaper, Calm and Settings; a long press on an app gives its own actions. Settings
+   holds only what has no natural place to touch.
 2. **Every control previews its result.** The Home screen and Icons pages keep a live preview pinned
    at the top, which redraws within one frame of a change. The Wallpaper page shows the picture
    sliding behind a page window.
-3. **Show, don't name.** Icon size is three squares of growing size; shape is the five shapes; name
-   size is "Aa" at three sizes. Words appear only where a picture can't say it (Auto, Notifications).
+3. **Show, don't name.** Icon size is five squares of growing size; shape is the five shapes.
+   Words appear only where a picture can't say it (Auto).
 4. **The right control, never cycling.** Switches for on and off; segmented buttons for 2 to 5
    choices (one tap selects and applies); a page of its own for lists (Hidden apps). No dropdowns,
    no dialogs of radio buttons.
@@ -30,7 +30,7 @@ Mocks: `mocks/settings.html`, rendered as `mocks/main-dark.png`, `home-dark.png`
 6. **Each subtitle says the current state**, on the main page and on rows where the title alone
    doesn't. Rows whose control already shows the value have no subtitle.
 7. **Functionally minimal (Sudipta).** A setting earns its row only if he would change it and the
-   launcher can't choose well for him. 16 settings in all. Anything else waits until he asks for it;
+   launcher can't choose well for him. 19 settings in all. Anything else waits until he asks for it;
    see "Cut to stay minimal" below.
 
 ## How to get here
@@ -93,15 +93,21 @@ change on this page or the Icons page. Tapping it does nothing.
 | | Page dots | switch | **on** | | `pageDots` (new) |
 | Frequent | Frequent page | switch | **on** | "Your most used apps, after home" | `frequentPage` |
 | | Usage access | row | | "On: counts every app you open", or "Off: counts only apps opened here"; tap opens `UsageAccess.open` | |
+| Wallpaper | Dim | slider | **Off**, up to 100 % | | `wallpaperDim` (0 to 0.6) |
+| | Blur | slider | **Off**, up to 100 % | "On dlauncher scenes" | `wallpaperBlur` (0 to 1) |
+| | Label shadows | segmented | Off, **Soft**, Strong | "Under names and text on the wallpaper" | `labelShadow` |
 
 - **Fewer columns or rows:** apps that no longer fit move, in order, to a new page after the last
   one. A snackbar says "4 apps moved to a new page" with **Undo** for 4 seconds; Undo restores the
   old value and every app's place. More columns or rows move nothing, so there is no snackbar.
 - **Auto and Spacing** (`home-spacing.md`): Auto columns and rows are worked out from the screen
   and the Spacing choice, so Spacing is the one knob for density; a number pins that count.
-- **Page dots off:** the dot strip is gone and its 24 dp go to the grid's bottom margin; the row
+- **Page dots off:** the dot strip is gone and its 16 dp go to the grid's bottom margin; the row
   count does not change.
 - **Usage access** shows only while the Frequent page is on.
+- **Dim and Blur** (`wallpapers.md`) are the launcher's, one for every wallpaper. Dim at 100 % is
+  60 % black: a dlauncher scene dims itself, and home lays a scrim over any other wallpaper. Blur
+  works on dlauncher scenes only. Each is saved once the finger rests.
 
 ### Icons
 
@@ -133,7 +139,7 @@ Mock: `wp-gallery.png` (`wallpapers.md`).
 Top to bottom:
 1. **Now:** his current wallpaper as a 150 dp card.
 2. **Moves with pages:** the switch below.
-3. **Made for you:** six wallpapers drawn by dlauncher in gulal colours (`wallpapers.md`).
+3. **Made for you:** the scenes drawn by dlauncher in gulal colours (`wallpapers.md`).
 4. **Your photos or the phone's:** a row that opens the system chooser (`wallpaperPicker`,
    `Intent.ACTION_SET_WALLPAPER`).
 
@@ -216,13 +222,12 @@ Each was in the first draft. Each comes back only if he asks for it.
 | Status bar on or off | The phone's own default is right; hiding it saves 24 dp nobody misses. |
 | Name size | Follows the phone's font size already. |
 | Themed icons | Shape already gives a uniform look; themed is a second look to maintain. |
-| Wallpaper dim | A calmer wallpaper does the same job. |
 | Recent row switch | The recent row is what the drawer is for; always on. |
 | Gestures section (swipe down choice, double tap to lock) | Swipe down opens notifications as on every phone; lock needs an accessibility service, too much for one gesture. |
 
 ## Left out, and why
 
-- **Search:** 16 settings don't need it.
+- **Search:** 19 settings don't need it.
 - **Icon packs:** a long list of third-party formats for little gain; Shape covers the
   common wish for a uniform look. Revisit if he asks.
 - **Drawer sort and columns:** the drawer is A to Z with a recent row; nobody changes it.
@@ -238,5 +243,5 @@ Each was in the first draft. Each comes back only if he asks for it.
 - Glyphs as vector drawables copied from Material Symbols (Apache 2.0), 24 dp, tinted in code.
 - The previews draw with the same `Cell` and `Grid` code as home, at scale, so they can never drift
   from the real thing.
-- New prefs: `spacing`, `pageDots`, `iconShape`, `iconNames`, `wallpaperScroll`. No migration: absent means
-  the default.
+- New prefs: `spacing`, `pageDots`, `iconShape`, `iconNames`, `wallpaperScroll`, `wallpaperDim`,
+  `wallpaperBlur`, `labelShadow`. No migration: absent means the default.
