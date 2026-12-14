@@ -14,6 +14,9 @@ A fast, minimal Android launcher whose layout and settings move to a new phone i
 - **Export and sync:** the whole layout as one file, or synced through
   [synckosh](https://github.com/debkosh/synckosh).
 
-Status: design. See [docs/design.md](docs/design.md).
+Status: built, and it updates itself from dev and stable releases. Two things above are designed
+and not built yet: Calm's pause, and sync, where today the layout backs up to one file and restores
+from it. The design is in [docs/design.md](docs/design.md) and the screen specs are in
+[docs/ux/](docs/ux/README.md).
 
 MIT licensed.
