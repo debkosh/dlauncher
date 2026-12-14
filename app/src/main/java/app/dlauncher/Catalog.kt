@@ -27,7 +27,8 @@ class App(
     val search: Search.Key = Search.key(label)
 }
 
-class Catalog(private val context: Context, private val onChange: () -> Unit) {
+/** [onUpdated] runs on the main thread for a package that was installed again or changed, before the reload. */
+class Catalog(private val context: Context, private val onUpdated: (String) -> Unit, private val onChange: () -> Unit) {
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
     private val users = context.getSystemService(UserManager::class.java)
     private val main = Handler(Looper.getMainLooper())
@@ -60,8 +61,8 @@ class Catalog(private val context: Context, private val onChange: () -> Unit) {
     fun register(executor: java.util.concurrent.Executor) {
         launcherApps.registerCallback(object : LauncherApps.Callback() {
             override fun onPackageRemoved(p: String, u: UserHandle) = reload()
-            override fun onPackageAdded(p: String, u: UserHandle) = reload()
-            override fun onPackageChanged(p: String, u: UserHandle) = reload()
+            override fun onPackageAdded(p: String, u: UserHandle) { onUpdated(p); reload() }
+            override fun onPackageChanged(p: String, u: UserHandle) { onUpdated(p); reload() }
             override fun onPackagesAvailable(p: Array<out String>, u: UserHandle, r: Boolean) = reload()
             override fun onPackagesUnavailable(p: Array<out String>, u: UserHandle, r: Boolean) = reload()
             override fun onPackagesSuspended(p: Array<out String>, u: UserHandle) = reload()

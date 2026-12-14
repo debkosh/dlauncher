@@ -47,7 +47,7 @@ class Launcher : Application() {
         layout = Layout(store)
         usage = Usage(this)
         icons = Icons(this, executor)
-        catalog = Catalog(this) { catalogListeners.forEach { it() } }
+        catalog = Catalog(this, icons::forget) { catalogListeners.forEach { it() } }
         // The Frequent order last shown is on disk, so home's first frame needs no ranking.
         frequent = cellsFromSaved()
         executor.execute {

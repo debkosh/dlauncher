@@ -39,6 +39,11 @@ class Icons(private val context: Context, private val executor: Executor) {
         if (now != shape) { shape = now; memory.evictAll() }
     }
 
+    /** An app update can bring a new icon: drop the package's icons from memory, so the next get reads them again. */
+    fun forget(pkg: String) {
+        memory.snapshot().keys.filter { it.startsWith("$pkg/") }.forEach { memory.remove(it) }
+    }
+
     fun cached(app: App): Bitmap? { checkShape(); return memory.get(app.key) }
 
     /** Calls [done] on the main thread; at once when in memory. */
