@@ -305,7 +305,9 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         // Back closes the top layer only (principles.md §9): the popup, then the drawer, then the row.
         if (Actions.isOpen) { Actions.dismiss(); return }
         if (offer != null) { hideHomeOffer(); return }
-        if (drawer.visibility == VISIBLE) { if (!drawer.back()) closeDrawer() ; return }
+        // The drawer closes at once. The keyboard, when up, takes the first back by itself (the
+        // system does that), so the drawer never asks for a second or third press.
+        if (drawer.visibility == VISIBLE) { closeDrawer(); return }
         // Not the home app: back with nothing open leaves, like any app.
         if (surface?.rowOpen != true && !DefaultHome.held(home)) { home.moveTaskToBack(true); return }
         surface?.back()

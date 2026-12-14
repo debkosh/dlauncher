@@ -179,10 +179,6 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
         list.setSelection(0)
     }
 
-    /** Back closes the drawer at once. The keyboard, when up, takes the first back by itself
-     *  (the system does that), so the drawer never asks for a second or third press. */
-    fun back(): Boolean = false
-
     private fun showKeyboard() {
         query.requestFocus()
         context.getSystemService(InputMethodManager::class.java).showSoftInput(query, 0)
