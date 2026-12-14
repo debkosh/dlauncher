@@ -121,8 +121,8 @@ permissions.
 - **Export first:** one file with the items, optionally locked with a passphrase. It needs no
   server.
 - **Then sync** through synckosh to memd (memd's synckosh branch deploys after Project B ships),
-  with the Kotlin client being built in the synckosh repo (`kotlin/`). A phone pairs with memd
-  using a single-use code, as termulaa does.
+  with the Kotlin client from the synckosh repo (`kotlin/`), which already keeps the layout's
+  items on the phone. A phone pairs with memd using a single-use code, as termulaa does.
 - **Plain by default.** End-to-end encryption is a switch the person turns on; switching an
   existing bucket in place is being designed in synckosh.
 - One bucket for the whole suite, with a collection per app. Whether the apps share one key is
@@ -141,8 +141,9 @@ one key, sealed in the kosh, so they can share data through signature-protected 
 
 ## Releases
 
-Every push to main publishes a signed APK as the rolling `latest` pre-release, with `v*` tags
-for stable releases, and the app updates itself through amarit, the same as etchosts.
+Every push to main publishes a signed dev APK on the fixed `channels` pre-release, beside the
+`releases.json` the app reads; a `v*` tag publishes a stable release of its own and adds it to
+that file. The app updates itself through amarit, the same as etchosts.
 
 ## Order of work
 
