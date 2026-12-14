@@ -87,7 +87,7 @@ class Store(context: Context) {
 
     private fun fromSk(it: SkItem) = Item(it.collection, it.datatype, Guid.decode(it.guid, it.private), it.private?.let(::JSONObject))
 
-    /** Dev builds kept the layout in layout.json: copy it in once, then remove it. */
+    /** Builds before the Replica, stable v0.0.1 among them, kept the layout in layout.json: copy it in once, then remove it. */
     private fun importOldFile(f: File) {
         if (!f.exists()) return
         val arr = JSONArray(String(AtomicFile(f).readFully(), Charsets.UTF_8))
