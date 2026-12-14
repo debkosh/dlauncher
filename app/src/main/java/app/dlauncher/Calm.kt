@@ -63,8 +63,7 @@ class CalmView(private val home: HomeActivity) : FrameLayout(home), Surface {
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         @Suppress("DEPRECATION")
-        if (!dark) rootView.systemUiVisibility = rootView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
-            (if (android.os.Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
+        if (!dark) rootView.systemUiVisibility = rootView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
     }
 
     override fun onDetachedFromWindow() {
