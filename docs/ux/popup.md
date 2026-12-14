@@ -69,4 +69,3 @@ In the drawer, the letter strip stays clear: the popup is clamped 8 dp left of t
 
 - Notification dots or notification previews in the popup: they need notification access, which a
   launcher should not ask for.
-- A Widgets button: it comes when widgets ship.

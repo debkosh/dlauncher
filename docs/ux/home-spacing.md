@@ -61,4 +61,3 @@ At 5 × 6, about a third of every row is air (114 − 84 = 30 dp), and between i
 ## Left out
 
 - Free-form placement off the grid, and overlapping items: there is no use for them.
-- Labels off on home: it might be wanted later as a setting, but it isn't built now.
