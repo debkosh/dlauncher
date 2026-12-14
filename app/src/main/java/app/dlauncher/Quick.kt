@@ -246,6 +246,11 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         // The row always slides up, even empty: its free slots are dashed, and an empty row says what it is for.
         row.placeholders(rowSlots.indices.filter { rowSlots[it] == null }, (Cell.iconDp() * d).toInt())
         rowHint.visibility = if (rowSlots.all { it == null }) VISIBLE else GONE
+        syncPartial()
+    }
+
+    /** The usage access notice shows on the Frequent page only, while Frequent is partial and he has not dismissed it. */
+    private fun syncPartial() {
         partial.visibility = if (l.usagePartial && !l.layout.pref("partialDismissed", false) && pages().getOrNull(current) == frequent) VISIBLE else GONE
     }
 
@@ -333,7 +338,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         a.addUpdateListener { pageOffset = it.animatedValue as Float; placePages() }
         a.addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(x: android.animation.Animator) { if (pageAnim === x) settled() } })
         a.start()
-        partial.visibility = if (l.usagePartial && !l.layout.pref("partialDismissed", false) && pages().getOrNull(current) == frequent) VISIBLE else GONE
+        syncPartial()
     }
 
     override fun flipForDrag(dir: Int) {
