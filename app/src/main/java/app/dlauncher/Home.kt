@@ -547,7 +547,6 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         if (Shortcuts.isKey(key)) Shortcuts.syncPins(home, key, placed())
     }
 
-    /** Everything placed by hand: the dock, its row and his page. */
     /** A drop on a full container still lands; the app it lands on goes to the overflow
      *  (app-actions.md, the collision rule), and Undo puts both back. */
     private fun makeWay(key: String, fromC: String?, fromIndex: Int, toC: String, toIndex: Int) {
@@ -573,6 +572,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         }
     }
 
+    /** Everything placed by hand: the dock, its row and his pages. */
     private fun placed(): List<String?> = l.layout.slots(Layout.DOCK, Layout.DOCK_SLOTS) +
         l.layout.slots(Layout.ROW, Layout.DOCK_SLOTS) + l.layout.ownPageNames().flatMap { l.layout.slots(it, l.pageCells()) }
 

@@ -377,12 +377,11 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
 }
 
 /**
- * ◷ A..Z # down the right edge. Touching or sliding jumps to a letter at once, with a bubble
- * and a tick for each letter that has apps; dimmed letters keep their place.
+ * The letters down the right edge: only those that have apps, spread evenly down the strip, the
+ * recent row's clock on top (docs/ux/README.md, "Calls on the launcher survey"): fewer letters,
+ * bigger targets. Touching or sliding jumps to a letter at once, with a bubble and a tick.
  */
 @SuppressLint("ViewConstructor")
-/** Only the letters that have apps, spread evenly down the strip, the recent row's clock on top
- *  (docs/ux/README.md, "Calls on the launcher survey"): fewer letters, bigger targets. */
 class LetterStrip(context: Context, private val fg: Int) : View(context) {
     var onLetter: (Int) -> Unit = {}
     var present = BooleanArray(28) { true }

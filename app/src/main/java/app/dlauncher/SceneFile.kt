@@ -54,10 +54,11 @@ class SceneFile(val id: String, text: String) {
     val usesTime = elements.any { e -> e.name == "sun" || e.name == "moon" || e["when"].orEmpty().split(" ").any { it == "day" || it == "night" } }
 
     /**
-     * The layers for a w × h picture. `palette` is gulal's fluent colours, `g` the env they came
-     * from (its page is what shades step from), `values` the option values chosen.
+     * The layers for a w × h picture. `palette` is the look's five scene colours from gulal
+     * ([Look.palette]), `g` the env they came from (its page is what shades step from), `values`
+     * the option values chosen. `bodies` is when the sun and moon are placed for, if not `sky`'s
+     * time: where he last saw them.
      */
-    /** `bodies` is when the sun and moon are placed for, if not `sky`'s time: where he last saw them. */
     fun build(w: Int, h: Int, g: Gulal, palette: List<Gulal.Colour>, sky: Sky, seed: Int, values: Map<String, Double>, bodies: Sky = sky): List<Scenes.Layer> =
         Builder(w, h, g, palette, sky, seed, values, bodySky = bodies).run()
 

@@ -45,11 +45,11 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private var pageAnim: android.animation.ValueAnimator? = null
     /** Where the pages stood when this swipe began; a swipe that catches a settle carries on from there. */
     private var dragBase: Float? = null
-    /** The pages in order; the first is home. Frequent is a page he can turn off. */
     /** Each page grid's widgets, laid over it (docs/ux/widgets.md). */
     private val layers = HashMap<View, WidgetLayer>()
     internal val widgets = WidgetHost(this, home)
 
+    /** The pages in his order, then the blank one while an app is dragged. Frequent is a page he can turn off. */
     private fun pages(): List<View> = buildList {
         for (n in l.layout.pageOrder()) (if (n == Layout.FREQUENT) frequent else own[n])?.let { add(it) }
         spare?.let { add(it) }
