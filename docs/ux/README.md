@@ -4,7 +4,7 @@
 newer specs override the older ones on their topics:
 - `settings.md`: launcher settings.
 - `widgets.md`: dlauncher's own widgets (World clock, Photos), added from the pages view, resizable up to a whole page.
-- `wallpapers.md`: six soothing wallpapers drawn by code, coloured by gulal.
+- `wallpapers.md`: soothing wallpapers drawn by code from scene files, coloured by gulal.
 - `home-spacing.md`: the home grid, margins and empty space; it overrides home-quick's "rows to fit".
 - `popup.md`: the long-press popup's placement, order and look; it overrides app-actions.
 - `pages-view.md`: the zoomed-out pages; it overrides app-actions' arrange view and the empty-space menu.
@@ -29,8 +29,8 @@ disagreed, this is what the build follows:
 
 - **Drawer keyboard:** down on open, as `drawer.md` decides; a setting turns it up.
   `home-quick.md`'s "keyboard up" and design.md's line follow the drawer spec.
-- **Thresholds:** the drawer opens at 25% of the screen or a 1000 dp/s fling. It closes with a
-  72 dp pull or a 300 dp/s flick down, also when the list reaches its top mid-swipe, because
+- **Thresholds:** the drawer opens at 25% of the screen or a 500 dp/s fling. It closes with a
+  72 dp pull or a 500 dp/s flick down, also when the list reaches its top mid-swipe, because
   Sudipta found 25% far too long a drag to close (`drawer.md`); short panels such as the dock row use half their height or 500 dp/s
   (`home-quick.md`). Slop and long press come from the system.
 - **When usage is read:** when home leaves the front, applied at the next return
@@ -45,8 +45,9 @@ disagreed, this is what the build follows:
 - **Drag and drop:** while an app is dragged the pages shrink toward the dock to clear room for
   the Remove, App info and Uninstall bar. Hovering 150 ms over a filled slot moves the apps
   aside (toward the nearest free slot) to show where the drop lands; the drop does the same.
-- **Long press on empty space:** the small home menu for now (`home-quick.md`, `calm.md`);
-  `app-actions.md`'s zoomed-out pages view replaces it when own pages arrive.
+- **Long press on empty space:** on Quick, the zoomed-out pages view (`pages-view.md`), which
+  replaced the small home menu of `home-quick.md`; on Calm, the same bar with Wallpaper, Quick
+  and Settings.
 
 ## In the first build
 
@@ -56,7 +57,11 @@ match, hidden apps in search. Calm: clock and names. Actions: the app's shortcut
 Frequent slot, add to the dock or its row, rename, hide, app info, uninstall. Settings and
 automatic updates (dev and stable channels).
 
+## Built since
+
+More own pages, widgets and shortcuts on them, the zoomed-out pages view, undo, wallpapers made
+by dlauncher, and Back up and Restore to a file.
+
 ## Next
 
-More own pages, widgets and shortcuts on them, the zoomed-out pages view, undo (`app-actions.md`);
-Calm's pause and schedule (`calm.md`); onboarding; export and import.
+Calm's pause and schedule (`calm.md`); onboarding.
