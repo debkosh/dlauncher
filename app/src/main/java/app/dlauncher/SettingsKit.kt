@@ -53,7 +53,6 @@ class Palette(val dark: Boolean) {
 
 class Kit(val c: Context, val p: Palette) {
     val d = c.resources.displayMetrics.density
-    fun px(dp: Float) = (dp * d).toInt()
     fun px(dp: Int) = (dp * d).toInt()
 
     fun ripple(radiusDp: Float = 0f): RippleDrawable {
@@ -89,11 +88,10 @@ class Kit(val c: Context, val p: Palette) {
     fun switch(on: Boolean, set: (Boolean) -> Unit) = Toggle(this, on, set)
 
     /** A filled button with 20 dp corners. */
-    fun filledButton(label: String, glyph: Int? = null, onTap: () -> Unit) = LinearLayout(c).apply {
+    fun filledButton(label: String, onTap: () -> Unit) = LinearLayout(c).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
         background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), roundRect(p.primary, 24 * d), null)
         setPadding(px(20), 0, px(20), 0)
-        if (glyph != null) addView(glyph(glyph, p.onPrimary, 18), LinearLayout.LayoutParams(px(18), px(18)).apply { marginEnd = px(8) })
         addView(text(label, 14f, p.onPrimary, bold = true))
         setOnClickListener { onTap() }
     }
