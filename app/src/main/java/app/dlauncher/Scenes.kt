@@ -264,16 +264,16 @@ object Scenes {
      * much shows through. Exact for every layer here, since each blends towards its own colour.
      * Grain is added as in [render], so over the same background the result matches it.
      */
-    fun renderOver(layers: List<Layer>, px: IntArray, w: Int, h: Int, seed: Int, grain: Float, rows: IntRange = 0 until h) {
+    fun renderOver(layers: List<Layer>, px: IntArray, w: Int, h: Int, seed: Int, grain: Float) {
         val black = FloatArray(w * 3)
         val white = FloatArray(w * 3)
         val n = FloatArray(w)
         val c = FloatArray(3)
-        for (y in rows) {
+        for (y in 0 until h) {
             black.fill(0f); white.fill(1f)
             for (l in layers) { l.row(y, black, w); l.row(y, white, w) }
             grainRow(seed, y, grain, n)
-            val o = (y - rows.first) * w
+            val o = y * w
             for (x in 0 until w) {
                 val i = x * 3
                 val a = 1f - ((white[i] - black[i]) + (white[i + 1] - black[i + 1]) + (white[i + 2] - black[i + 2])) / 3f
