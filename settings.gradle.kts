@@ -11,7 +11,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven("https://jitpack.io") // amarit's Android library
+        maven("https://jitpack.io") // amarit's Android library and the synckosh client
     }
 }
 

@@ -6,8 +6,9 @@ import org.junit.Test
 
 /**
  * Gulal.kt against gulal's shared vectors (resources/gulal-vectors.json, trimmed from
- * debkosh/gulal vectors/vectors.json to the fromText and fluent outputs). Environments with hue
- * bands or avoid lists are skipped: dlauncher's port leaves them out.
+ * debkosh/gulal vectors/vectors.json to what dlauncher ports: fromText, fluent and scene colours,
+ * shade, sceneShade and mix). dlauncher's port leaves out hue bands and avoid lists, so in the
+ * environments that have them only the calls that ignore them (scene, shade, sceneShade) are checked.
  */
 class GulalTest {
     private val vectors = Json(javaClass.getResource("/gulal-vectors.json")!!.readText()).parse() as Map<*, *>

@@ -7,6 +7,6 @@ local.properties
 captures/
 .kotlin/
 
-# Release signing key when there is no keykosh (see README)
+# Release signing key when there is no keykosh (see app/build.gradle.kts)
 .keys/
 .research/

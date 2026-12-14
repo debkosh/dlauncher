@@ -14,10 +14,13 @@ import org.junit.Test
 /**
  * Renders the scene files to PNGs for looking at, only when SCENES_PREVIEW names a folder:
  * SCENES_PREVIEW=/some/dir ./gradlew :app:testDebugUnitTest --tests app.dlauncher.ScenesPreview --rerun
- * Optional: SCENES (comma-separated file names), SCENES_SEEDS, SCENES_DIM, SCENES_BLUR.
+ * Optional: SCENES (comma-separated scene ids, the file names without .scene), SCENES_SEEDS,
+ * SCENES_DIM, SCENES_BLUR.
  *
- * Per scene, `<scene>.png`: the home screen (the middle of the picture) with icons on top, through
- * a day in the light scheme and a night in the dark one; and `<scene>-wide.png`: the whole picture.
+ * Per scene and seed, `<scene>-<seed>.png`: the home screen (the middle of the picture) with icons
+ * on top, through a day in the light scheme and a night in the dark one; and
+ * `<scene>-<seed>-wide.png`: the whole picture. `gallery.png` puts every scene's noon and late
+ * night side by side.
  * Prints the APCA of white and of near-black labels on each, as home-quick.md's ink rule needs.
  */
 class ScenesPreview {
