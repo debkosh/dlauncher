@@ -10,8 +10,6 @@ data class Span(val col: Int, val row: Int, val w: Int, val h: Int) {
     val right get() = col + w
     val bottom get() = row + h
     fun cells(columns: Int): List<Int> = (row until bottom).flatMap { r -> (col until right).map { c -> r * columns + c } }
-    fun covers(c: Int, r: Int) = c in col until right && r in row until bottom
-    fun overlaps(o: Span) = col < o.right && o.col < right && row < o.bottom && o.row < bottom
 }
 
 /** A size in cells; [PAGE] is the whole page. */
