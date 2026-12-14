@@ -703,12 +703,10 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
                         goTo(PageTurn.target(current, pages().size, pageOffset, step / 2, swipe.velocityX(e), 1000f)); frames(true)
                     } else {
                         // A tap on a page zooms in to it; on the add page, makes one; elsewhere, the centred page.
-                        val top = 96 * d; val bottom = top + pageH * THUMB
-                        val i = current + kotlin.math.round((e.x - width / 2f) / step).toInt()
-                        val inThumb = e.y in top..bottom && kotlin.math.abs(e.x - (width / 2f + (i - current) * step)) < width * THUMB / 2
+                        val i = thumbAt(e.x, e.y)
                         when {
-                            inThumb && i == pages().size -> addPage()
-                            inThumb && i in pages().indices -> zoomIn(i)
+                            i == pages().size -> addPage()
+                            i in pages().indices -> zoomIn(i)
                             else -> zoomIn(current.coerceAtMost(pages().size - 1))
                         }
                     }
