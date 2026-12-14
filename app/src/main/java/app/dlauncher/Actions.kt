@@ -99,11 +99,6 @@ object Actions {
     /** That finger lifted at ([x], [y]): run what it was on, if anything. */
     fun release(x: Float, y: Float) { current?.release(x, y) }
 
-    internal fun ripple(home: HomeActivity) = with(android.util.TypedValue()) {
-        home.theme.resolveAttribute(android.R.attr.selectableItemBackground, this, true)
-        home.getDrawable(resourceId)
-    }
-
     /** Up to four of the app's own shortcuts, in its rank order; none unless dlauncher is home. */
     private fun shortcuts(home: HomeActivity, app: App): List<ShortcutInfo> {
         val la = home.getSystemService(LauncherApps::class.java)

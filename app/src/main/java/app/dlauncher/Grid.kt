@@ -80,9 +80,4 @@ class Grid(context: Context, var columns: Int, var rows: Int = 0) : ViewGroup(co
             c.layout(x, y, x + cw, y + c.measuredHeight)
         }
     }
-
-    /** How many rows of [rowH] fit in [height] px. */
-    companion object {
-        fun rowsThatFit(height: Int, rowH: Int) = (height / rowH).coerceAtLeast(1)
-    }
 }

@@ -262,11 +262,9 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
 
     // Drawer
 
-    val drawerOpen get() = drawer.visibility == VISIBLE && drawer.translationY == 0f
     /** Home's own bars show: no drawer over it and not Calm, which sets its own. */
     fun drawerClosedOnQuick() = drawer.visibility != VISIBLE && surface !is CalmView
 
-    fun openDrawer() = settleDrawer(true, 0f)
     fun closeDrawer(animate: Boolean = true) {
         if (drawer.visibility != VISIBLE) return
         if (animate) settleDrawer(false, 0f) else { drawer.visibility = INVISIBLE; drawer.reset() }
@@ -747,8 +745,4 @@ fun roundRect(color: Int, radiusPx: Float, topOnly: Boolean = false) = GradientD
     setColor(color)
     if (topOnly) cornerRadii = floatArrayOf(radiusPx, radiusPx, radiusPx, radiusPx, 0f, 0f, 0f, 0f)
     else cornerRadius = radiusPx
-}
-
-fun label(context: android.content.Context, text: String, sp: Float, color: Int) = TextView(context).apply {
-    this.text = text; textSize = sp; setTextColor(color); gravity = Gravity.CENTER_VERTICAL
 }
