@@ -87,7 +87,7 @@ class Kit(val c: Context, val p: Palette) {
 
     fun switch(on: Boolean, set: (Boolean) -> Unit) = Toggle(this, on, set)
 
-    /** A filled button with 20 dp corners. */
+    /** A filled button with round ends: a 24 dp radius on a button 40 or 48 dp tall. */
     fun filledButton(label: String, onTap: () -> Unit) = LinearLayout(c).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
         background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), roundRect(p.primary, 24 * d), null)

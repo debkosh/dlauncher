@@ -12,8 +12,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * The Quick surface (docs/ux/home-quick.md): pages side by side (his own home page first, then
- * Frequent), the five-slot dock, and the dock's slide-up row with the settings gear.
+ * The Quick surface (docs/ux/home-quick.md): pages side by side (his own and Frequent, in his
+ * order), the five-slot dock, and the dock's slide-up row with the settings gear.
  */
 @SuppressLint("ViewConstructor")
 class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
@@ -33,7 +33,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     private var insetBottom = 0
 
     private val frequent = Grid(home, l.layout.columns, rows = 6)
-    /** His own pages, page1 (home) first; while an app is dragged, a blank one waits after the last. */
+    /** His own pages by name; while an app is dragged, a blank one waits after the last. */
     private val own = LinkedHashMap<String, Grid>()
     private var spare: Grid? = null
     private var spareName = ""
@@ -374,7 +374,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
     }
 
     // The pages view (docs/ux/pages-view.md): the real pages zoomed out side by side, a header on
-    // each (home, name, delete), an add page at the end, and Wallpaper, Calm and Settings below.
+    // each (home, name, delete), an add page at the end, and Widgets, Wallpaper, Calm and Settings below.
 
     private var ov = 0f
     private var ovOpen = false

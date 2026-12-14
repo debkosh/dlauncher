@@ -29,7 +29,7 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
         set(v) { field = v; invalidate() }
 
     private val d = resources.displayMetrics.density
-    // Small, medium or large (settings); labels follow the icon so a row keeps its rhythm.
+    // One of five sizes (settings); the label under it is 13 sp at every size.
     private val iconDp = Cell.iconDp()
     private val iconPx = (iconDp * d).toInt()
     private val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -114,7 +114,7 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
     private fun blockTop() = (height - blockH()) / 2
 
     /** An app's touch target: its content block padded 4 dp (principles.md §4). The rest of the
-     *  cell is empty space, so a press there reaches home (long press: the home menu). */
+     *  cell is empty space, so a press there reaches home (long press: the pages view). */
     private fun inTarget(x: Float, y: Float): Boolean {
         val half = maxOf(iconPx.toFloat(), if (showLabel) minOf(width - 8 * d, text.measureText(label)) else 0f) / 2 + 4 * d
         val top = blockTop() - 4 * d

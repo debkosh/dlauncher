@@ -171,7 +171,7 @@ object Painter {
         return Layered(back, front, sprites)
     }
 
-    /** Dim, then blur (in u, up to 3), for scenes and photos alike. */
+    /** Dim, then blur (in u, up to 3). */
     fun finish(px: IntArray, w: Int, h: Int, fin: Finish) {
         Scenes.dim(px, fin.dim.toFloat())
         Scenes.blur(px, w, h, (fin.blur * 3 * h / 100).toInt())

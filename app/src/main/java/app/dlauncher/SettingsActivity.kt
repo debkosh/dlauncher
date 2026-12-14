@@ -349,7 +349,7 @@ class SettingsActivity : Activity() {
     }
 
     /**
-     * A wallpaper slider for every wallpaper (our scene reads it, home dims or blurs any other).
+     * A wallpaper slider for every wallpaper (our scene reads both, home dims any other and blurs none).
      * Written once the finger rests, so the scene isn't redrawn at every step of a drag.
      */
     private fun wallSlider(title: String, name: String, max: Double, note: String? = null, shows: (Double) -> String): View {
@@ -500,9 +500,9 @@ class SettingsActivity : Activity() {
     // Wallpaper
 
     /**
-     * wallpapers.md, first part: Now, his wallpaper as a 150 dp strip (the window shows it through)
-     * with a phone-shaped window over the part his home page shows; Moves with pages; and the
-     * system picker. The scenes made by dlauncher come later.
+     * wallpapers.md: Now, his wallpaper as a 150 dp strip (the window shows it through) with a
+     * phone-shaped window over the part his home page shows; Moves with pages; the scenes made
+     * by dlauncher (Made for you); and the row for the phone's own picker.
      */
     private fun wallpaperPage(): View {
         val pages = l.layout.pageOrder()

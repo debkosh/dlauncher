@@ -13,8 +13,8 @@ import android.widget.EditText
 /**
  * Long press on an app anywhere (docs/ux/app-actions.md, "The popup"): the app's own shortcuts
  * nearest the finger, then one row of launcher actions as icons at the far end. The actions
- * change with the place. Dragging to place comes with edit mode; until then the dock action
- * and "Pin here" do the placing.
+ * change with the place. Dragging does the placing; the Dock action is the one-tap way into the
+ * dock, or into its row once the dock is full.
  */
 object Actions {
     private var current: PopupLayer? = null

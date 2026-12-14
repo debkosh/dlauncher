@@ -14,8 +14,8 @@ import android.widget.TextClock
 import android.widget.TextView
 
 /**
- * The Calm surface (docs/ux/calm.md): the clock, and the first few Frequent apps as names,
- * bottom-anchored in thumb reach. Same layout model as Quick, so switching loses nothing.
+ * The Calm surface (docs/ux/calm.md): the clock, and a few apps as names (the dock's first, then
+ * Frequent), bottom-anchored in thumb reach. Same layout model as Quick, so switching loses nothing.
  */
 @SuppressLint("ViewConstructor")
 class CalmView(private val home: HomeActivity) : FrameLayout(home), Surface {
@@ -121,7 +121,7 @@ class CalmView(private val home: HomeActivity) : FrameLayout(home), Surface {
         val keys = if (l.catalog.apps.isEmpty()) emptyList()
         else (l.layout.slots(Layout.DOCK, Layout.DOCK_SLOTS) + l.frequent).filterNotNull()
             .filter { it !in hidden }.distinct().take(n)
-        // Before any usage, the dock seeds the list (docs/ux/calm.md, "No usage yet").
+        // The dock apps come first (docs/ux/README.md, "Calm's list"): Quick keeps them off Frequent.
         while (list.childCount < keys.size) list.addView(row())
         while (list.childCount > keys.size) list.removeViewAt(list.childCount - 1)
         keys.forEachIndexed { i, k ->

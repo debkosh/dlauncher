@@ -365,7 +365,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     }
 
     // Drag and drop (docs/ux/app-actions.md): the app follows the finger over home; the drop
-    // lands it in a Frequent cell (pinned), the dock or the dock's row, or on a target in the top bar.
+    // lands it on one of his pages, the dock or the dock's row, or on a target in the top bar.
 
     private class Drag(val key: String, val from: Place, val fromC: String?, val fromIndex: Int, val ghost: android.widget.ImageView, val bar: android.widget.LinearLayout)
     private var drag: Drag? = null

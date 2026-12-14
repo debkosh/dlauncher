@@ -71,7 +71,7 @@
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
-        <!-- Our scenes as the wallpaper (wallpapers.md): drawn on change, never animated. -->
+        <!-- Our scenes as the wallpaper (wallpapers.md): drawn on change; the one movement is the sun and moon catching up when home shows again. -->
         <service
             android:name=".SceneWallpaper"
             android:exported="true"

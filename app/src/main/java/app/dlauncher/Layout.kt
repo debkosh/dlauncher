@@ -6,12 +6,12 @@ import org.json.JSONObject
 /**
  * The layout model: the one source of truth every surface reads (docs/design.md). Each node
  * is an item in the "launcher" collection of [Store]:
- * - "slot", guid "<container>/<index>" (dock, row, frequent pins): {"app": key}
- * - "app", guid = app key: {"hidden", "pause", "label"}
+ * - "slot", guid "<container>/<index>" (dock, row, his pages, frequent pins): {"app": key}
+ * - "app", guid = app key: {"hidden", "pause", "label", "exclude"}
  * - "frequent", guid "order": {"apps": [...]} — the Frequent order last shown, so a new phone
  *   knows what belonged there
  * - "prefs", guid "prefs": the settings
- * - "widget", guid = its id: {"kind", "page", "col", "row", "w", "h", "full", "was", "state"}
+ * - "widget", guid = its id: {"kind", "page", "col", "row", "w", "h", "full", "was", "state", "spill"}
  * Every change is one named command and is saved at once.
  */
 class Layout(private val store: Store) {
@@ -61,7 +61,7 @@ class Layout(private val store: Store) {
 
     fun hiddenKeys(): Set<String> = store.all(C, "app").filter { it.private?.optBoolean("hidden") == true }.map { it.guid }.toSet()
 
-    /** Apps the person took off Frequent ("Don't show in Frequent"). */
+    /** Apps the person took off Frequent ("Not here" in its popup, or dragged to Remove). */
     fun excludedKeys(): Set<String> = store.all(C, "app").filter { it.private?.optBoolean("exclude") == true }.map { it.guid }.toSet()
 
     fun setFlag(key: String, name: String, value: Any?) {

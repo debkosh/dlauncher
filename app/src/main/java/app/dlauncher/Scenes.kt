@@ -304,7 +304,8 @@ object Scenes {
     }
 
     // ---------------------------------------------------------------------------------------
-    // Finishing, for our scenes and for photos alike: dim, then blur.
+    // Finishing a scene: brightness, dim, then blur. Any other wallpaper is dimmed by home's own
+    // scrim (HomeActivity.backdrop) and is never blurred.
 
     /**
      * Brightness: scales every colour's OKLab lightness by `k`, keeping its hue. Lightness is the

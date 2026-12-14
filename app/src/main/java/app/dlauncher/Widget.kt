@@ -6,8 +6,8 @@ import android.view.View
 import org.json.JSONObject
 
 /**
- * One of dlauncher's own widgets (docs/ux/widgets.md): plain Views drawn by us. Android app
- * widgets later come in behind the same interface, so every gesture has one model.
+ * A widget on a page (docs/ux/widgets.md). dlauncher's own are plain Views drawn by us; an
+ * Android app widget ([AppWidget]) sits behind the same interface, so every gesture has one model.
  */
 interface Widget {
     val kind: String

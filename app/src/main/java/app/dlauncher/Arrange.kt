@@ -47,7 +47,7 @@ fun overflow(fromDock: Boolean, row: List<String?>, pages: List<Pair<String, Lis
 }
 
 /**
- * A page's slots after the grid changes from [oldCols] × [oldRows] to [newCols] × [newRows]
+ * A page's slots after the grid changes from [oldCols] columns to [newCols] × [newRows]
  * (settings.md): every app keeps its row and column while both still exist; the rest leave, in
  * reading order, as the second list, for new pages at the end.
  */

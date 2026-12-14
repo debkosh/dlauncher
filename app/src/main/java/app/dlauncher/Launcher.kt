@@ -128,7 +128,7 @@ class Launcher : Application() {
 
     fun score(key: String): Double = scores[key] ?: 0.0
 
-    /** The first run's dock: the phone's dialer, messages, store, browser and camera. */
+    /** The first run's dock: the phone's dialer, messages, browser, camera and Settings. */
     fun seedDock() {
         if (layout.pref("seeded", false)) return
         val pm = packageManager
