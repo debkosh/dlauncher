@@ -23,10 +23,6 @@ object Scenes {
 
     class Ok(val L: Double, val a: Double, val b: Double) {
         fun mix(o: Ok, t: Double) = Ok(L + (o.L - L) * t, a + (o.a - a) * t, b + (o.b - b) * t)
-        val C get() = sqrt(a * a + b * b)
-        val H get() = Gulal.wrap(Math.toDegrees(kotlin.math.atan2(b, a)))
-        fun withL(l: Double) = Ok(l, a, b)
-        fun chroma(k: Double) = Ok(L, a * k, b * k)
 
         /** Gamma-encoded sRGB, 0..1, chroma lowered to fit. */
         fun rgb(): FloatArray {
@@ -45,11 +41,6 @@ object Scenes {
         }
 
         companion object {
-            fun lch(L: Double, C: Double, H: Double): Ok {
-                val r = Math.toRadians(H)
-                return Ok(L, C * cos(r), C * sin(r))
-            }
-
             fun of(rgb: Int): Ok = Gulal.oklab(
                 Gulal.toLinear(rgb shr 16 and 0xff), Gulal.toLinear(rgb shr 8 and 0xff), Gulal.toLinear(rgb and 0xff),
             ).let { Ok(it[0], it[1], it[2]) }
@@ -69,8 +60,6 @@ object Scenes {
             return Gulal.unit(Gulal.fmix(s))
         }
 
-        fun range(a: Double, b: Double) = a + (b - a) * next()
-        fun int(n: Int) = (next() * n).toInt()
         val key = Gulal.fmix(seed xor 0x5bd1e995)
     }
 
@@ -226,25 +215,6 @@ object Scenes {
         }
     }
 
-    /** `lit` inside a second shape (the first, moved towards the light), `shade` outside it. */
-    class Inner(val sdf: (Float, Float) -> Float, lit: Ok, shade: Ok) : Fill() {
-        private val a = lit.rgb()
-        private val b = shade.rgb()
-        override fun at(x: Float, y: Float, out: FloatArray) {
-            val t = (sdf(x, y) + 0.5f).coerceIn(0f, 1f)
-            for (i in 0..2) out[i] = a[i] + (b[i] - a[i]) * t
-        }
-    }
-
-    class VFade(val y0: Float, val y1: Float, top: Ok, bottom: Ok) : Fill() {
-        private val a = top.rgb()
-        private val b = bottom.rgb()
-        override fun at(x: Float, y: Float, out: FloatArray) {
-            val t = ((y - y0) / (y1 - y0)).coerceIn(0f, 1f)
-            for (i in 0..2) out[i] = a[i] + (b[i] - a[i]) * t
-        }
-    }
-
     class Shape(
         val x0: Float, val y0: Float, val x1: Float, val y1: Float,
         val fill: Fill, val alpha: Float = 1f, val soft: Float = 0.5f,
@@ -272,29 +242,6 @@ object Scenes {
                     s.fill.at(fx, fy, col)
                     put(buf, x, col, cov * s.alpha)
                 }
-            }
-        }
-    }
-
-    /** Water: rows below `axis` show the layers above it mirrored, rippled and tinted. */
-    class Mirror(val axis: Float, val from: Int, val to: Int, val sources: List<Layer>, tint: Ok, val tintK: Float, val ripple: Float, val key: Int) : Layer() {
-        private val t = tint.rgb()
-        private var tmp = FloatArray(0)
-        override fun row(y: Int, buf: FloatArray, w: Int) {
-            if (y < from || y >= to) return
-            if (tmp.size != buf.size) tmp = FloatArray(buf.size)
-            val depth = (y - axis) / (to - axis)
-            val my = (2 * axis - y - 1).toInt().coerceAtLeast(0)
-            for (s in sources) s.row(my, tmp, w)
-            // ripple: the mirrored row is shifted sideways, more further down
-            val shift = ((noise(key, y * 0.35) - 0.5) * ripple * (0.3f + depth)).toFloat()
-            val k = tintK + (1 - tintK) * min(1f, depth * 1.6f)
-            for (x in 0 until w) {
-                val sx = (x + shift).toInt().coerceIn(0, w - 1) * 3
-                val i = x * 3
-                buf[i] = tmp[sx] + (t[0] - tmp[sx]) * k
-                buf[i + 1] = tmp[sx + 1] + (t[1] - tmp[sx + 1]) * k
-                buf[i + 2] = tmp[sx + 2] + (t[2] - tmp[sx + 2]) * k
             }
         }
     }
@@ -450,57 +397,6 @@ object Scenes {
         }
         d
     }
-
-    /** A simple polygon (x, y pairs). */
-    fun polygon(p: FloatArray) = { x: Float, y: Float ->
-        val n = p.size / 2
-        var d = Float.MAX_VALUE
-        var s = 1f
-        var j = n - 1
-        for (i in 0 until n) {
-            val ax = p[i * 2]
-            val ay = p[i * 2 + 1]
-            val bx = p[j * 2]
-            val by = p[j * 2 + 1]
-            val ex = bx - ax
-            val ey = by - ay
-            val wx = x - ax
-            val wy = y - ay
-            val t = ((wx * ex + wy * ey) / (ex * ex + ey * ey)).coerceIn(0f, 1f)
-            val qx = wx - ex * t
-            val qy = wy - ey * t
-            d = min(d, qx * qx + qy * qy)
-            val c1 = y >= ay
-            val c2 = y < by
-            val c3 = ex * wy > ey * wx
-            if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s
-            j = i
-        }
-        s * sqrt(d)
-    }
-
-    fun bbox(c: FloatArray, stride: Int = 3): FloatArray {
-        var x0 = Float.MAX_VALUE
-        var y0 = Float.MAX_VALUE
-        var x1 = -Float.MAX_VALUE
-        var y1 = -Float.MAX_VALUE
-        var i = 0
-        while (i < c.size) {
-            val r = if (stride == 3) c[i + 2] else 0f
-            x0 = min(x0, c[i] - r); x1 = max(x1, c[i] + r)
-            y0 = min(y0, c[i + 1] - r); y1 = max(y1, c[i + 1] + r)
-            i += stride
-        }
-        return floatArrayOf(x0, y0, x1, y1)
-    }
-
-    /** A curve across the width: base ± amp of fractal noise, `scale` pixels per feature. */
-    fun curve(w: Int, key: Int, base: Float, amp: Float, scale: Float, octaves: Int = 5, gain: Double = 0.5, ridged: Boolean = false, period: Int = 0) =
-        FloatArray(w) { x ->
-            var n = fbm(key, x / scale.toDouble(), octaves, gain, period)
-            if (ridged) n = 1 - abs(n * 2 - 1)
-            base - amp * ((n - 0.5) * 2).toFloat()
-        }
 
     // ---------------------------------------------------------------------------------------
     // Fields: smooth things worked out on a coarse grid and blended up to every pixel.
