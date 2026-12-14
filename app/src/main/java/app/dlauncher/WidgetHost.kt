@@ -210,7 +210,7 @@ class WidgetHost(private val q: QuickView, private val home: HomeActivity) {
 
     // Adding
 
-    private class Group(val name: String, val pkg: String, val icon: android.graphics.drawable.Drawable?, val infos: List<android.appwidget.AppWidgetProviderInfo>)
+    private class Group(val name: String, val icon: android.graphics.drawable.Drawable?, val infos: List<android.appwidget.AppWidgetProviderInfo>)
 
     /** Every app's widgets, for every profile, grouped by app, A to Z. */
     private fun groups(only: String?): List<Group> {
@@ -222,7 +222,7 @@ class WidgetHost(private val q: QuickView, private val home: HomeActivity) {
             .groupBy { it.provider.packageName to it.profile }
             .map { (k, infos) ->
                 val ai = try { pm.getApplicationInfo(k.first, 0) } catch (_: Exception) { null }
-                Group(ai?.loadLabel(pm)?.toString() ?: k.first, k.first, ai?.loadIcon(pm), infos.sortedBy { it.loadLabel(pm) })
+                Group(ai?.loadLabel(pm)?.toString() ?: k.first, ai?.loadIcon(pm), infos.sortedBy { it.loadLabel(pm) })
             }
             .sortedBy { it.name.lowercase() }
     }

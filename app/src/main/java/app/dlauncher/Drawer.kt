@@ -70,7 +70,7 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
     private val list = ListView(home)
     /** Carries a fling on a scrolled list into closing the drawer; declared before init uses it. */
     private val carry = FlingCarry()
-    private val strip = LetterStrip(home, fg, dim)
+    private val strip = LetterStrip(home, fg)
     private val swipe = Swipe(home)
     private var closing = false
     private var listAtTopOnDown = false
@@ -388,7 +388,7 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
 @SuppressLint("ViewConstructor")
 /** Only the letters that have apps, spread evenly down the strip, the recent row's clock on top
  *  (docs/ux/README.md, "Calls on the launcher survey"): fewer letters, bigger targets. */
-class LetterStrip(context: Context, private val fg: Int, @Suppress("unused") private val dim: Int) : View(context) {
+class LetterStrip(context: Context, private val fg: Int) : View(context) {
     var onLetter: (Int) -> Unit = {}
     var present = BooleanArray(28) { true }
         set(v) { field = v; shown = v.indices.filter { v[it] }; invalidate() }
