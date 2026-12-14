@@ -36,11 +36,11 @@ sketches; the real ones are scene files, drawn by code.
 | Meadow | Green rolling meadows with a few round trees, sun or moon; greens by default | Hills 2 to 4 |
 | Dunes | Long dunes, one behind another, sun or moon | Dunes 3 to 6 |
 | Sea | A far horizon and swells coming in, sun or moon | Swells 3 to 8 |
-
-Every landscape has the sun and moon; the three abstract scenes have no sky to put them in.
 | Aura | Soft glows of the palette drifting into each other, with film grain | none |
 | Contours | A topographic map: faint level lines over a soft wash | Lines few, some, many |
 | Shapes | Quiet Bauhaus shapes over the three pages, with room to breathe | none |
+
+Every landscape has the sun and moon; the three abstract scenes have no sky to put them in.
 
 Every scene is drawn three screens wide, so pages can slide over it.
 
@@ -211,13 +211,13 @@ It syncs with his other settings.
 
 - `Gulal.kt` ports what dlauncher needs of gulal v0.8.0:
   - the `env`;
-  - `fromText`, `fluent(n)`, `scene(n, { picks, shuffle, radiant })` and `hue(h)` (Look uses `fluent`, the radiant `scene`, and one-pick `scene` to make his hex colours);
+  - `fromText`, `fluent(n)`, `scene(n, { picks, shuffle, radiant, soft })` and `hue(h)` (Look uses the soft `scene`, or the radiant one, and a one-pick `scene` to make his hex colours);
   - a colour's `shade(steps, from, up)`;
   - `mix(a, b, t)`;
   - the seeded stream;
   - the OKLCH maths.
 - `GulalTest` holds it to gulal's shared vectors (`app/src/test/resources/gulal-vectors.json`,
-  trimmed from gulal's), about 2,400 calls, hex for hex.
+  trimmed from gulal's), about 4,600 calls, hex for hex.
 - `shade`, `mix` and `scene` were added to gulal for these scenes (spec §3.9, §5.12, §5.13).
   Steps ease into a floor and a ceiling, so dark ridges never crush to black.
 
