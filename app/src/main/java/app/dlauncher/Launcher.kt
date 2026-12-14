@@ -8,7 +8,6 @@ import android.os.Looper
 import android.provider.MediaStore
 import io.github.sudiptadeb.amarit.Amarit
 import io.github.sudiptadeb.amarit.Updater
-import java.io.File
 import java.util.concurrent.Executors
 
 /**
