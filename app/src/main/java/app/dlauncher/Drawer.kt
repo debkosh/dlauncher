@@ -90,7 +90,6 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
         bar.orientation = HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
         bar.background = roundRect(if (dark) 0xFF2B2C30.toInt() else 0xFFE9EBF0.toInt(), 24 * d)
-        bar.gravity = Gravity.CENTER_VERTICAL
         query.apply {
             hint = "Search apps"; setHintTextColor(dim); setTextColor(fg); textSize = 16f
             background = null; isSingleLine = true
