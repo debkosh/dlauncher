@@ -129,11 +129,14 @@ class HomeActivity : Activity() {
         }
         val app = l.catalog.byKey[key]
         if (app == null) {
-            val pkg = key.substringBefore('/')
+            // One that came from elsewhere may still be on the Play Store, under another name or not at all: search.
+            val w = l.wanted.byKey[key]
+            val search = w?.onPlay == false
+            val q = if (search) "search?q=${Uri.encode(w!!.name)}&c=apps" else "details?id=${key.substringBefore('/')}"
             try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://$q")))
             } catch (_: Exception) {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg")))
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/${if (search) "" else "apps/"}$q")))
             }
             return
         }
@@ -257,6 +260,9 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
 
     /** The pages' widget picker, filtered to one app (its popup's Widgets); only Quick has pages. */
     fun widgetsOf(pkg: String) { (surface as? QuickView)?.widgets?.sheet(pkg) }
+
+    /** Binds an app widget that came with an import, on its tap. */
+    fun fillWidget(id: String, i: android.appwidget.AppWidgetProviderInfo) { (surface as? QuickView)?.widgets?.fillApp(id, i) }
 
     fun switchSurface() = l.layout.setPref("surface", if (l.layout.surface == "calm") "quick" else "calm")
 

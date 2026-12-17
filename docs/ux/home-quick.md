@@ -100,8 +100,8 @@ Dock row open (slid up):
   until home leaves again. The grid never reshuffles while he is looking at it.
 - **Damping:** an unpinned app overtakes the one above it only if its score is at least 15%
   higher. Stops two similar apps swapping every hour and breaking muscle memory.
-- **Not installed:** an unpinned app that is not installed is skipped (Frequent shows only what
-  he can launch). A pinned one shows as a placeholder.
+- **Not installed:** an app an import is still waiting for ranks by the other phone's usage and
+  shows as a placeholder. Any other app that is not installed is skipped, unless pinned.
 - **Without Usage Access:** ranking counts launches made from dlauncher. A one-line strip at the
   bottom of the page says "Frequent is partial. Allow usage access" with a close cross; a tap
   opens the system's Usage Access screen for dlauncher. Closing it hides it for good; the same
@@ -149,8 +149,8 @@ an icon under the finger neither launches nor lifts.
 | Swipe in any direction | the gesture of the area it started in (below); the icon does nothing |
 | Double tap | two launches would be wrong: the first tap launches, the second lands in the app |
 
-Placeholder (greyed: no colour, 40% opacity, label kept): tap opens its Play Store page; long
-press opens actions with "Remove". Disabled shortcut (its app removed or the shortcut disabled):
+Placeholder (greyed: no colour, 40% opacity, label kept): tap opens its Play Store page, or a
+Play Store search if it did not come from there; long press opens Play Store, Web search, Remove. Disabled shortcut (its app removed or the shortcut disabled):
 greyed the same way; tap shows the system's disabled message as a short toast.
 
 ### Widget (own pages)
@@ -260,9 +260,9 @@ finger first) settles whatever moved back to where it started, in 150 ms.
   once. An unpinned Frequent cell becomes an empty gap until home next leaves, so nothing shifts
   under his eyes.
 - **App updated:** icon and label refresh in place.
-- **After a restore onto a new phone:** dock, row, pages and pinned Frequent slots show
+- **After an import onto a new phone:** dock, row, pages and Frequent show
   placeholders for missing apps; each turns live in place when its install finishes. A widget
-  becomes a widget-sized grey box saying "Tap to allow" until the one allow tap.
+  becomes a widget-sized grey box saying "Tap to show it here" until the one allow tap.
 - **Work profile:** work apps carry the system's briefcase badge. The same app in both profiles
   is two entries everywhere, ranked separately. Work profile paused: work icons greyed; tap
   shows the system's "turn on work apps" prompt.

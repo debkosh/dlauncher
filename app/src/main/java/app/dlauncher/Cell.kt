@@ -25,6 +25,8 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
     private var icon: Bitmap? = null
     var label: String = ""; private set
     private var placeholder = false
+    /** An app that isn't installed shows greyed, at 40 % (home-quick.md). */
+    private val restAlpha get() = if (placeholder) 0.4f else 1f
     var highlight = false
         set(v) { field = v; invalidate() }
 
@@ -43,6 +45,7 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
     private val iconPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val grey = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
     private val hl = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF }
+    private val tile = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val dst = Rect()
 
     fun bind(app: App?, key: String?, label: String?) {
@@ -50,14 +53,16 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
         val shortcut = Shortcuts.isKey(key)
         placeholder = app == null && key != null && !shortcut
         val sc = if (shortcut) Shortcuts.cached(key!!) else null
-        this.label = label ?: app?.label ?: sc?.label ?: ""
+        val w = if (placeholder) Launcher.instance.wanted.byKey[key] else null
+        this.label = label ?: app?.label ?: sc?.label ?: if (placeholder) Launcher.instance.nameOf(key!!) else ""
         contentDescription = when {
             app == null && key == null -> null
-            placeholder -> "${this.label}, not installed, opens Play Store"
+            placeholder -> "${this.label}, not installed, " + if (w?.onPlay == false) "searches Play Store" else "opens Play Store"
             app?.work == true -> "${this.label}, work"
             else -> this.label
         }
-        icon = sc?.icon
+        icon = sc?.icon ?: w?.icon
+        alpha = restAlpha
         if (shortcut && sc == null) Shortcuts.load(context, key!!, iconPx) { v ->
             if (this.key == key) { icon = v.icon; this.label = label ?: v.label; contentDescription = this.label; invalidate() }
         }
@@ -103,7 +108,7 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
 
     /** Called by the long-press handler: keep this touch, it may become a drag. */
     fun arm() {
-        animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(100).start()
+        animate().scaleX(1f).scaleY(1f).alpha(restAlpha).setDuration(100).start()
         armed = true; dragging = false; armX = lastX; armY = lastY
         parent?.requestDisallowInterceptTouchEvent(true)
     }
@@ -154,7 +159,7 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> if (key != null) animate().scaleX(0.92f).scaleY(0.92f).alpha(0.8f).setDuration(80).start()
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
-                animate().scaleX(1f).scaleY(1f).alpha(if (placeholder) 0.4f else 1f).setDuration(120).start()
+                animate().scaleX(1f).scaleY(1f).alpha(restAlpha).setDuration(120).start()
         }
         return super.onTouchEvent(event)
     }
@@ -168,7 +173,7 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
     private fun disarm(keepScale: Boolean = false) {
         armed = false; dragging = false
         if (!keepScale) { animate().cancel(); scaleX = 1f; scaleY = 1f }
-        alpha = if (placeholder) 0.4f else 1f
+        alpha = restAlpha
         isPressed = false
     }
 
@@ -178,13 +183,18 @@ class Cell(context: Context, private val showLabel: Boolean, private val labelCo
         val top = blockTop().toInt()
         if (highlight) canvas.drawRoundRect(cx - iconPx * 0.8f, top - 6 * d, cx + iconPx * 0.8f, top + iconPx + 26 * d, 14 * d, 14 * d, hl)
         iconPaint.colorFilter = if (placeholder) grey else null
-        iconPaint.alpha = if (placeholder) 102 else 255
         icon?.let {
             dst.set(cx - iconPx / 2, top, cx + iconPx / 2, top + iconPx)
             canvas.drawBitmap(it, null, dst, iconPaint)
         }
+        if (icon == null && placeholder) {
+            // No icon is known for it: its initial on a tile, so the slot never looks empty.
+            tile.color = 0xFF8E9099.toInt()
+            canvas.drawRoundRect(cx - iconPx / 2f, top.toFloat(), cx + iconPx / 2f, top + iconPx.toFloat(), iconPx * 0.25f, iconPx * 0.25f, tile)
+            tile.color = Color.WHITE; tile.textSize = iconPx * 0.5f
+            canvas.drawText(label.take(1).uppercase(), cx.toFloat(), top + iconPx / 2f - (tile.fontMetrics.ascent + tile.fontMetrics.descent) / 2, tile)
+        }
         if (showLabel) {
-            text.alpha = if (placeholder) 102 else 255
             val t = TextUtils.ellipsize(label, text, width - 8 * d, TextUtils.TruncateAt.END)
             canvas.drawText(t, 0, t.length, cx.toFloat(), top + iconPx + 4 * d - text.fontMetrics.ascent, text)
         }

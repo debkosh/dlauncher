@@ -60,7 +60,7 @@ automatic updates (dev and stable channels).
 ## Built since
 
 More own pages, widgets and shortcuts on them, the zoomed-out pages view, undo, wallpapers made
-by dlauncher, and Back up and Restore to a file.
+by dlauncher, and Export and Import to a file.
 
 ## Next
 

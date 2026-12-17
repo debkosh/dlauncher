@@ -186,8 +186,8 @@ Mock: `about-dark.png`.
 |---|---|---|
 | Automatic updates | switch | "Dev checks every 5 minutes, Stable every 30". Dev checks every 5 minutes while the phone is awake, and also each time home comes to the front if the last check is over a minute old; Stable checks every 30 minutes. |
 | Channel | segmented Dev, Stable | "Dev gets every build of main" or "Stable gets tested releases". |
-| Back up | row | "Saves home, widgets and settings to a file". Opens the system save picker with `dlauncher-YYYY-MM-DD.jsonl` (one synckosh item per line); then the snackbar "Backed up". |
-| Restore | row | "Puts back home, widgets and settings from a backup". Opens the system open picker; the launcher's items become exactly the file's. The snackbar "Restored home, widgets and settings" carries **Undo** for 10 seconds, not 4, since it replaces everything. A wrong file: "That file isn't a dlauncher backup", and nothing changes. |
+| Export | row | "Saves apps, home and settings to a file". Opens the system save picker with `dlauncher-<phone>-YYYY-MM-DD.jsonl` (one synckosh item per line, design.md "A new phone"); then the snackbar "Exported". |
+| Import | row | "Sets up this phone from an exported file". Opens the system open picker, then sets this phone up from the file (design.md). If the other phone used one of our scenes, Android's own wallpaper screen opens to confirm it. Then the snackbar "Imported from Galaxy A55. 12 apps to install" carries **Undo** for 10 seconds, not 4, since it replaces everything; Undo leaves the wallpaper. Files from before exports carried the apps still import. A wrong file: "That file isn't a dlauncher export", and nothing changes. |
 | Version `<full version>` | text button **Check** | "Up to date, checked 2 minutes ago", "Checking…", or "0.0.15 ready, installing". |
 | Source and licence | row | "github.com/debkosh/dlauncher, MIT"; tap opens the URL. |
 

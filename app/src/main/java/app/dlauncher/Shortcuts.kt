@@ -84,6 +84,9 @@ object Shortcuts {
         return shown[key]
     }
 
+    /** [pkg] was installed or updated: its shortcuts may be there now, or look different. */
+    fun forget(pkg: String) { shown.keys.removeAll { it.startsWith("sc:$pkg:") } }
+
     /** Label and icon off the main thread, then [done] on it. */
     fun load(c: Context, key: String, px: Int, done: (Shown) -> Unit) {
         val l = Launcher.instance

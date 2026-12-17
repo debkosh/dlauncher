@@ -10,7 +10,7 @@ each look on top of them (a surface) stays thin.
   and search filters a few hundred apps within one frame. The APK stays in the hundreds of KB.
 - **Touch first:** swipes, long presses and drags, not click-click. One gesture engine, tuned
   once, so every surface feels the same.
-- **A new phone in minutes:** install dlauncher, restore, and the layout comes back with
+- **A new phone in minutes:** install dlauncher, import, and the layout comes back with
   placeholders for the apps still to install.
 - **Easy new looks:** a new kind of home screen is one new surface; edit mode, drag and drop,
   placeholders, gestures, export and sync already work for it.
@@ -99,16 +99,30 @@ Three one-tap questions pick a surface:
 
 Then a live preview with the person's own apps, swiping sideways to compare surfaces. Then: make
 dlauncher the default home (one tap, RoleManager), grant Usage Access (one tap), and optionally
-restore from an export file. All of it can be changed later.
+import an export file. All of it can be changed later.
 
 ## A new phone
 
-Export and sync carry the same items: the dock and its row, every page, the Frequent list with
-its scores, the gesture table and settings.
+Export writes one file: the launcher's items (the dock and its row, every page, widgets and
+settings) and one more about the phone: its name, its grid, and every app with its name, icon,
+usage score and where it came from.
 
-On a new phone: install, restore, and everything is in place. Apps not yet installed are
-greyed-out placeholders, and a missing-apps list opens each one's Play Store page in turn. As
-each install finishes, its placeholder turns live; a widget fills in after one allow tap.
+On a new phone: install, import, and everything is in place.
+
+- **Apps not here yet** are greyed, with their own icon and name, in their slots, on Frequent by
+  the other phone's usage, and in the drawer's A to Z. A tap opens the Play Store page of an app
+  that came from there, and a Play Store search by name for any other; long press also offers a
+  web search and Remove. Each turns live in place when its install finishes.
+- **Apps that came with the other phone** (a Samsung's own dialer or gallery) are not listed to
+  install. Their slots take this phone's app for the same job, or go empty.
+- **Frequent** starts from the other phone's scores, which fade (half gone every 3 days) as this
+  phone's own use takes over.
+- **A different grid:** what doesn't fit a page moves to a new page after it.
+- **Widgets:** ours come with their settings, except Photos, whose pictures stay on the other
+  phone. An app's widget keeps its place and shows after one allow tap.
+- **Wallpaper:** one of our scenes comes with its colours, and Android asks to confirm it. A
+  photo is not carried: Android only lets a launcher read it with access to all files.
+- Work-profile apps stay behind.
 
 Where Android stops us without root: no data or sign-ins of other apps, no Wi-Fi passwords, no
 Google accounts, no install without a tap, one tap per default app. A widget's own settings, such
@@ -118,9 +132,9 @@ permissions.
 
 ## Sync
 
-- **Export first:** one file with the items, optionally locked with a passphrase. It needs no
-  server.
-- **Then sync** through synckosh to memd (memd's synckosh branch deploys after Project B ships),
+Not built, and not needed to move phones: export and import does that with no server.
+
+- **Live sync** would go through synckosh to memd (memd's synckosh branch deploys after Project B ships),
   with the Kotlin client from the synckosh repo (`kotlin/`), which already keeps the layout's
   items on the phone. A phone pairs with memd using a single-use code, as termulaa does.
 - **Plain by default.** End-to-end encryption is a switch the person turns on; switching an
@@ -150,7 +164,7 @@ that file. The app updates itself through amarit, the same as etchosts.
 1. Core services, layout model, gesture engine; the dock with its row, the Frequent page and the
    drawer (Quick); Calm.
 2. The person's own pages, with widgets and shortcuts; edit mode.
-3. Onboarding; export, import and the new-phone restore.
-4. Live sync.
+3. Export and import, for a new phone. Onboarding.
+4. Live sync, if it is ever needed.
 
 Left out: icon packs, folders, notification badges, a feed, themes.

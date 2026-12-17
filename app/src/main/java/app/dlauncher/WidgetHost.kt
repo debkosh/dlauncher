@@ -370,36 +370,41 @@ class WidgetHost(private val q: QuickView, private val home: HomeActivity) {
      * the first time for each provider, then its configure screen if it has one. A refusal or a
      * cancel places nothing and frees the id.
      */
-    fun addApp(i: android.appwidget.AppWidgetProviderInfo) {
+    fun addApp(i: android.appwidget.AppWidgetProviderInfo) = bindApp(i) { id ->
+        place(AppWidget.KIND, AppWidget.sizingOf(i, home).default, AppWidget.state(id, i, home)) { p -> select(p.id) }
+    }
+
+    /** An app widget an import placed: the same allow and configure screens, then it fills its place. */
+    fun fillApp(id: String, i: android.appwidget.AppWidgetProviderInfo) = bindApp(i) { wid ->
+        l.layout.widget(id)?.let { l.layout.putWidget(it.copy(state = AppWidget.state(wid, i, home))) }
+    }
+
+    private fun bindApp(i: android.appwidget.AppWidgetProviderInfo, use: (Int) -> Unit) {
         val host = l.widgetHost
         val id = host.allocateAppWidgetId()
         AppWidget.pending += id
         val give = { host.deleteAppWidgetId(id); AppWidget.pending -= id }
-        if (android.appwidget.AppWidgetManager.getInstance(home).bindAppWidgetIdIfAllowed(id, i.profile, i.provider, null)) return configure(id, i, give)
+        val done = { AppWidget.pending -= id; use(id) }
+        if (android.appwidget.AppWidgetManager.getInstance(home).bindAppWidgetIdIfAllowed(id, i.profile, i.provider, null)) return configure(id, i, done, give)
         val ask = android.content.Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_BIND)
             .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)
             .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, i.provider)
             .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, i.profile)
         try {
             @Suppress("DEPRECATION")
-            home.startActivityForResult(ask, Results.expect { res, _ -> if (res == android.app.Activity.RESULT_OK) configure(id, i, give) else give() })
+            home.startActivityForResult(ask, Results.expect { res, _ -> if (res == android.app.Activity.RESULT_OK) configure(id, i, done, give) else give() })
         } catch (_: Exception) { give() }
     }
 
-    private fun configure(id: Int, i: android.appwidget.AppWidgetProviderInfo, give: () -> Unit) {
+    private fun configure(id: Int, i: android.appwidget.AppWidgetProviderInfo, done: () -> Unit, give: () -> Unit) {
         val optional = android.os.Build.VERSION.SDK_INT >= 31 &&
             i.widgetFeatures and android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL != 0
-        if (i.configure == null || optional) return placeApp(id, i)
+        if (i.configure == null || optional) return done()
         try {
             // Works across profiles, unlike starting the configure activity ourselves.
             l.widgetHost.startAppWidgetConfigureActivityForResult(home, id, 0,
-                Results.expect { res, _ -> if (res == android.app.Activity.RESULT_OK) placeApp(id, i) else give() }, Host.startOptions())
+                Results.expect { res, _ -> if (res == android.app.Activity.RESULT_OK) done() else give() }, Host.startOptions())
         } catch (_: Exception) { give() }
-    }
-
-    private fun placeApp(id: Int, i: android.appwidget.AppWidgetProviderInfo) {
-        AppWidget.pending -= id
-        place(AppWidget.KIND, AppWidget.sizingOf(i, home).default, AppWidget.state(id, i, home)) { p -> select(p.id) }
     }
 
     /** A small picture of the widget for its card: the clock with the time now, Photos with its glyph. */

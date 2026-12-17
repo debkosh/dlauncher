@@ -64,25 +64,11 @@ class Store(context: Context) {
         val keep = next.associateBy { Guid.encode(it.guid) }
         val gone = items.keys - keep.keys
         items.clear(); items.putAll(keep)
-        val puts = next.map(::toSk)
+        val puts = next.map { toSk(it) }
         writer.execute {
             gone.forEach { replica.delete(Layout.C, it) }
             if (puts.isNotEmpty()) replica.put(puts)
         }
-    }
-
-    /** The backup file: one synckosh item per line, as Item.toJson writes it. */
-    @Synchronized
-    fun export(): String {
-        val now = System.currentTimeMillis()
-        return items.values.joinToString("\n") { toSk(it).copy(timestamp = now).toJson() } + "\n"
-    }
-
-    /** A name too long for a guid travels inside the item as "_name" (Guid). */
-    private fun toSk(it: Item): SkItem {
-        val g = Guid.encode(it.guid)
-        val p = if (g.startsWith("h~")) JSONObject(it.private.toString()).put("_name", it.guid) else it.private
-        return SkItem(it.collection, it.datatype, g, private = p?.toString())
     }
 
     private fun fromSk(it: SkItem) = Item(it.collection, it.datatype, Guid.decode(it.guid, it.private), it.private?.let(::JSONObject))
@@ -94,12 +80,25 @@ class Store(context: Context) {
         val old = (0 until arr.length()).map { arr.getJSONObject(it) }
             .filter { !it.optBoolean("deleted") && it.optJSONObject("private") != null }
             .map { Item(it.getString("collection"), it.getString("datatype"), it.getString("guid"), it.getJSONObject("private")) }
-        if (old.isNotEmpty()) replica.put(old.map(::toSk))
+        if (old.isNotEmpty()) replica.put(old.map { toSk(it) })
         f.delete()
     }
 
     companion object {
-        /** Reads a backup file back into items; lines that aren't launcher items are skipped. */
+        /** A name too long for a guid travels inside the item as "_name" (Guid). */
+        private fun toSk(it: Item): SkItem {
+            val g = Guid.encode(it.guid)
+            val p = if (g.startsWith("h~")) JSONObject(it.private.toString()).put("_name", it.guid) else it.private
+            return SkItem(it.collection, it.datatype, g, private = p?.toString())
+        }
+
+        /** An export: one synckosh item per line, as Item.toJson writes it. */
+        fun write(items: List<Item>): String {
+            val now = System.currentTimeMillis()
+            return items.joinToString("\n") { toSk(it).copy(timestamp = now).toJson() } + "\n"
+        }
+
+        /** Reads an export back into items; lines that aren't launcher items are skipped. */
         fun parse(text: String): List<Item> = text.lineSequence().filter { it.isNotBlank() }.mapNotNull { line ->
             val sk = try { itemFromJson(line) } catch (_: Exception) { return@mapNotNull null }
             if (sk.collection != Layout.C || sk.deleted || sk.private == null) null

@@ -51,6 +51,22 @@ object Actions {
             popup(home, anchor, emptyList(), acts)
             return
         }
+        if (app == null) {
+            // Not installed: get it, or let it go.
+            val w = l.wanted.byKey[key]
+            acts += Act(R.drawable.ic_open_new, "Play Store") { home.launch(anchor, key) }
+            acts += Act(R.drawable.ic_search, "Web search") {
+                val q = Uri.encode("${l.nameOf(key)} Android app")
+                try { home.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$q"))) } catch (_: Exception) {}
+            }
+            acts += Act(R.drawable.ic_remove, "Remove") {
+                if (w != null && (place == Place.DRAWER || place == Place.FREQUENT || place == Place.CALM)) { l.wanted.remove(key); reRank() }
+                else if (container != null) home.root.clearSlot(container, index, key)
+                else if (layout.pins()[index] == key) { layout.setSlot(Layout.FREQUENT, index, null); reRank() }
+            }
+            popup(home, anchor, emptyList(), acts)
+            return
+        }
         val dock = layout.slots(Layout.DOCK, Layout.DOCK_SLOTS)
         val row = layout.slots(Layout.ROW, Layout.DOCK_SLOTS)
         when (place) {
@@ -71,16 +87,14 @@ object Actions {
         }
         acts += if (layout.hidden(key)) Act(R.drawable.ic_show, "Unhide") { layout.setFlag(key, "hidden", null) }
         else Act(R.drawable.ic_hide, "Hide") { layout.setFlag(key, "hidden", true); reRank() }
-        acts += Act(R.drawable.ic_edit, "Rename") { rename(home, key, app?.label ?: pkg) }
+        acts += Act(R.drawable.ic_edit, "Rename") { rename(home, key, app.label) }
         if (layout.surface == "calm" || layout.paused(key))
             acts += Act(R.drawable.ic_pause, if (layout.paused(key)) "No pause" else "Pause") { layout.setFlag(key, "pause", !layout.paused(key)) }
         if (layout.surface != "calm" && hasWidgets(home, pkg)) acts += Act(R.drawable.ic_widgets, "Widgets") { home.root.widgetsOf(pkg) }
-        if (app != null) {
-            acts += Act(R.drawable.ic_info, "Info") { l.catalog.appInfo(app) }
-            acts += Act(R.drawable.ic_delete, "Uninstall") { home.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg"))) }
-        }
+        acts += Act(R.drawable.ic_info, "Info") { l.catalog.appInfo(app) }
+        acts += Act(R.drawable.ic_delete, "Uninstall") { home.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg"))) }
 
-        popup(home, anchor, if (app != null) shortcuts(home, app) else emptyList(), acts)
+        popup(home, anchor, shortcuts(home, app), acts)
     }
 
     private fun popup(home: HomeActivity, anchor: View, shortcuts: List<ShortcutInfo>, acts: List<Act>) {

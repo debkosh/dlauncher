@@ -127,7 +127,7 @@ class CalmView(private val home: HomeActivity) : FrameLayout(home), Surface {
         keys.forEachIndexed { i, k ->
             val t = list.getChildAt(i) as TextView
             val app = l.catalog.byKey[k]
-            val name = l.layout.label(k) ?: app?.label ?: k.substringBefore('/')
+            val name = l.nameOf(k)
             t.text = if (app?.work == true) "$name  work" else name
             t.tag = k
             t.alpha = if (app == null) 0.4f else 1f

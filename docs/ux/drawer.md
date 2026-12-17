@@ -45,8 +45,7 @@ The design doc's line "search at the top with the keyboard up" becomes this sett
 │  [M]   [P]   [W]   [S]   [Y]         │◷  recent row: 5 most recent, not on
 │ Maps  Paytm  Wise  Swiggy YouTube    │A    home's Frequent page or dock
 │──────────────────────────────────────│B  divider
-│ ⓘ 12 apps to install              ›  │C  only after a restore, while any missing
-│  [ ]   [ ]   [ ]   [ ]   [ ]         │D
+│  [ ]   [ ]   [ ]   [ ]   [ ]         │C
 │ Adobe  Airtel Amazon Authy  Axis     │E  A to Z, 5 columns, one-line labels
 │  [ ]   [ ]   [ ]   [ ]   [ ]         │…
 │ Bank  BHIM  Bolt  Brave  Calc        │Z
@@ -61,10 +60,8 @@ The design doc's line "search at the top with the keyboard up" becomes this sett
   launcher itself and apps that are on the dock or the Frequent page are skipped, because those
   are already one tap from home and the row is for the not-frequent ones. Fewer than 5 left: the
   row is shorter, not padded. None: the row and its divider are not shown.
-- **Missing apps row:** one slim line, shown only while a restore has left apps uninstalled.
-  Tap opens the missing-apps list (owned by the restore spec). Long press offers "Hide this
-  reminder"; the list stays in the menu.
-- **A to Z grid:** every launchable activity of every profile, minus hidden apps. Sorted by the
+- **A to Z grid:** every launchable activity of every profile, minus hidden apps, plus, after an
+  import, the apps still to install, greyed in their place in the alphabet. Sorted by the
   shown label (a renamed app sorts by its new name), case and accents ignored, by the phone's
   locale collation. Names starting with a digit or symbol go under # at the end. No section
   headers: the strip and its bubble carry the letters. Columns are a setting (4, 5 default, 6).
@@ -79,13 +76,12 @@ The design doc's line "search at the top with the keyboard up" becomes this sett
 
 ### Search results
 
-A non-empty query replaces the recent row, the missing row and the A to Z grid with one results
+A non-empty query replaces the recent row and the A to Z grid with one results
 grid, same columns. The top match is first and has a filled highlight behind it: that is what
 Enter opens. Results update on every keystroke with no animation.
 
 Below the installed matches, in this order: hidden apps that match (dimmed, with a small
-eye-off mark), then missing apps that match (greyed, "Not installed"; tap opens its Play Store
-page). If nothing at all matches: the line "No apps named 'xyz'" and one row, "Search Play Store
+eye-off mark), then missing apps that match (greyed; tap opens its Play Store page or search). If nothing at all matches: the line "No apps named 'xyz'" and one row, "Search Play Store
 for 'xyz'". No web search.
 
 ### Matching
@@ -130,7 +126,7 @@ land somewhere unexpected). There is no launch on a single match without Enter.
 | Type | Results replace the list (see Search results). |
 | Enter | Launch the top match. |
 | Tap x | Clear the query; keyboard stays as it was. |
-| Tap ⋮ | Menu: Hidden apps, Missing apps (n) when any, Drawer settings (columns, letter strip, keyboard on open), Launcher settings. |
+| Tap ⋮ | Menu: Hidden apps, Drawer settings (columns, letter strip, keyboard on open), Launcher settings. |
 | Swipe down on the bar | Same as swipe down on the list at its top: close. |
 | Anything else | Nothing. |
 
@@ -142,7 +138,7 @@ land somewhere unexpected). There is no launch on a single match without Enter.
 | Long press (400 ms, under 8 dp of movement) | Haptic tick, app actions open (app-actions.md). |
 | Long press then drag past 8 dp | The actions close, the icon lifts under the finger, the drawer fades out over 150 ms showing home, and the drop places it (app-actions.md). |
 | Tap on a work app while work is paused | The system's "Turn on work apps?" prompt; on yes, launch. |
-| Tap on a missing app (results only) | Its Play Store page. |
+| Tap on a missing app | Its Play Store page, or a Play Store search by name if it did not come from there. |
 | Tap on a hidden app (results only) | Launch. Long press shows the actions, with "Unhide". |
 | Double tap, swipe sideways | Nothing special: the second tap launches nothing new; sideways is ignored. |
 | Swipe up / down | Scroll the list (see List). |
@@ -213,9 +209,8 @@ land somewhere unexpected). There is no launch on a single match without Enter.
 - **Hidden apps:** never in A to Z or the recent row. In search, after the visible matches,
   dimmed, never the Enter target. All of them listed under menu > Hidden apps, where each can be
   opened or unhidden.
-- **Missing apps after a restore:** the missing row above A to Z, plus greyed matches in search.
-  Not in A to Z (A to Z is what is on the phone). As each installs it joins A to Z and the count
-  drops; at zero the row goes.
+- **Missing apps after an import:** greyed in A to Z and in search. Each turns live in place as
+  it installs; long press, Remove takes it off the list.
 - **No Usage Access:** the recent row lists apps opened from the launcher only, and its first
   time shows a one-line note under it, "Only apps opened here. Allow usage access", tapping which
   opens the system screen. The note goes once access is granted or after it is dismissed.
@@ -308,8 +303,7 @@ label.
   re-sorts the drawer.
 - **calm.md:** Calm's pause runs for launches from the drawer too. Calm owns which apps are
   hidden; the drawer only reads that.
-- **Restore (not yet specified):** owns the missing-apps list; the drawer links to it and shows
-  missing apps in search.
+- **Import (design.md, "A new phone"):** decides which apps are missing; the drawer shows them.
 - **Gesture engine:** owns the 8 dp slop, 400 ms long press, 1000 dp/s fling and 25% commit.
 
 ## Open questions for Sudipta

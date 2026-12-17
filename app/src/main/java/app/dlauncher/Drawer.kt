@@ -194,7 +194,7 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
     private fun rebuild() {
         val q = query.text?.toString() ?: ""
         val hidden = l.layout.hiddenKeys()
-        val apps = l.catalog.apps
+        val apps = entries()
         val out = ArrayList<Row>()
         letterRow.fill(-1)
         topMatch = null
@@ -221,10 +221,12 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
             strip.visibility = GONE
             val byScore = apps.sortedByDescending { l.score(it.key) } // stable: A to Z within equal scores
             val ranked = Search.rank(q, byScore) { it.search }
-            val shownApps = ranked.filter { it.key !in hidden }
+            // Installed first, so Enter never opens the Play Store.
+            val (shownApps, missing) = ranked.filter { it.key !in hidden }.partition { it.here }
             val hiddenApps = ranked.filter { it.key in hidden }
             topMatch = shownApps.firstOrNull()?.key
             shownApps.map { it.key }.chunked(c).forEach { out += Row(ROW_APPS, it) }
+            missing.map { it.key }.chunked(c).forEach { out += Row(ROW_APPS, it) }
             hiddenApps.map { it.key }.chunked(c).forEach { out += Row(ROW_APPS, it, dimmed = true) }
             if (ranked.isEmpty()) {
                 out += Row(ROW_TEXT, text = "No apps named '$q'")
@@ -235,7 +237,26 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
         adapter.notifyDataSetChanged()
     }
 
-    private fun shown(a: App) = l.layout.label(a.key) ?: a.label
+    /** An app the drawer lists: installed, or an import's, greyed among the rest until it is installed. */
+    private class Entry(val key: String, val label: String, val search: Search.Key, val here: Boolean)
+
+    private var entriesOf: Pair<List<App>, Map<String, WantedApp>>? = null
+    private var entries: List<Entry> = emptyList()
+
+    /** Every app to list, A to Z by its own name; made again only when the apps or the wanted ones change. */
+    private fun entries(): List<Entry> {
+        val apps = l.catalog.apps; val wanted = l.wanted.byKey
+        if (entriesOf?.first === apps && entriesOf?.second === wanted) return entries
+        entriesOf = apps to wanted
+        val installed = apps.map { Entry(it.key, it.label, it.search, true) }
+        // Before the catalog loads every app would look missing.
+        entries = if (wanted.isEmpty() || apps.isEmpty()) installed
+        else (installed + wanted.values.map { Entry(it.key, it.name, it.search, false) })
+            .sortedWith(compareBy(java.text.Collator.getInstance().apply { strength = java.text.Collator.PRIMARY }) { it.label })
+        return entries
+    }
+
+    private fun shown(a: Entry) = l.layout.label(a.key) ?: a.label
 
     /** 0 is recent (the top), 1..26 are A..Z, 27 is #. */
     private fun section(label: String): Int {
@@ -345,7 +366,7 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
             val k = r.keys.getOrNull(i)
             c.bind(k?.let { l.catalog.byKey[it] }, k, k?.let { l.layout.label(it) })
             c.highlight = k != null && k == topMatch
-            c.alpha = if (r.dimmed) 0.5f else 1f
+            if (r.dimmed) c.alpha = 0.5f
         }
         return g
     }
@@ -360,11 +381,11 @@ class DrawerView(private val home: HomeActivity) : LinearLayout(home) {
         }
         val k = r.keys.first()
         val app = l.catalog.byKey[k]
-        val name = l.layout.label(k) ?: app?.label ?: k
+        val name = l.nameOf(k)
         t.text = buildString { append(name); if (app?.work == true) append("  work"); if (r.dimmed) append("  hidden") }
         t.tag = k
         t.paint.isFakeBoldText = k == topMatch
-        t.alpha = if (r.dimmed) 0.5f else 1f
+        t.alpha = if (app == null) 0.4f else if (r.dimmed) 0.5f else 1f
         return t
     }
 

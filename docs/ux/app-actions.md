@@ -342,7 +342,7 @@ be added to the layout model.
 | Item | Long press | Notes |
 |---|---|---|
 | Pinned shortcut | Popup: Rename, Remove, App info (of its app). Drag as usual. | Its app's shortcuts are not listed. |
-| Placeholder (app not installed) | Popup: Install (opens its Play Store page), Remove. Drag as usual. | |
+| Placeholder (app not installed) | Popup: Play Store (its page, or a search by name), Web search, Remove. Drag as usual. | |
 | Work-profile app | Same popup; App info and Uninstall act on the work profile. Its shortcuts come from the work profile. | Work apps paused: popup shows actions only; a tap launches nothing and the system's "turn on work apps" prompt shows. |
 | Disabled or suspended app | Same popup without shortcuts. | |
 

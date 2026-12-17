@@ -356,12 +356,11 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
             val app = k?.let { l.catalog.byKey[it] }
             // Before the catalog loads every key would look missing: show nothing until then.
             val shown = if (l.catalog.apps.isEmpty()) null else k
-            // An unpinned Frequent app that is gone is skipped, never a placeholder.
-            val keep = shown != null && (app != null || place != Place.FREQUENT || l.layout.pins()[i] == k)
+            // An unpinned Frequent app that is gone is skipped; one an import brought is a placeholder until installed.
+            val keep = shown != null && (app != null || place != Place.FREQUENT || l.layout.pins()[i] == k || k in l.wanted.byKey)
             c.bind(if (keep) app else null, if (keep) k else null, k?.let { l.layout.label(it) })
             c.tag = i; c.place = place; c.slot = i; c.container = container
             c.translationX = 0f; c.translationY = 0f
-            c.alpha = if (keep && app == null && !Shortcuts.isKey(k)) 0.4f else 1f
         }
     }
 

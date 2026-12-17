@@ -1,11 +1,8 @@
 package app.dlauncher
 
 import android.app.Application
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
-import android.provider.MediaStore
 import io.github.sudiptadeb.amarit.Amarit
 import io.github.sudiptadeb.amarit.Updater
 import java.util.concurrent.Executors
@@ -23,6 +20,7 @@ class Launcher : Application() {
     lateinit var catalog: Catalog; private set
     lateinit var icons: Icons; private set
     lateinit var usage: Usage; private set
+    lateinit var wanted: Wanted; private set
     var updater: Updater? = null; private set
     var cadence: UpdateCadence? = null; private set
     /** Home's one AppWidgetHost, for Android app widgets on his pages (AppWidgets.kt). */
@@ -47,7 +45,8 @@ class Launcher : Application() {
         layout = Layout(store)
         usage = Usage(this)
         icons = Icons(this, executor)
-        catalog = Catalog(this, icons::forget) { catalogListeners.forEach { it() } }
+        wanted = Wanted(this)
+        catalog = Catalog(this, { icons.forget(it); Shortcuts.forget(it) }) { wanted.prune(); catalogListeners.forEach { it() } }
         // The Frequent order last shown is on disk, so home's first frame needs no ranking.
         frequent = cellsFromSaved()
         executor.execute {
@@ -90,7 +89,10 @@ class Launcher : Application() {
             // Usage is per package; the score goes to each launchable app of the main profile.
             val byPkg = apps.filter { !it.work }.groupBy { it.component.packageName }
             val s = HashMap<String, Double>()
-            for ((pkg, score) in snap.scores) byPkg[pkg]?.forEach { s[it.key] = score }
+            val used = usage.withSeed(snap.scores)
+            for ((pkg, score) in used) byPkg[pkg]?.forEach { s[it.key] = score }
+            // Apps to install stand where they belong, greyed, until they are.
+            for (w in wanted.byKey.values) used[w.pkg]?.let { s[w.key] = it }
             val excluded = HashSet<String>().apply {
                 addAll(layout.slots(Layout.DOCK, Layout.DOCK_SLOTS).filterNotNull())
                 addAll(layout.hiddenKeys())
@@ -131,22 +133,20 @@ class Launcher : Application() {
     /** The first run's dock: the phone's dialer, messages, browser, camera and Settings. */
     fun seedDock() {
         if (layout.pref("seeded", false)) return
-        val pm = packageManager
-        fun pick(i: Intent): String? = pm.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
-            ?.takeIf { it != "android" }
+        fun pick(role: String): String? = Roles.default(this, role)
             ?.let { pkg -> catalog.apps.firstOrNull { !it.work && it.component.packageName == pkg }?.key }
         // By role, on a fresh install only (docs/ux/README.md): dialer, messages, browser,
         // camera and the system Settings app. An existing layout is never touched.
-        val picks = listOf(
-            Intent(Intent.ACTION_DIAL),
-            Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:")),
-            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com")),
-            Intent(MediaStore.ACTION_IMAGE_CAPTURE),
-            Intent(android.provider.Settings.ACTION_SETTINGS),
-        ).mapNotNull { pick(it) }.distinct()
+        val picks = Roles.DOCK.mapNotNull { pick(it) }.distinct()
         picks.take(Layout.DOCK_SLOTS).forEachIndexed { i, k -> layout.setSlot(Layout.DOCK, i, k) }
         layout.setPref("seeded", true)
     }
+
+    /** This phone's apps, work profile aside: their keys by package. */
+    fun keysByPackage(): Map<String, List<String>> = catalog.apps.filter { !it.work }.groupBy({ it.component.packageName }, { it.key })
+
+    /** What [key]'s app is called, here or not. */
+    fun nameOf(key: String): String = layout.label(key) ?: catalog.byKey[key]?.label ?: wanted.byKey[key]?.name ?: key.substringBefore('/')
 
     companion object {
         lateinit var instance: Launcher; private set

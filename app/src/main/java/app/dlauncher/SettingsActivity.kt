@@ -27,9 +27,16 @@ import android.widget.ScrollView
 class SettingsActivity : Activity() {
     companion object {
         const val PAGE = "page"
-        private const val SAVE_BACKUP = 1
-        private const val OPEN_BACKUP = 2
+        private const val EXPORT = 1
+        private const val IMPORT = 2
+
+        /** The last import's message and way back. Not the screen's own: a new wallpaper's colours make Android rebuild it. */
+        private var imported: Imported? = null
     }
+
+    /** [until] is 0 until it is first shown. */
+    private class Imported(val said: String, val undo: () -> Unit, var until: Long = 0)
+
     private lateinit var l: Launcher
     private lateinit var p: Palette
     private lateinit var k: Kit
@@ -76,6 +83,7 @@ class SettingsActivity : Activity() {
         super.onResume()
         // Usage access, the default home and the wallpaper can change while he is away.
         if (current != null) show(null)
+        host.post { tellImported() }
     }
 
     @Deprecated("Back pops a sub-page, then closes settings")
@@ -605,7 +613,7 @@ class SettingsActivity : Activity() {
         )
     }
 
-    private fun hiddenNames() = l.layout.hiddenKeys().map { l.catalog.byKey[it]?.label ?: it.substringBefore('/') }.sortedBy { it.lowercase() }
+    private fun hiddenNames() = l.layout.hiddenKeys().map { l.nameOf(it) }.sortedBy { it.lowercase() }
 
     private fun hiddenSummary(): String {
         val names = hiddenNames()
@@ -615,7 +623,7 @@ class SettingsActivity : Activity() {
 
     /** One 56 dp row per hidden app; Unhide takes effect at once, slides the row out, and offers Undo. */
     private fun hiddenPage(): View {
-        val keys = l.layout.hiddenKeys().sortedBy { (l.catalog.byKey[it]?.label ?: it).lowercase() }
+        val keys = l.layout.hiddenKeys().sortedBy { l.nameOf(it).lowercase() }
         if (keys.isEmpty()) return frame("Hidden apps", null, k.text("Hide an app from its long-press menu.", 14f, p.variant).apply {
             setPadding(k.px(16), k.px(16), k.px(16), k.px(16))
         })
@@ -627,7 +635,7 @@ class SettingsActivity : Activity() {
                 val icon = ImageView(context)
                 app?.let { a -> l.icons.get(a) { b -> icon.setImageBitmap(b) } }
                 addView(icon, LinearLayout.LayoutParams(k.px(40), k.px(40)).apply { marginEnd = k.px(16) })
-                addView(k.text(app?.label ?: key.substringBefore('/'), 16f, p.onSurface).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END },
+                addView(k.text(l.nameOf(key), 16f, p.onSurface).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END },
                     LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 val row = this
                 addView(k.textButton("Unhide") {
@@ -730,19 +738,20 @@ class SettingsActivity : Activity() {
                 }
             }
         }
-        // Backup (design.md, "Sync"): the layout's items in one file, which Restore reads on any phone.
-        rows += liveRow(R.drawable.ic_backup, "Back up", { "Saves home, widgets and settings to a file" }) {
-            val name = "dlauncher-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date()) + ".jsonl"
+        // Export and import (design.md): everything in one file, which Import reads on any phone.
+        rows += liveRow(R.drawable.ic_backup, "Export", { "Saves apps, home and settings to a file" }) {
+            val name = "dlauncher-" + Transfer.phoneName(this).replace(Regex("[^A-Za-z0-9]+"), "-") + "-" +
+                java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date()) + ".jsonl"
             try {
                 @Suppress("DEPRECATION")
                 startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, name), SAVE_BACKUP)
+                    .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, name), EXPORT)
             } catch (_: Exception) {}
         }
-        rows += liveRow(R.drawable.ic_restore, "Restore", { "Puts back home, widgets and settings from a backup" }) {
+        rows += liveRow(R.drawable.ic_restore, "Import", { "Sets up this phone from an exported file" }) {
             try {
                 @Suppress("DEPRECATION")
-                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), OPEN_BACKUP)
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), IMPORT)
             } catch (_: Exception) {}
         }
         rows += liveRow(R.drawable.ic_info, "Version ${BuildConfig.VERSION_NAME}", { checkStatus ?: lastChecked() }, check)
@@ -758,22 +767,45 @@ class SettingsActivity : Activity() {
         val uri = data?.data ?: return
         if (resultCode != RESULT_OK) return
         when (requestCode) {
-            SAVE_BACKUP -> {
-                val text = l.store.export()
-                val ok = try { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray(Charsets.UTF_8)) }; true } catch (_: Exception) { false }
-                k.snackbar(host, insetBottom, if (ok) "Backed up" else "Couldn't save the backup", undo = null)
+            EXPORT -> l.executor.execute {
+                val ok = try {
+                    val text = Store.write(Transfer.read(l).items())
+                    contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray(Charsets.UTF_8)) }; true
+                } catch (e: Exception) { android.util.Log.w("dlauncher", "export", e); false }
+                runOnUiThread { k.snackbar(host, insetBottom, if (ok) "Exported" else "Couldn't save the file", undo = null) }
             }
-            OPEN_BACKUP -> {
+            IMPORT -> l.executor.execute {
                 val items = try { contentResolver.openInputStream(uri)!!.use { Store.parse(String(it.readBytes(), Charsets.UTF_8)) } } catch (_: Exception) { emptyList() }
-                if (items.isEmpty()) { k.snackbar(host, insetBottom, "That file isn't a dlauncher backup", undo = null); return }
-                val before = l.store.everything()
-                l.store.replaceAll(items); l.layout.reloaded(); show(null)
-                // 10 s: it replaced his whole home, so he gets a moment to look first (settings.md).
-                k.snackbar(host, insetBottom, "Restored home, widgets and settings", ms = 10_000) {
-                    l.store.replaceAll(before); l.layout.reloaded(); show(null)
-                }
+                runOnUiThread { import(items) }
             }
         }
+    }
+
+    private fun import(items: List<Item>) {
+        if (items.isEmpty()) { k.snackbar(host, insetBottom, "That file isn't a dlauncher export", undo = null); return }
+        val from = PhoneCopy.from(items)
+        val undo: () -> Unit = if (from != null) Transfer.apply(l, from) { l.layout.columns to rowsNow() }
+        else l.store.everything().let { before ->
+            l.store.replaceAll(items); l.layout.reloaded()
+            val back = { l.store.replaceAll(before); l.layout.reloaded() }
+            back
+        }
+        show(null)
+        val n = l.wanted.byKey.size
+        val said = "Imported" + (from?.let { " from ${it.name}" } ?: "") + when (n) { 0 -> ""; 1 -> ". 1 app to install"; else -> ". $n apps to install" }
+        imported = Imported(said, undo)
+        // Its wallpaper was one of our scenes: Android's own screen sets it here, and the message waits for him to be back.
+        if (from?.scene == true && !SceneWallpaper.isCurrent(this)) try { startActivity(Transfer.wallpaper(this)); return } catch (_: Exception) {}
+        tellImported()
+    }
+
+    /** What the import did, with Undo for 10 s: it replaced his whole home, so he gets a moment to look first (settings.md). */
+    private fun tellImported() {
+        val i = imported ?: return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (i.until == 0L) i.until = now + 10_000
+        if (now >= i.until) { imported = null; return }
+        k.snackbar(host, insetBottom, i.said, ms = i.until - now) { imported = null; i.undo(); show(null) }
     }
 
     private fun lastChecked(): String? {

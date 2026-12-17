@@ -127,13 +127,22 @@ class AppWidget(private val wid: String, private val model: Layout, private val 
         val p = model.widget(wid) ?: return false
         val want = provider() ?: return false
         val u = user() ?: return false
-        val i = try { mgr.getInstalledProvidersForProfile(u).firstOrNull { it.provider == want } } catch (_: Exception) { null } ?: return false
+        val i = installed(u, want) ?: return false
         val id = l.widgetHost.allocateAppWidgetId()
         if (!mgr.bindAppWidgetIdIfAllowed(id, u, want, null)) { l.widgetHost.deleteAppWidgetId(id); return false }
         val old = appWidgetId
         if (old >= 0 && mgr.getAppWidgetInfo(old) == null) l.widgetHost.deleteAppWidgetId(old)
         model.putWidget(p.copy(state = JSONObject(p.state.toString()).put("appWidgetId", id).put("label", i.loadLabel(l.packageManager))))
         return true
+    }
+
+    private fun installed(u: UserHandle, want: ComponentName) =
+        try { mgr.getInstalledProvidersForProfile(u).firstOrNull { it.provider == want } } catch (_: Exception) { null }
+
+    /** Its provider, when the widget came with an import and was never bound on this phone. */
+    private fun toAllow(): AppWidgetProviderInfo? {
+        if (appWidgetId >= 0) return null
+        return installed(user() ?: return null, provider() ?: return null)
     }
 
     private fun show() {
@@ -167,6 +176,7 @@ class AppWidget(private val wid: String, private val model: Layout, private val 
     private fun card(c: Context, cantLoad: Boolean): View {
         val d = c.resources.displayMetrics.density
         val s = state()
+        val allow = if (cantLoad) null else toAllow()
         val label = s?.optString("label").orEmpty().ifEmpty { s?.optString("app").orEmpty() }
         return LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
@@ -174,12 +184,15 @@ class AppWidget(private val wid: String, private val model: Layout, private val 
             setPadding((12 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
             addView(ImageView(c).apply { setImageDrawable(appIcon(c)) }, LinearLayout.LayoutParams((32 * d).toInt(), (32 * d).toInt()))
             addView(TextView(c).apply {
-                text = if (cantLoad) "Can't load $label widget" else "Not available"
+                text = if (cantLoad) "Can't load $label widget" else if (allow != null) label else "Not available"
                 textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, (6 * d).toInt(), 0, 0)
             })
             if (cantLoad) {
                 addView(TextView(c).apply { text = "Tap to try again"; textSize = 12f; setTextColor(0xCCFFFFFF.toInt()); gravity = Gravity.CENTER })
                 setOnClickListener { failed = false; show() }
+            } else if (allow != null) {
+                addView(TextView(c).apply { text = "Tap to show it here"; textSize = 12f; setTextColor(0xCCFFFFFF.toInt()); gravity = Gravity.CENTER })
+                setOnClickListener { (c as HomeActivity).root.fillWidget(wid, allow) }
             } else alpha = 0.7f
         }
     }

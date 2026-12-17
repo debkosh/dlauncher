@@ -414,8 +414,7 @@ class CustomiseActivity : Activity() {
         if (SceneWallpaper.isCurrent(this)) { finish(); return }
         // Android's own preview confirms it; Back there returns here, still editing
         try {
-            startActivityForResult(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
-                .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, SceneWallpaper.component(this)), CONFIRM)
+            startActivityForResult(Transfer.wallpaper(this), CONFIRM)
         } catch (_: Exception) {
             startActivityForResult(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER), CONFIRM)
         }
