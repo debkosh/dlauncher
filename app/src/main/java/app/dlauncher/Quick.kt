@@ -198,7 +198,7 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         dots.layoutParams.height = dotsH
         (dots.layoutParams as LayoutParams).bottomMargin = bottom + dockH
         (partial.layoutParams as LayoutParams).bottomMargin = bottom + dockH + dotsH
-        requestLayout()
+        requestLayout(); layers.values.forEach { it.requestLayout() }
         setRow(rowProgress)
     }
 
@@ -217,7 +217,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
             l.layout.setPref("pageCells", rows * cols)
             l.layout.setPref("frequentCells", (rows - 1) * cols); l.prepare { if (l.apply()) refresh() }
         }
-        post { requestLayout() }
+        // The widgets' layers keep their own size when the rows change, so Android would not measure them again.
+        post { requestLayout(); layers.values.forEach { it.requestLayout() } }
     }
 
     override fun refresh() {
