@@ -15,6 +15,9 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The auto brightness tile; the person allows it in Android's settings (tiles.md). -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <application
         android:name=".Launcher"
@@ -91,5 +94,17 @@
             android:screenOrientation="portrait"
             android:theme="@style/SettingsPage"
             tools:ignore="LockedOrientationActivity" />
+        <!-- Quick settings tiles (tiles.md). -->
+        <service
+            android:name=".AutoBrightnessTile"
+            android:exported="true"
+            android:icon="@drawable/ic_brightness_auto"
+            android:label="Auto brightness"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+        </service>
     </application>
 </manifest>

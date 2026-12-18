@@ -9,6 +9,7 @@ newer specs override the older ones on their topics:
 - `popup.md`: the long-press popup's placement, order and look; it overrides app-actions.
 - `pages-view.md`: the zoomed-out pages; it overrides app-actions' arrange view and the empty-space menu.
 - `drawer-top-bar.md`: the search pill with phone and launcher settings.
+- `tiles.md`: quick settings tiles, starting with Auto brightness.
 
 Mocks are in `mocks/`, as HTML rendered to PNG at the reference phone's size.
 
