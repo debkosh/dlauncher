@@ -80,6 +80,8 @@ android {
         jvmTarget = "17"
     }
 
+    testOptions.unitTests.isIncludeAndroidResources = true
+
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/amarit/assets"))
 }
 
@@ -98,5 +100,6 @@ dependencies {
     implementation("com.github.debkosh:amarit:v0.16.1") // update prompts from releases.json
     implementation("com.github.debkosh.synckosh:synckosh-android:97e0a5a") // the layout's items, and sync later
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1") // Android's own Canvas under JVM tests, for the scenes
     testImplementation("org.json:json:20240303") // the real org.json, for JSON-using code under JVM tests
 }

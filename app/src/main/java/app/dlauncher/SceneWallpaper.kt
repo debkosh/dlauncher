@@ -44,7 +44,7 @@ class SceneWallpaper : WallpaperService() {
     }
 
     /** The sun and moon travelling over a picture in parts (draw thread only). */
-    private class Anim(val back: Bitmap, val front: Bitmap, val sprites: List<Mover>, val dur: Long, val dark: Boolean, val look: Look, val fin: Finish) {
+    private class Anim(val file: Drawing, val back: Bitmap, val front: Bitmap, val sprites: List<Mover>, val dur: Long, val dark: Boolean, val look: Look, val fin: Finish) {
         var t = 0L
         var last = 0L
         fun progress(): Float {
@@ -58,7 +58,7 @@ class SceneWallpaper : WallpaperService() {
      * at 0). A body not up at the start rises from the horizon and fades in; one not up at the
      * end sets and fades out.
      */
-    private class Mover(val s: Painter.Sprite, val bmp: Bitmap, val from: Double, val length: Double, val rises: Boolean, val sets: Boolean) {
+    private class Mover(val s: Painter.Sprite, val from: Double, val length: Double, val rises: Boolean, val sets: Boolean) {
         fun at(p: Float): Double = (from + length * p).let { it - kotlin.math.floor(it) }
         fun alpha(p: Float): Float = when {
             rises && p < 0.3f -> p / 0.3f
@@ -201,7 +201,7 @@ class SceneWallpaper : WallpaperService() {
             // light to dark (sunset, or the phone's theme) is a hard cut: not while home shows
             if (visible && !showing && drawnDark != null && dark != drawnDark && json == drawnLook) return
             val from = was?.let { Sky(it, zone) }
-            val travel = visible && from != null && fin.blur == 0.0 && file.elements.any { it.name == "sun" || it.name == "moon" } &&
+            val travel = visible && from != null && fin.blur == 0.0 && file.bodies.isNotEmpty() &&
                 (travelled(from.sun, sky.sun) >= 0.02 || travelled(from.moon, sky.moon) >= 0.02)
             busyFor = key
             worker.execute {
@@ -251,23 +251,21 @@ class SceneWallpaper : WallpaperService() {
         }
 
         /** The picture now, in parts, with each body set to travel from where it was at `from`. */
-        private fun renderTravel(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, from: Sky, fin: Finish): Anim {
+        private fun renderTravel(file: Drawing, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, from: Sky, fin: Finish): Anim {
             val (bw, bh) = size(look, w, h)
             val p = Painter.paintParts(file, look, bw, bh, dark, sky, fin)
-            val back = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888).apply { setPixels(p.back, 0, bw, 0, 0, bw, bh) }
-            val front = Bitmap.createBitmap(p.front, bw, bh, Bitmap.Config.ARGB_8888)
             val movers = p.sprites.mapNotNull { s ->
                 val a = s.body.on(from)
                 val b = s.body.on(sky)
                 if (a == null && b == null) return@mapNotNull null
-                Mover(s, Bitmap.createBitmap(s.px, s.size, s.size, Bitmap.Config.ARGB_8888), a ?: 0.0, travelled(a, b), a == null, b == null)
+                Mover(s, a ?: 0.0, travelled(a, b), a == null, b == null)
             }
             val longest = movers.maxOfOrNull { it.length } ?: 0.0
-            return Anim(back, front, movers, (900 + 2100 * min(1.0, longest / 0.5)).toLong(), dark, look, fin)
+            return Anim(file, p.back, p.front, movers, (900 + 2100 * min(1.0, longest / 0.5)).toLong(), dark, look, fin)
         }
 
         private fun drop(a: Anim) {
-            a.back.recycle(); a.front.recycle(); a.sprites.forEach { it.bmp.recycle() }
+            a.back.recycle(); a.front.recycle(); a.sprites.forEach { it.s.bmp.recycle() }
         }
 
         /** Swaps the old picture for the travelling one and starts it (draw thread). */
@@ -297,9 +295,9 @@ class SceneWallpaper : WallpaperService() {
         private fun endAnim(a: Anim) {
             choreo.removeFrameCallback(animFrame)
             val c = Canvas(a.back)
-            for (m in a.sprites) if (!m.sets) drawSprite(c, m, m.at(1f), 1f, 0f, 0f, 1f)
+            for (m in a.sprites) if (!m.sets) drawSprite(c, a, m, m.at(1f), 1f)
             c.drawBitmap(a.front, 0f, 0f, null)
-            a.front.recycle(); a.sprites.forEach { it.bmp.recycle() }
+            a.front.recycle(); a.sprites.forEach { it.s.bmp.recycle() }
             anim = null
             bmp = a.back
             drawNow()
@@ -307,12 +305,34 @@ class SceneWallpaper : WallpaperService() {
             main.post { report(colours) }
         }
 
-        /** A body's sprite at `at` on its arc, the picture's (left, top) at the canvas's origin, scaled by k. */
-        private fun drawSprite(c: Canvas, m: Mover, at: Double, alpha: Float, left: Float, top: Float, k: Float) {
-            val (x, y) = m.s.body.at(at)
-            val half = m.s.size / 2f
+        /** A body's sprite at `at` on its way, on a canvas in the picture's pixels; in the water too, where there is some. */
+        private fun drawSprite(c: Canvas, a: Anim, m: Mover, at: Double, alpha: Float) {
+            val u = a.back.height / 100f
+            val (px, py) = m.s.body.at(at)
+            val half = m.s.bmp.width / 2f
+            val x = a.back.width / 2f + px * u - half
+            val y = py * u - half
             spritePaint.alpha = (alpha * 255).roundToInt()
-            c.drawBitmap(m.bmp, null, RectF((x - half - left) * k, (y - half - top) * k, (x + half - left) * k, (y + half - top) * k), spritePaint)
+            val water = a.file.water ?: return c.drawBitmap(m.s.bmp, x, y, spritePaint)
+            val wide = a.back.width.toFloat()
+            val top = water.top * u
+            c.save()
+            c.clipRect(0f, 0f, wide, top)
+            c.drawBitmap(m.s.bmp, x, y, spritePaint)
+            c.restore()
+            water.strips.forEachIndexed { i, (sy, from, shift) ->
+                val y0 = kotlin.math.floor(sy * u)
+                val y1 = water.strips.getOrNull(i + 1)?.let { kotlin.math.floor(it[0] * u) } ?: a.back.height.toFloat()
+                val shows = min(top, from * u)
+                if (shows < y || shows - (y1 - y0) > y + 2 * half) return@forEachIndexed
+                c.save()
+                c.clipRect(0f, y0, wide, y1)
+                // upside down: the height it shows at the strip's top
+                c.translate(-(shift * u).roundToInt().toFloat(), y0 + shows)
+                c.scale(1f, -1f)
+                c.drawBitmap(m.s.bmp, x, y, spritePaint)
+                c.restore()
+            }
         }
 
         /** Asks for a frame at the current offset; only the latest asked for is drawn. */
@@ -334,7 +354,11 @@ class SceneWallpaper : WallpaperService() {
                 c.drawBitmap(b, r, dst, paint)
                 if (a != null) {
                     val p = a.progress()
-                    for (m in a.sprites) drawSprite(c, m, m.at(p), m.alpha(p), r.left.toFloat(), r.top.toFloat(), w.toFloat() / r.width())
+                    c.save()
+                    c.scale(w.toFloat() / r.width(), h.toFloat() / r.height())
+                    c.translate(-r.left.toFloat(), -r.top.toFloat())
+                    for (m in a.sprites) drawSprite(c, a, m, m.at(p), m.alpha(p))
+                    c.restore()
                     c.drawBitmap(a.front, r, dst, paint)
                 }
             } finally {
@@ -384,14 +408,14 @@ class SceneWallpaper : WallpaperService() {
             false
         }
 
-        fun current(l: Launcher): Look? = Look.parse(l.layout.pref("wallpaperLook", ""))
+        fun current(l: Launcher): Look? = Look.parse(l.layout.pref("wallpaperLook", "")) { SceneLibrary.get(l, it) }
 
         /**
          * Each scene's look as he last left it (`wallpaperLooks`, by scene), so a scene he comes
          * back to keeps his colours and choices; the wallpaper itself is `wallpaperLook`.
          */
         fun remembered(l: Launcher, scene: String): Look? =
-            Look.parse(org.json.JSONObject(l.layout.pref("wallpaperLooks", "{}")).optString(scene)) ?: current(l)?.takeIf { it.scene == scene }
+            Look.parse(org.json.JSONObject(l.layout.pref("wallpaperLooks", "{}")).optString(scene)) { SceneLibrary.get(l, it) } ?: current(l)?.takeIf { it.scene == scene }
 
         fun remember(l: Launcher, look: Look) {
             val all = org.json.JSONObject(l.layout.pref("wallpaperLooks", "{}"))
@@ -403,19 +427,19 @@ class SceneWallpaper : WallpaperService() {
         fun phoneDark(c: Context) = (c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
         /**
-         * The picture for a w × h screen: [Painter.SCREENS] screens wide, times the zoom, drawn
+         * The picture for a w × h screen: [Painter.SCREENS] screens wide (fewer on a screen wider
+         * than a page of the scene, such as a tablet's), times the zoom, drawn
          * at up to about 3.5 million pixels and scaled up when shown (scenes are soft, and the
          * grain hides the scaling).
          */
-        fun render(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, budget: Double = 3.5e6, bodies: Sky = sky, fin: Finish = Finish.NONE): Bitmap {
+        fun render(file: Drawing, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, budget: Double = 3.5e6, bodies: Sky = sky, fin: Finish = Finish.NONE): Bitmap {
             val (bw, bh) = size(look, w, h, budget)
-            val px = Painter.paint(file, look, bw, bh, dark, sky, bodies, fin)
-            return Bitmap.createBitmap(px, bw, bh, Bitmap.Config.ARGB_8888)
+            return Painter.paint(file, look, bw, bh, dark, sky, bodies, fin)
         }
 
         /** The picture's size in pixels for a w × h screen. */
         fun size(look: Look, w: Int, h: Int, budget: Double = 3.5e6): Pair<Int, Int> {
-            val pw = w * Painter.SCREENS * look.zoom
+            val pw = min(w.toDouble() * Painter.SCREENS, h * Drawing.WIDE / 100) * look.zoom
             val ph = h * look.zoom
             val s = minOf(1.0, sqrt(budget / (pw * ph)))
             return (pw * s).roundToInt() to (ph * s).roundToInt()

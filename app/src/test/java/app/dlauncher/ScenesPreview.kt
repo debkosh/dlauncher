@@ -10,11 +10,15 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * Renders the scene files to PNGs for looking at, only when SCENES_PREVIEW names a folder:
  * SCENES_PREVIEW=/some/dir ./gradlew :app:testDebugUnitTest --tests app.dlauncher.ScenesPreview --rerun
- * Optional: SCENES (comma-separated scene ids, the file names without .scene), SCENES_SEEDS,
+ * Optional: SCENES (comma-separated scene ids, the file names without .json), SCENES_SEEDS,
  * SCENES_DIM, SCENES_BLUR.
  *
  * Per scene and seed, `<scene>-<seed>.png`: the home screen (the middle of the picture) with icons
@@ -23,6 +27,9 @@ import org.junit.Test
  * night side by side.
  * Prints the APCA of white and of near-black labels on each, as home-quick.md's ink rule needs.
  */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = android.app.Application::class)
 class ScenesPreview {
     private val zone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
 
@@ -37,10 +44,9 @@ class ScenesPreview {
         val dir = System.getenv("SCENES_PREVIEW")
         assumeTrue(dir != null)
         val out = File(dir!!).apply { mkdirs() }
-        val files = File("src/main/assets/scenes").listFiles()!!.filter { it.name.endsWith(".scene") }
-            .map { SceneFile(it.name.removeSuffix(".scene"), it.readText()) }
-            .filter { f -> System.getenv("SCENES")?.split(",")?.contains(f.id) ?: true }.sortedBy { it.order }
-        val seeds = System.getenv("SCENES_SEEDS")?.split(",") ?: listOf("dusk")
+        val files = SceneLibrary.NAMES.keys.filter { System.getenv("SCENES")?.split(",")?.contains(it) ?: true }
+            .map { Drawing(File("src/main/assets/scenes/$it.json").readText()) }
+        val seeds = System.getenv("SCENES_SEEDS")?.split(",") ?: listOf(Drawing.SEED)
         val sw = 540
         val h = 1170
         val w = sw * Painter.SCREENS
@@ -57,7 +63,8 @@ class ScenesPreview {
                 val look = Look.of(f, seed)
                 val fin = Finish(System.getenv("SCENES_DIM")?.toDouble() ?: 0.0, System.getenv("SCENES_BLUR")?.toDouble() ?: 0.0)
                 val t0 = System.nanoTime()
-                val px = Painter.paint(f, look, w, h, dark, sky, fin = fin)
+                val b = Painter.paint(f, look, w, h, dark, sky, fin = fin)
+                val px = IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h) }
                 val ms = (System.nanoTime() - t0) / 1_000_000
                 val mid = crop(px, w, h, (w - sw) / 2, sw)
                 val (white, ink) = labels(mid, sw, h, dp)

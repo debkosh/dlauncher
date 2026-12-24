@@ -1,12 +1,14 @@
 package app.dlauncher
 
+import android.graphics.Bitmap
+import kotlin.math.max
 import org.json.JSONObject
 
 /**
  * His wallpaper choices for a scene (docs/ux/wallpapers.md, "Customise"), kept in the layout's
  * prefs as `wallpaperLook`, so they sync with the rest of his setup.
  *
- * - `seed` makes the shapes and gulal's palette; a palette tile or Shuffle picks a new one.
+ * - `seed` makes gulal's palette; a palette tile or Shuffle picks a new one.
  * - `radiant`: gulal's radiant palette, vivid and round the whole wheel, instead of the calm (soft) one.
  * - `colours`: "#rrggbb" by slot, his own or the scene's designed ones, over gulal's palette.
  *   (Not the phone's accent: Android takes its accent from the wallpaper, so following it would
@@ -37,6 +39,7 @@ data class Look(
     fun level(dark: Boolean) = if (dark) darkLevel else lightLevel
 
     fun toJson(): String = JSONObject().apply {
+        put("format", FORMAT)
         put("scene", scene); put("seed", seed); put("scheme", scheme)
         if (radiant) put("radiant", true)
         put("colours", JSONObject().apply { colours.forEach { (k, v) -> put(k.toString(), v) } })
@@ -66,15 +69,29 @@ data class Look(
         return Sky(cal.timeInMillis, zone)
     }
 
+    /** gulal's `n` colours from the seed: calm (its soft scene: airy, never olive) or radiant. */
+    fun palette(n: Int) = Gulal(seed, scheme = "light").scene(n, radiant = radiant, soft = !radiant)
+
+    /** The colour in each of the scene's slots: his (or the scene's own), else the seed's palette's. */
+    fun slots(file: Drawing): Map<Int, String> {
+        // a slot past the palette's five makes it one longer, so no two of a scene's parts share a colour
+        val pal = palette(max(5, file.colours.maxOf { it.slot } + 1))
+        return file.colours.associate { it.slot to (colours[it.slot] ?: pal[it.slot].hex) }
+    }
+
+    fun choice(file: Drawing, dark: Boolean) = Drawing.Choice(dark, radiant, slots(file), values)
+
     /**
-     * gulal's environment and the scene's five colours: the seed's own palette, calm (gulal's
-     * soft scene: airy, never olive) or radiant, with his colours (or the scene's) in their slots,
-     * exactly as chosen and shaded the same way.
+     * A look saved when some of the scene's parts still shared a colour, such as the sun and moon:
+     * each new part takes the colour it had, unless that was the scene's own, when it takes its own.
      */
-    fun palette(dark: Boolean): Pair<Gulal, List<Gulal.Colour>> {
-        val g = Gulal(seed, scheme = if (dark) "dark" else "light")
-        val base = g.scene(5, radiant = radiant, soft = !radiant)
-        return g to base.mapIndexed { i, c -> colours[i]?.let { g.scene(1, listOf(it), radiant = radiant, soft = !radiant)[0] } ?: c }
+    private fun split(file: Drawing): Look {
+        fun own(slot: Int) = file.colours.first { it.slot == slot }.value
+        val parts = SPLIT[scene].orEmpty().mapValues { (to, from) ->
+            val was = colours[from] ?: palette(5)[from].hex
+            if (was == own(from)) own(to) else was
+        }
+        return copy(colours = colours + parts)
     }
 
     companion object {
@@ -82,8 +99,21 @@ data class Look(
          * A scene's look before he changes anything: its designed colours, its options' defaults,
          * and one fixed seed, so it is the same picture everywhere every time.
          */
-        fun of(file: SceneFile, seed: String = "dlauncher") = Look(file.id, seed, colours = file.colours.associate { it.slot to it.value },
+        fun of(file: Drawing, seed: String = Drawing.SEED) = Look(file.id, seed, colours = file.colours.associate { it.slot to it.value },
             values = file.options.associate { it.id to it.value })
+
+        /** Looks saved without a format are from before parts got colours of their own (SPLIT). */
+        private const val FORMAT = 2
+        /** By scene, the slots that got a colour of their own and the slot each shared until then. */
+        private val SPLIT = mapOf("ranges" to mapOf(2 to 0, 3 to 1), "sea" to mapOf(2 to 0, 3 to 1), "dunes" to mapOf(0 to 1, 3 to 2),
+            "hills" to mapOf(2 to 1), "forest" to mapOf(2 to 1), "meadow" to mapOf(2 to 1))
+
+        /** The saved look, its colours as the scene has them now; `file` finds the scene. */
+        fun parse(s: String, file: (String) -> Drawing?): Look? {
+            val look = parse(s) ?: return null
+            if (JSONObject(s).has("format") || look.scene !in SPLIT) return look
+            return file(look.scene)?.let { look.split(it) } ?: look
+        }
 
         fun parse(s: String): Look? = try {
             val o = JSONObject(s)
@@ -116,64 +146,60 @@ data class Finish(val dim: Double = 0.0, val blur: Double = 0.0) {
     }
 }
 
-/** Drawing a scene for a look: the picture three screens wide, dimmed and blurred as he chose. */
+/** Drawing a scene for a look: up to three screens wide, dimmed and blurred as he chose. */
 object Painter {
-    /** How many screens wide every scene is drawn. */
+    /** How many screens wide a scene is drawn, unless the screen is wider than a page of it. */
     const val SCREENS = 3
 
-    fun paint(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, bodies: Sky = sky, fin: Finish = Finish.NONE): IntArray {
-        val (g, pal) = look.palette(dark)
-        val seed = Gulal.hash(look.seed)
-        val px = IntArray(w * h)
-        Scenes.render(file.build(w, h, g, pal, sky, seed, look.values, bodies), px, w, h, seed, file.root["grain"]?.toFloat() ?: 1.6f)
-        Scenes.expose(px, look.level(dark).toFloat())
-        finish(px, w, h, fin)
-        return px
-    }
+    fun paint(file: Drawing, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, bodies: Sky = sky, fin: Finish = Finish.NONE): Bitmap =
+        finish(file.paint(w, h, look.choice(file, dark), sky, bodies), file, look, dark, fin)
 
-    /** What each colour slot becomes in the picture, lightest first (SceneFile.tones), from a small draft. */
-    fun tones(file: SceneFile, look: Look, dark: Boolean, sky: Sky): Map<Int, List<Int>> {
-        val (g, pal) = look.palette(dark)
+    /** What each colour slot becomes in the picture, lightest first (Drawing.tones). */
+    fun tones(file: Drawing, look: Look, dark: Boolean, sky: Sky): Map<Int, List<Int>> {
         val k = look.level(dark).toFloat()
-        return file.tones(270, 195, g, pal, sky, Gulal.hash(look.seed), look.values)
-            .mapValues { (_, t) -> t.toIntArray().also { Scenes.expose(it, k) }.toList() }
+        return file.tones(look.choice(file, dark), sky).mapValues { (_, t) -> t.toIntArray().also { Scenes.expose(it, k) }.toList() }
     }
 
     /**
-     * The picture in parts, for moving the sun and moon over it (SceneFile.Parts): `back` opaque,
-     * `front` with its transparency, and each body as a square sprite `size` wide, centred on it.
-     * Not for a blurred look, since blur would join the parts.
+     * The picture in parts, for moving the sun and moon over it: `back` opaque, `front` see-through,
+     * and each body as a square sprite centred on it. Not for a blurred look, since blur would join
+     * the parts.
      */
-    class Layered(val back: IntArray, val front: IntArray, val sprites: List<Sprite>)
-    class Sprite(val body: SceneFile.Body, val px: IntArray, val size: Int)
+    class Layered(val back: Bitmap, val front: Bitmap, val sprites: List<Sprite>)
+    class Sprite(val body: Drawing.Body, val bmp: Bitmap)
 
-    fun paintParts(file: SceneFile, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, fin: Finish = Finish.NONE): Layered {
-        val (g, pal) = look.palette(dark)
-        val seed = Gulal.hash(look.seed)
-        val grain = file.root["grain"]?.toFloat() ?: 1.6f
-        val parts = file.parts(w, h, g, pal, sky, seed, look.values)
-        val back = IntArray(w * h)
-        Scenes.render(parts.back, back, w, h, seed, grain)
-        val front = IntArray(w * h)
-        Scenes.renderOver(parts.front, front, w, h, seed, grain)
-        val sprites = parts.bodies.map { b ->
-            val size = (2 * b.reach).toInt() + 2
-            val px = IntArray(size * size)
-            Scenes.renderOver(b.layers(size / 2f, size / 2f), px, size, size, seed, grain)
-            Scenes.expose(px, look.level(dark).toFloat())
-            Scenes.dim(px, fin.dim.toFloat())
-            Sprite(b, px, size)
-        }
-        for (px in listOf(back, front)) {
-            Scenes.expose(px, look.level(dark).toFloat())
-            Scenes.dim(px, fin.dim.toFloat())
-        }
-        return Layered(back, front, sprites)
+    fun paintParts(file: Drawing, look: Look, w: Int, h: Int, dark: Boolean, sky: Sky, fin: Finish = Finish.NONE): Layered {
+        val c = look.choice(file, dark)
+        fun part(b: Bitmap) = finish(b, file, look, dark, fin.copy(blur = 0.0))
+        return Layered(part(file.paint(w, h, c, sky, layer = "back")), part(file.paint(w, h, c, sky, layer = "front")),
+            file.bodies.map { Sprite(it, part(file.sprite(it, h, c, sky))) })
     }
 
-    /** Dim, then blur (in u, up to 3). */
-    fun finish(px: IntArray, w: Int, h: Int, fin: Finish) {
+    /** Grain, brightness, dim, then blur (in u, up to 3). */
+    private fun finish(b: Bitmap, file: Drawing, look: Look, dark: Boolean, fin: Finish): Bitmap {
+        val w = b.width
+        val h = b.height
+        val px = IntArray(w * h)
+        b.getPixels(px, 0, w, 0, 0, w, h)
+        Drawing.grain(px, file.grain)
+        Scenes.expose(px, look.level(dark).toFloat())
         Scenes.dim(px, fin.dim.toFloat())
         Scenes.blur(px, w, h, (fin.blur * 3 * h / 100).toInt())
+        b.setPixels(px, 0, w, 0, 0, w, h)
+        return b
     }
+}
+
+/** The scenes shipped in assets/scenes, by id, in the order he sees them; each file is read once, when first asked for. */
+object SceneLibrary {
+    val NAMES = linkedMapOf("ranges" to "Ranges", "hills" to "Hills", "forest" to "Forest", "meadow" to "Meadow", "dunes" to "Dunes", "sea" to "Sea",
+        "lake" to "Lake", "peak" to "Peak", "clouds" to "Clouds", "islands" to "Islands", "buttes" to "Buttes", "palms" to "Backwaters",
+        "aurora" to "Aurora", "birches" to "Birches", "aura" to "Aura", "contours" to "Contours", "shapes" to "Shapes")
+    private val files = java.util.concurrent.ConcurrentHashMap<String, Drawing>()
+
+    fun get(c: android.content.Context, id: String): Drawing? = if (id !in NAMES) null
+        else files.getOrPut(id) { Drawing(c.assets.open("scenes/$id.json").bufferedReader().use { it.readText() }) }
+
+    /** The scene if it has been read already, for the main thread. */
+    fun ready(id: String): Drawing? = files[id]
 }

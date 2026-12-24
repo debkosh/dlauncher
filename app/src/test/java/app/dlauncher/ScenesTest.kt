@@ -9,12 +9,22 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
+/** Draws on Android's own Canvas (Robolectric's native graphics), as the phone does. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = android.app.Application::class)
 class ScenesTest {
     private val utc = TimeZone.getTimeZone("UTC")
     private val india = TimeZone.getTimeZone("Asia/Kolkata")
-    private fun files() = File("src/main/assets/scenes").listFiles()!!.filter { it.name.endsWith(".scene") }
-        .map { SceneFile(it.name.removeSuffix(".scene"), it.readText()) }
+    private fun files() = SceneLibrary.NAMES.keys.map { scene(it) }
+    private fun scene(id: String) = Drawing(File("src/main/assets/scenes/$id.json").readText())
+    private fun pixels(b: android.graphics.Bitmap) = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+    private fun paint(f: Drawing, l: Look, w: Int, h: Int, dark: Boolean, sky: Sky, fin: Finish = Finish.NONE) = pixels(Painter.paint(f, l, w, h, dark, sky, fin = fin))
 
     private fun millis(y: Int, m: Int, d: Int, h: Int, min: Int, z: TimeZone = utc) =
         java.util.Calendar.getInstance(z).apply { clear(); set(y, m - 1, d, h, min) }.timeInMillis
@@ -25,46 +35,51 @@ class ScenesTest {
         val noon = Sky(millis(2026, 12, 10, 12, 0, india), india)
         val night = Sky(millis(2026, 12, 10, 23, 0, india), india)
         val fs = files()
-        assertTrue(fs.size >= 7)
         for (f in fs) for (dark in listOf(false, true)) for (sky in listOf(noon, night)) {
             val look = Look(f.id, "test")
-            val a = Painter.paint(f, look, 240, 180, dark, sky)
-            val b = Painter.paint(f, look, 240, 180, dark, sky)
+            val a = paint(f, look, 240, 180, dark, sky)
+            val b = paint(f, look, 240, 180, dark, sky)
             assertTrue("${f.id} repeatable", a.contentEquals(b))
         }
     }
 
+    /** The files are the ones the library lists, by the same names, and as wide as the wallpaper draws them. */
+    @Test
+    fun theLibraryListsEveryScene() {
+        assertEquals(SceneLibrary.NAMES.keys, File("src/main/assets/scenes").list()!!.map { it.removeSuffix(".json") }.toSet())
+        for ((id, name) in SceneLibrary.NAMES) scene(id).let { assertEquals(name, it.name); assertEquals(id, it.id); assertEquals(Drawing.WIDE, it.wide, 0.0) }
+    }
+
     /**
-     * The picture in parts (behind, the sun or moon, in front) put back together is the picture
-     * drawn whole, in every scene with a sun or moon, by day and by night, dimmed or not.
+     * The picture's four layers put back together are the picture drawn whole, by day and by
+     * night: the water, too, which turns each layer over by itself.
      */
     @Test
-    fun partsMakeTheWholePicture() {
-        val w = 300
-        val h = 220
-        for (f in files().filter { it.usesTime }) for ((hour, dark) in listOf(9 to false, 23 to true)) for (dim in listOf(0.0, 0.3)) {
+    fun layersMakeTheWholePicture() {
+        for (f in files().filter { it.bodies.isNotEmpty() }) for ((hour, dark) in listOf(9 to false, 23 to true)) {
             val sky = Sky(millis(2026, 12, 10 + (if (dark) 8 else 0), hour, 0, india), india)
-            val look = Look(f.id, "test")
-            val whole = Painter.paint(f, look, w, h, dark, sky, fin = Finish(dim))
-            val parts = Painter.paintParts(f, look, w, h, dark, sky, Finish(dim))
-            val out = parts.back.copyOf()
-            var shown = 0
-            for (s in parts.sprites) {
-                val at = s.body.on(sky) ?: continue
-                shown++
-                val (cx, cy) = s.body.at(at)
-                val x0 = (cx - s.size / 2f).let { Math.round(it) }
-                val y0 = (cy - s.size / 2f).let { Math.round(it) }
-                for (y in 0 until s.size) for (x in 0 until s.size) {
-                    val X = x0 + x
-                    val Y = y0 + y
-                    if (X in 0 until w && Y in 0 until h) out[Y * w + X] = over(out[Y * w + X], s.px[y * s.size + x])
-                }
-            }
-            assertTrue("${f.id} hour $hour shows a body", shown == 1)
-            for (i in out.indices) out[i] = over(out[i], parts.front[i])
+            val c = Look.of(f).choice(f, dark)
+            val whole = pixels(f.paint(416, 300, c, sky))
+            val out = pixels(f.paint(416, 300, c, sky, layer = "back"))
+            for (l in Drawing.LAYERS.drop(1)) pixels(f.paint(416, 300, c, sky, layer = l)).forEachIndexed { i, p -> out[i] = over(out[i], p) }
             val off = whole.indices.map { i -> (0..2).maxOf { k -> abs((whole[i] shr (8 * k) and 0xff) - (out[i] shr (8 * k) and 0xff)) } }
-            assertTrue("${f.id} hour $hour dim $dim: worst ${off.max()}", off.count { it > 6 } < whole.size / 500)
+            assertTrue("${f.id} hour $hour: worst ${off.max()}, ${off.count { it > 6 }} over 6", off.count { it > 6 } < whole.size / 500)
+        }
+    }
+
+    /** The sun or moon's own sprite, moved to where it is now, is the sun or moon in the picture. */
+    @Test
+    fun aSpriteIsTheBody() {
+        for (f in files().filter { it.bodies.isNotEmpty() }) for ((hour, dark) in listOf(12 to false, 23 to true)) {
+            val sky = Sky(millis(2026, 12, 18, hour, 0, india), india)
+            val c = Look.of(f).choice(f, dark)
+            val b = f.bodies.firstOrNull { it.on(sky) != null } ?: continue // Aurora has no sun
+            val layer = f.paint(416, 300, c, sky, layer = if (b.moon) "moon" else "sun")
+            val s = f.sprite(b, 300, c, sky)
+            val (x, y) = b.at(b.on(sky)!!)
+            val mid = layer.getPixel((208 + x * 3).toInt(), (y * 3).toInt())
+            assertEquals("${f.id} $hour", mid, s.getPixel(s.width / 2, s.width / 2))
+            assertEquals(255, mid ushr 24)
         }
     }
 
@@ -101,7 +116,7 @@ class ScenesTest {
     fun schemesFollowDarkMode() {
         val sky = Sky(millis(2026, 12, 10, 12, 0, india), india)
         for (f in files()) {
-            fun mean(dark: Boolean) = Painter.paint(f, Look(f.id, "test"), 120, 260, dark, sky).map { (it shr 8) and 0xff }.average()
+            fun mean(dark: Boolean) = paint(f, Look.of(f), 240, 180, dark, sky).map { (it shr 8) and 0xff }.average()
             assertTrue("${f.id}: ${mean(false)} vs ${mean(true)}", mean(false) > 170 && mean(true) < 90)
         }
     }
@@ -110,8 +125,8 @@ class ScenesTest {
     @Test
     fun brightnessIsPerScheme() {
         val sky = Sky(millis(2026, 12, 10, 12, 0, india), india)
-        val f = files().first { it.id == "meadow" }
-        fun paint(l: Look, dark: Boolean) = Painter.paint(f, l, 120, 260, dark, sky)
+        val f = scene("meadow")
+        fun paint(l: Look, dark: Boolean) = paint(f, l, 120, 260, dark, sky)
         fun mean(px: IntArray) = px.map { (it shr 8) and 0xff }.average()
         val base = Look(f.id, "test")
         val down = base.copy(lightLevel = 0.8)
@@ -126,10 +141,10 @@ class ScenesTest {
     /** Ranges step darker towards the front in both schemes: land below sky, nearer below farther. */
     @Test
     fun rangesGetDarkerTowardsTheFront() {
-        val f = files().first { it.id == "ranges" }
+        val f = scene("ranges")
         val sky = Sky(millis(2026, 12, 10, 1, 0, india), india) // night: the moon, no sun
         for (dark in listOf(false, true)) {
-            val px = Painter.paint(f, Look(f.id, "test", values = mapOf("stars" to 0.0)), 300, 400, dark, sky)
+            val px = paint(f, Look(f.id, "test", values = mapOf("stars" to 0.0)), 300, 400, dark, sky)
             val column = (0 until 400).map { y -> px[y * 300 + 150].let { (it shr 8) and 0xff } }
             assertTrue("dark=$dark: sky ${column[20]} over front ${column[390]}", column[20] > column[390] || column[200] > column[390])
         }
@@ -182,37 +197,75 @@ class ScenesTest {
     /** His colours sit in their slots exactly as chosen; the others are gulal's palette. */
     @Test
     fun hisColoursSitInTheirSlots() {
-        val l = Look("x", "s", colours = mapOf(3 to "#3f6b4a", 1 to "#a7c48a"))
-        val pal = l.palette(false).second
-        assertEquals("#3f6b4a", pal[3].hex)
-        assertEquals("#a7c48a", pal[1].hex)
-        assertEquals(Look("x", "s").palette(false).second[0].hex, pal[0].hex)
+        val f = scene("ranges")
+        val s = Look("ranges", "s", colours = mapOf(3 to "#3f6b4a", 1 to "#a7c48a")).slots(f)
+        assertEquals("#3f6b4a", s[3])
+        assertEquals("#a7c48a", s[1])
+        assertEquals(Look("ranges", "s").palette(5)[0].hex, s[0])
+        // a scene with a sixth slot has a palette of six, no two the same
+        val six = Look("palms", "s").slots(scene("palms"))
+        assertEquals(six.size, six.values.toSet().size)
+    }
+
+    /**
+     * A look saved while the sun and moon, or the sky and land, shared a colour: a part he had
+     * coloured keeps his colour in both, one he hadn't gets the scene's own, and a palette's look
+     * keeps the palette's. A look saved since is left as it is.
+     */
+    @Test
+    fun looksSavedBeforeTheColoursWereSplit() {
+        val find = { id: String -> scene(id) }
+        fun old(l: Look) = org.json.JSONObject(l.toJson()).apply { remove("format") }.toString()
+        val his = Look("dunes", "dlauncher", colours = mapOf(1 to "#c98a5a", 2 to "#112233"))
+        assertEquals(mapOf(1 to "#c98a5a", 2 to "#112233", 0 to "#c98a5a", 3 to "#112233"), Look.parse(old(his), find)!!.colours)
+        assertEquals("#7fa8c9", Look.parse(old(Look("hills", "x", colours = mapOf(0 to "#7fa8c9", 4 to "#7a9a5a", 1 to "#7fa8c9"))), find)!!.colours[2])
+        val palette = Look("sea", "abc", radiant = true)
+        val was = palette.palette(5)
+        assertEquals(mapOf(2 to was[0].hex, 3 to was[1].hex), Look.parse(old(palette), find)!!.colours)
+        assertEquals(palette, Look.parse(palette.toJson(), find))
+        val aura = Look("aura", "abc")
+        assertEquals(aura, Look.parse(old(aura), find))
     }
 
     /** A chip shows what its colour becomes: Ranges' sun by day is far lighter than the colour chosen. */
     @Test
     fun tonesAreWhatThePictureIsPaintedIn() {
-        val f = SceneFile("ranges", java.io.File("src/main/assets/scenes/ranges.scene").readText())
-        val look = Look.of(f)
-        val sky = Sky(millis(2026, 12, 10, 12, 0), utc)
-        val t0 = System.nanoTime()
-        val tones = Painter.tones(f, look, false, sky)
-        val ms = (System.nanoTime() - t0) / 1e6
-        assertEquals(setOf(0, 1), tones.keys)
+        val f = scene("ranges")
+        val noon = Sky(millis(2026, 12, 10, 12, 0), utc)
+        val tones = Painter.tones(f, Look.of(f), false, noon)
+        assertEquals("the moon isn't up", setOf(0, 1, 2), tones.keys)
         assertTrue(Gulal.lch(tones[1]!!.first())[0] > Gulal.lch(Gulal.parse("#e8b06a"))[0] + 0.1)
         assertTrue(tones.values.all { l -> l.zipWithNext().all { (a, b) -> Gulal.lch(a)[0] >= Gulal.lch(b)[0] } })
-        println("tones in %.1f ms".format(ms))
     }
 
-    /** Every scene names the colours it uses, starts with its own designed ones, and uses no others. */
+    /** A sun he coloured himself still shows on the sky behind it, whatever the colour, light or dark. */
     @Test
-    fun everySceneNamesItsColours() {
-        for (f in java.io.File("src/main/assets/scenes").listFiles()!!.filter { it.name.endsWith(".scene") }) {
-            val file = SceneFile(f.name.removeSuffix(".scene"), f.readText())
-            assertTrue(f.name, file.colours.isNotEmpty())
-            val used = Regex("""\bc([0-4])\b""").findAll(f.readText().substringAfterLast("<colour ")).map { it.groupValues[1].toInt() }.toSet()
-            assertEquals(f.name, used, file.colours.map { it.slot }.toSet())
-            assertEquals(f.name, file.colours.associate { it.slot to it.value }, Look.of(file, "s").colours)
+    fun aPickedSunShows() {
+        val noon = Sky(millis(2026, 12, 10, 12, 0), utc)
+        for (f in files().filter { it.bodies.isNotEmpty() && it.id != "aurora" }) for (hex in listOf("#7fa8c9", "#ffffff", "#c8553d")) for (dark in listOf(false, true)) {
+            val slot = f.colours.first { it.label == "Sun" }.slot
+            val l = Look.of(f).let { it.copy(colours = it.colours + (slot to hex)) }
+            val sun = f.bodies.first { !it.moon }
+            val (x, y) = sun.at(0.5)
+            val b = f.paint(832, 600, l.choice(f, dark), noon, layer = "sun")
+            val back = f.paint(832, 600, l.choice(f, dark), noon, layer = "back")
+            val at = (416 + x * 6).toInt() to (y * 6).toInt()
+            val off = Scenes.Ok.of(b.getPixel(at.first, at.second)).let { p -> Scenes.Ok.of(back.getPixel(at.first, at.second)).let { q ->
+                Math.sqrt((p.L - q.L) * (p.L - q.L) + (p.a - q.a) * (p.a - q.a) + (p.b - q.b) * (p.b - q.b)) } }
+            assertTrue("${f.id} $hex dark=$dark: $off", off > 0.12)
+        }
+    }
+
+    /** Every value of every option draws, and each is a picture of its own. */
+    @Test
+    fun everyOptionDraws() {
+        val night = Sky(millis(2026, 12, 18, 23, 0, india), india)
+        for (f in files()) for (o in f.options) {
+            val seen = o.values.map { v -> paint(f, Look.of(f).copy(values = mapOf(o.id to v)), 208, 150, true, night).contentHashCode() }
+            assertEquals("${f.id} ${o.id}", o.values.size, seen.toSet().size)
+            assertTrue(o.value in o.values && (o.labels.isEmpty() || o.labels.size == o.values.size))
+            // a saved value the scene no longer has shows the nearest it has
+            assertEquals(seen.last(), paint(f, Look.of(f).copy(values = mapOf(o.id to o.values.last() + 9)), 208, 150, true, night).contentHashCode())
         }
     }
 
@@ -231,27 +284,31 @@ class ScenesTest {
     /** Radiant is gulal's radiant scene, his own colours included, and survives saving. */
     @Test
     fun radiantIsGulalsRadiantScene() {
-        val l = Look("x", "look1", radiant = true)
-        assertEquals(listOf("#009a43", "#8d52fe", "#a97500", "#008eaf", "#e8036c"), l.palette(false).second.map { it.hex })
+        val f = scene("aura")
+        val l = Look("aura", "look1", radiant = true)
+        assertEquals(listOf("#009a43", "#8d52fe", "#a97500", "#008eaf", "#e8036c"), l.slots(f).values.toList())
         assertEquals(l, Look.parse(l.toJson()))
-        val pal = l.copy(colours = mapOf(2 to "#3f6b4a")).palette(false).second
-        assertEquals("#3f6b4a", pal[2].hex)
-        assertTrue(pal.all { it.kDark == 0.6 && it.kLight == 0.6 })
+        assertEquals("#3f6b4a", l.copy(colours = mapOf(2 to "#3f6b4a")).slots(f)[2])
         assertEquals(Look("x", "look1"), Look.parse(Look("x", "look1").toJson()))
     }
 
+    /** A step's colours come from its rules: steps from the page, from another colour, away, and mixes. */
     @Test
-    fun coloursComeFromTheExpressions() {
-        val f = SceneFile("t", """<scene><sky top="c0 -2" bottom="mix(c0 -2, page, 0.5)"/></scene>""")
-        val sky = Sky(millis(2026, 12, 10, 12, 0), utc)
-        val look = Look("t", "seed")
-        val (g, pal) = look.palette(false)
-        val px = Painter.paint(f, look.copy(), 4, 100, false, sky)
-        val top = pal[0].shade(2.0)
-        assertNotEquals(0, top)
-        // the first row is the top colour, give or take the dither
-        val c = px[0]
-        for (sh in listOf(16, 8, 0)) assertTrue(kotlin.math.abs(((c shr sh) and 0xff) - ((top shr sh) and 0xff)) <= 2)
-        assertEquals(0xffffff, g.pageRgb)
+    fun coloursComeFromTheRules() {
+        fun top(rule: String, dark: Boolean): Int {
+            val f = Drawing("""{"format":1,"scene":"t","name":"T","wide":138.6,"colours":[{"slot":"c0","label":"Sky","value":"#7fa8c9"}],
+                "steps":[{"do":"wash","layer":"back","name":"sky","colors":["c0 -2","c0 +1 from sky.top"],"to":100},
+                {"do":"land","layer":"front","colors":["$rule"],"points":[[-1,0],[140,0]]}]}""")
+            return f.paint(8, 100, Drawing.Choice(dark), Sky(millis(2026, 12, 10, 12, 0), utc)).getPixel(4, 50) and 0xffffff
+        }
+        for (dark in listOf(false, true)) {
+            val g = Gulal("dlauncher", scheme = if (dark) "dark" else "light")
+            val c = g.scene(1, listOf("#7fa8c9"), soft = true)[0]
+            val skyTop = c.shade(2.0)
+            assertEquals(skyTop, top("sky.top", dark))
+            assertEquals(c.shade(1.0, skyTop, up = true), top("sky", dark))
+            assertEquals(c.shade(3.0, up = dark), top("c0 away 3", dark))
+            assertEquals(Gulal.mix(skyTop, g.pageRgb, 0.5), top("mix(sky.top, page, 0.5)", dark))
+        }
     }
 }

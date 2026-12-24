@@ -38,11 +38,11 @@ class CustomiseActivity : Activity() {
     private lateinit var l: Launcher
     private lateinit var p: Palette
     private lateinit var k: Kit
-    private lateinit var file: SceneFile
+    private lateinit var file: Drawing
     private lateinit var look: Look
     private lateinit var preview: Preview
     private lateinit var strip: Strip
-    private val chips = arrayOfNulls<View>(5)
+    private val chips = arrayOfNulls<View>(6)
     /** The colour slot he is choosing a colour for, while the swatches are open. */
     private var editing: Int? = null
     private val tiles = ArrayList<View>()
@@ -62,8 +62,8 @@ class CustomiseActivity : Activity() {
         p = Palette.of(this)
         k = Kit(this, p)
         val saved = SceneWallpaper.current(l)
-        val id = intent.getStringExtra(SCENE) ?: saved?.scene ?: SceneLibrary.all(this).first().id
-        file = SceneLibrary.get(this, id) ?: SceneLibrary.all(this).first()
+        val id = intent.getStringExtra(SCENE) ?: saved?.scene ?: SceneLibrary.NAMES.keys.first()
+        file = SceneLibrary.get(this, id) ?: SceneLibrary.get(this, SceneLibrary.NAMES.keys.first())!!
         look = savedInstanceState?.getString("look")?.let { Look.parse(it) }
             ?: SceneWallpaper.remembered(l, file.id)
             ?: Look.of(file)
@@ -110,7 +110,7 @@ class CustomiseActivity : Activity() {
      * at least 30° round the wheel from every other shown, so six tiles are six different looks.
      */
     private fun fill(from: Int) {
-        fun hue(seed: String) = look.copy(seed = seed, colours = emptyMap()).palette(false).second[file.colours.firstOrNull()?.slot ?: 0].hue
+        fun hue(seed: String) = Gulal.lch(Gulal.parse(look.copy(seed = seed, colours = emptyMap()).slots(file).values.first()))[2]
         val taken = (0 until from).map { hue(seeds[it]) }.toMutableList()
         for (i in from until seeds.size) {
             var best = newSeed()
@@ -173,7 +173,7 @@ class CustomiseActivity : Activity() {
                     orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
                     addView(chip, LinearLayout.LayoutParams(k.px(44), k.px(44)))
                     addView(k.text(c.label, 12f, p.variant).apply { gravity = Gravity.CENTER; setPadding(0, k.px(4), 0, 0) })
-                }, LinearLayout.LayoutParams(k.px(76), ViewGroup.LayoutParams.WRAP_CONTENT))
+                }, LinearLayout.LayoutParams(minOf(k.px(76), (sw - k.px(56)) / file.colours.size), ViewGroup.LayoutParams.WRAP_CONTENT))
             }
         })
         col.addView(swatches())
@@ -187,7 +187,7 @@ class CustomiseActivity : Activity() {
                 editing = null; look = look.copy(radiant = it, colours = emptyMap()); fill(1); changed()
             })
         })
-        // six palettes to tap, each a seed (its shapes too); Shuffle brings six more and takes the first
+        // six palettes to tap, each a seed; Shuffle brings six more and takes the first
         repeat(2) { r ->
             col.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -284,7 +284,7 @@ class CustomiseActivity : Activity() {
     }
 
     private fun sunAndMoon(col: LinearLayout) {
-        if (file.usesTime) {
+        if (file.bodies.isNotEmpty()) {
             col.addView(k.header("Sun and moon"))
             val hour = slider("Time of day", { (look.hour ?: 12.0) / 24 }, { look.hour?.let { "%d:%02d".format(it.toInt(), ((it % 1) * 60).toInt()) } ?: "" }) {
                 update(look.copy(hour = (it * 24 * 4).roundToInt() / 4.0))
@@ -302,17 +302,12 @@ class CustomiseActivity : Activity() {
     }
 
 
-    private fun option(o: SceneFile.Option): View {
+    private fun option(o: Drawing.Option): View {
         fun value() = look.values[o.id] ?: o.value
         fun put(v: Double) = update(look.copy(values = look.values + (o.id to v)))
-        return when (o.type) {
-            "choice" -> k.row(null, o.label, null, Segmented(k, o.choices.map { it.second }, value(), widthDp = 72,
-                label = { v -> o.choices.first { it.second == v }.first }) { put(it) })
-            "switch" -> k.row(null, o.label, null, k.switch(value() > 0) { put(if (it) 1.0 else 0.0) })
-            else -> slider(o.label, { (value() - o.min) / (o.max - o.min) }, { "%.0f".format(value()) }) {
-                put(o.min + ((it * (o.max - o.min)) / o.step).roundToInt() * o.step)
-            }
-        }
+        if (o.labels.isNotEmpty()) return k.row(null, o.label, null, Segmented(k, o.values, value(), widthDp = 72, label = { o.labels[o.values.indexOf(it)] }) { put(it) })
+        val last = o.values.size - 1
+        return slider(o.label, { o.values.indexOf(value()).coerceAtLeast(0) / last.toDouble() }, { "%.0f".format(value()) }) { put(o.values[(it * last).roundToInt()]) }
     }
 
     /** A titled slider row: the title and value above a full-width track. */
@@ -332,7 +327,7 @@ class CustomiseActivity : Activity() {
         }
     }
 
-    private val shown = IntArray(5) { -1 }
+    private val shown = IntArray(6) { -1 }
 
     private fun today() = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
 
@@ -352,7 +347,7 @@ class CustomiseActivity : Activity() {
     /** Re-reads every control, recolours the chips and draws the preview again, the last ask winning. */
     private fun changed() {
         refresh.forEach { it() }
-        val pal = look.palette(dark()).second
+        val pal = look.slots(file).mapValues { Gulal.parse(it.value) }
         // chips and swatches show what the colour becomes in the picture: its tones, lightest at the top
         val dark = dark()
         val sky = sky()
@@ -360,19 +355,19 @@ class CustomiseActivity : Activity() {
         fun shows(t: List<Int>?, fallback: Int) = (t ?: listOf(fallback)).let { if (it.size == 1) it + it else it }.map { it or 0xff000000.toInt() }.toIntArray()
         chips.forEachIndexed { i, v ->
             v ?: return@forEachIndexed
-            v.background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, shows(tones[i], pal[i].rgb)).apply {
+            v.background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, shows(tones[i], pal.getValue(i))).apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL
                 // the one being changed wears a ring
                 if (editing == i) setStroke(k.px(3), p.onSurface) else setStroke(k.px(1), p.outlineVariant)
             }
             // a colour that changed fades in
-            if (shown[i] != -1 && shown[i] != pal[i].rgb) { v.alpha = 0f; v.animate().alpha(1f).setDuration(150).start() }
-            shown[i] = pal[i].rgb
+            if (shown[i] != -1 && shown[i] != pal[i]) { v.alpha = 0f; v.animate().alpha(1f).setDuration(150).start() }
+            shown[i] = pal.getValue(i)
         }
         editing?.let { s ->
             // OKLab, for the nearest swatch to his colour
             fun lab(c: Int) = Gulal.lch(c).let { (l, ch, h) -> doubleArrayOf(l, ch * Math.cos(Math.toRadians(h)), ch * Math.sin(Math.toRadians(h))) }
-            val now = lab(pal[s].rgb)
+            val now = lab(pal.getValue(s))
             val nearest = swatchViews.minByOrNull { (_, hex) -> lab(Gulal.parse(hex)).zip(now).sumOf { (a, b) -> (a - b) * (a - b) } }?.second
             for ((v, hex) in swatchViews) {
                 val t = Painter.tones(file, look.copy(colours = look.colours + (s to hex)), dark, sky)[s]
@@ -443,9 +438,9 @@ class CustomiseActivity : Activity() {
         override fun onDraw(c: Canvas) {
             // the colours the scene uses, as this palette would paint them, lightest at the top
             val mine = look.copy(seed = seeds[i], colours = emptyMap())
-            val all = mine.palette(dark()).second
+            val all = mine.slots(file)
             val tones = Painter.tones(file, mine, dark(), sky())
-            val pal = file.colours.map { tones[it.slot] ?: listOf(all[it.slot].rgb) }
+            val pal = file.colours.map { tones[it.slot] ?: listOf(Gulal.parse(all.getValue(it.slot))) }
             val on = look.seed == seeds[i] && look.colours.isEmpty()
             val inset = if (on) 4 * k.d else 0f
             r.set(inset, inset, width - inset, height - inset)

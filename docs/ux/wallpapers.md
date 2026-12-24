@@ -15,8 +15,8 @@ sketches; the real ones are scene files, drawn by code.
 
 ## The idea
 
-- A wallpaper is a **scene file**: a few lines in an SVG-like format, in `app/src/main/assets/scenes/`.
-  A new scene is a new file, not new code.
+- A wallpaper is a **scene file**: plain drawing steps, in `app/src/main/assets/scenes/`, made by
+  [sature](https://github.com/debkosh/sature), the scenes' own library. A new scene is a new file, not new code.
 - **Every colour comes from gulal.** An element names a palette colour and how many lightness
   steps it sits from the page or from another element. gulal's `shade` makes the tone, so one
   file draws both the light and the dark scheme, and any palette works in it.
@@ -37,53 +37,38 @@ sketches; the real ones are scene files, drawn by code.
 | Dunes | Long dunes, one behind another, sun or moon | Dunes 3 to 6 |
 | Sea | A far horizon and swells coming in, sun or moon | Swells 3 to 8 |
 | Aura | Soft glows of the palette drifting into each other, with film grain | none |
+| Lake | Snowy mountains and pine woods, mirrored in still water | none |
+| Peak | A lone snow-capped mountain over a lake | none |
+| Clouds | A sea of clouds with peaks standing out of it | none |
+| Islands | Steep islands in quiet water | none |
+| Buttes | Desert rocks in a haze | none |
+| Backwaters | Palms on a bank, mirrored in the water | none |
+| Aurora | Northern lights over snow and pines, the moon by night; faint in light | none |
+| Birches | Birch trunks in a misty wood, leaves on the ground | none |
 | Contours | A topographic map: faint level lines over a soft wash | Lines few, some, many |
 | Shapes | Quiet Bauhaus shapes over the three pages, with room to breathe | none |
 
-Every landscape has the sun and moon; the three abstract scenes have no sky to put them in.
+Every landscape has the sun and moon, but for Aurora, which has only the moon, and Birches, a wood;
+the three abstract scenes have no sky to put them in.
 
 Every scene is drawn three screens wide, so pages can slide over it.
 
 ## Scene files
 
-```xml
-<scene name="Ranges" order="1">
-  <option id="ridges" label="Ranges" min="3" max="6" value="4"/>
-  <sky top="c0 -3" bottom="c0 +2.5 from sky.top" horizon="55"/>
-  <stars when="night dark" count="40" fill="c1 +9 from sky"/>
-  <sun r="3.4" fill="c1 +3 from sky" glow="0.5" low="50" high="16"/>
-  <moon r="2.8" fill="c1 +9 from sky" glow="0.3"/>
-  <ridge repeat="ridges" y="58 .. 86" amp="5 .. 3" fill="c0 -2 .. -5 from sky" haze="0.5"/>
-</scene>
-```
+sature describes the scenes; each app draws them in its own language. The format is sature's
+[DRAWING.md](https://github.com/debkosh/sature/blob/drawing/DRAWING.md): steps such as a wash, land under a line,
+stars or water, with every length finished and every colour a rule for gulal (`c2 -3 from sky`: the
+colour in slot c2, three steps darker than the sky). One file serves every hour, light and dark, every
+option and any colours. The files here are the phone ones, 138.6 u wide (u is one percent of the
+height), from sature commit `48a4b04`: `go run ./cmd/describe <folder>` there, then
+`<scene>-phone.json` as `<scene>.json`. Never edit them here.
 
-- **Place:** `x` in percent of the picture's width (three screens), `y` in percent of its height,
-  sizes in u, one percent of the height.
-- **Colour:**
-  - `c0` to `c4` are the palette's five colours: his own or the scene's in the slots it names
-    (`<colour slot="c0" label="Sky" value="#7fa8c9"/>`), over gulal's palette from the seed.
-  - `#rrggbb` is a fixed colour: its own hue and chroma, shaded the same way, for things that keep
-    their colour whatever the palette.
-  - `c0 -2` is two steps darker than the page, `c1 +3` three steps lighter.
-  - `from sky` steps from another element instead (`sky` is the sky's horizon, `sky.top` its top).
-  - `c2 away 3` is three steps away from the page: darker on light, lighter on dark.
-  - `mix(a, b, t)` mixes two colours.
-- **Numbers:** a value, an option's id, `a .. b` across an element's repeats, or `rand(a, b)` from
-  the seed.
-- **When:** `when="day"`, `night`, `light`, `dark`, a switch option's id, or several together
-  (`night dark`). Not every scene has a sun or moon.
-- **Elements:**
-  - `sky`: a vertical gradient;
-  - `glow`: a soft light;
-  - `sun` and `moon`: on an arc by the time, the moon shaped by its phase;
-  - `stars`;
-  - `ridge`: land or water under a noise line, with haze and swell, and `trees="pine"` or `"round"`
-    on its crest;
-  - `circle`, `half`, `ellipse`, `rect`;
-  - `mesh` with `blob`s: a soft mesh gradient;
-  - `contours`.
-- **Options:** `<option>` declares the scene's own choices: a range, named choices or a switch.
-  The customise screen builds its controls from them.
+A file declares its colours by slot, each with its label and starting value, and its options. The
+customise screen builds its controls from them.
+
+Colours are split by what they paint: the sun, the moon, the sky and the land each have their own.
+Looks saved while some shared one (before `format` 2 of the look) keep what he had: each new part
+takes the colour it shared, unless that was the scene's own (`Look.split`).
 
 ## Bound to the time
 
@@ -126,7 +111,7 @@ outlined. Below, a sheet built from what the scene declares. The first view is s
   - **Or try a ready-made palette:** **Calm** or **Radiant**, then six palettes to tap, two rows of
     three, each showing the scene's colours from it side by side in their painted tones, as the chips; his is ringed. Tapping one, Calm
     or Radiant, or **Shuffle for more** (six new palettes, the first taken) replaces all the colours;
-    he can change any of them after. Each palette is a seed, so it brings its own shapes too.
+    he can change any of them after. Each palette is a seed; the shapes stay the same.
     The six never repeat: each one's main colour (the scene's first) sits at least 30° round the
     wheel from the others shown.
   - **Calm** is gulal's soft scene, `scene(5, { soft: true })`: airy (chroma 0.07, light fills), hues
@@ -155,6 +140,7 @@ outlined. Below, a sheet built from what the scene declares. The first view is s
   any other wallpaper with a scrim of its own.
 - **Where home sits** and **zoom:** drag the picture or the strip to move home's window across the
   three screens; pinch to zoom up to 2×.
+- **A sun or moon he colours himself** keeps his hue but always shows on the sky behind it.
 - **Set wallpaper** saves. If our scenes aren't the wallpaper yet, Android's own preview opens to
   confirm it once (an app can't set a live wallpaper by itself). Back from that preview returns to
   Customise, still editing; Customise closes only once it is confirmed. Back leaves the wallpaper as
@@ -170,8 +156,9 @@ Not offered:
 ## The wallpaper service
 
 `SceneWallpaper` is a live wallpaper that moves only to catch up:
-- It draws the picture once, into a bitmap, in the background. Drawing three screens wide at about
-  3.5 million pixels takes a fraction of a second.
+- It draws the picture once, into a bitmap, in the background, three screens wide at about
+  3.5 million pixels: about a tenth of a second on an emulator. A screen wider than a page of the
+  scene, such as a tablet's, gets a picture a little under three screens wide.
 - It slides the bitmap as pages turn: home at **Where home sits**, half a screen per page, or less
   when many pages share the picture's travel: step = min(half a screen, travel ÷ (pages − 1)).
 - A change between light and dark (sunset, or the phone's theme) waits until home isn't showing, so
@@ -188,6 +175,7 @@ Not offered:
   - from where he saw it, or rising from the left horizon (fading in) if it wasn't up then;
   - to where it is now, or setting at the right (fading out) if it isn't up now;
   - it behind the land, as always: the picture is drawn in parts, behind and in front;
+  - its reflection moves with it, where there is water;
   - time stands still while pages slide (until 0.4 s after the last move);
   - not with Blur on, nor with the hour fixed.
   Then the parts are joined into one picture again, and nothing moves until the next time.
@@ -223,16 +211,19 @@ It syncs with his other settings.
 
 ## Building notes
 
-- `SceneFile` parses a scene and builds its layers; `Scenes` is the drawing kit. It is a small
-  rasteriser working row by row in float sRGB, dithered with fine grain, so gradients never band.
-  It is pure Kotlin, so the same code runs on the phone and in JVM tests.
-- `ScenesTest`:
+- `Drawing` reads a scene file, works out its colours and draws it on Android's Canvas; `Painter`
+  adds the look's grain, brightness, dim and blur. Water turns each layer (behind, sun, moon, in
+  front) over by itself, so the layers put together are the picture.
+- `ScenesTest` draws on Android's own Canvas in JVM tests (Robolectric's native graphics):
   - every scene draws in both schemes, by day and by night, the same each time;
+  - the layers make the whole picture, and the sun's sprite is the sun in it;
+  - every value of every option draws;
+  - a sun he coloured shows on every sky;
+  - looks saved before the colours were split keep their colours;
   - the light scheme is light and the dark one is dark;
-  - the moon's phase on known dates;
-  - sunrise and sunset;
-  - the window's placement;
-  - colour expressions.
+  - the moon's phase on known dates, sunrise and sunset, the window's placement, colour rules.
+- Checked on an Android 14 emulator against sature's own pictures: all 17 scenes, light and dark, in their own,
+  picked and strong colours, 0.15 to 0.80 of 255 apart on average after a light blur.
 - To look at the scenes: `SCENES_PREVIEW=<dir> ./gradlew :app:testDebugUnitTest --tests
   app.dlauncher.ScenesPreview --rerun`. It writes, per scene, home through a day in light and a
   night in dark, with the APCA of white and dark labels, and the whole picture.
