@@ -67,6 +67,21 @@ class ScenesTest {
         }
     }
 
+    /** The faint shadow above a hill is as dark on a see-through layer as on the picture: none of it is rounded away. */
+    @Test
+    fun aHillsShadowKeepsItsDarkness() {
+        val f = scene("hills")
+        for ((hour, dark) in listOf(15 to false, 22 to true)) {
+            val sky = Sky(millis(2026, 12, 20, hour, 0, india), india)
+            val c = Look.of(f).choice(f, dark)
+            val whole = pixels(f.paint(1386, 1000, c, sky))
+            val out = pixels(f.paint(1386, 1000, c, sky, layer = "back"))
+            for (l in Drawing.LAYERS.drop(1)) pixels(f.paint(1386, 1000, c, sky, layer = l)).forEachIndexed { i, p -> out[i] = over(out[i], p) }
+            val worst = whole.indices.maxOf { i -> (0..2).maxOf { k -> abs((whole[i] shr (8 * k) and 0xff) - (out[i] shr (8 * k) and 0xff)) } }
+            assertTrue("hour $hour: worst $worst", worst <= 3)
+        }
+    }
+
     /** The sun or moon's own sprite, moved to where it is now, is the sun or moon in the picture. */
     @Test
     fun aSpriteIsTheBody() {

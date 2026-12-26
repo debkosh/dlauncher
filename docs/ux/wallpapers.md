@@ -56,11 +56,11 @@ Every scene is drawn three screens wide, so pages can slide over it.
 ## Scene files
 
 sature describes the scenes; each app draws them in its own language. The format is sature's
-[DRAWING.md](https://github.com/debkosh/sature/blob/drawing/DRAWING.md): steps such as a wash, land under a line,
+[DRAWING.md](https://github.com/debkosh/sature/blob/v0.4.0/DRAWING.md): steps such as a wash, land under a line,
 stars or water, with every length finished and every colour a rule for gulal (`c2 -3 from sky`: the
 colour in slot c2, three steps darker than the sky). One file serves every hour, light and dark, every
 option and any colours. The files here are the phone ones, 138.6 u wide (u is one percent of the
-height), from sature commit `48a4b04`: `go run ./cmd/describe <folder>` there, then
+height), from sature `v0.4.0`: `go run ./cmd/describe <folder>` there, then
 `<scene>-phone.json` as `<scene>.json`. Never edit them here.
 
 A file declares its colours by slot, each with its label and starting value, and its options. The

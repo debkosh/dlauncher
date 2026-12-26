@@ -269,12 +269,11 @@ class Drawing(text: String) {
                 "shade" -> {
                     val land = below(s.points)
                     val n = max(2, ceil(s["r"] / s["band"] - 1e-3f).toInt())
-                    var had = 0f
+                    // each band once, at its own darkness: faint fills over one another are rounded away in 8 bits
                     for (i in 1..n) {
-                        val want = s["alpha"] * ((i - 0.5f) / n).pow(2)
-                        val a = 1 - (1 - want) / (1 - had)
-                        had = want
-                        down(-(1 - (i - 1f) / n) * s["r"] * u) { c.drawPath(land, flat(0, a)) }
+                        val top = -(1 - (i - 1f) / n) * s["r"]
+                        val band = if (i == n) land else strip(s.points, s["r"] / n)
+                        down(top * u) { c.drawPath(band, flat(0, s["alpha"] * ((i - 0.5f) / n).pow(2))) }
                     }
                 }
                 "patch" -> patch(s, ink)
@@ -390,6 +389,8 @@ class Drawing(text: String) {
         fun trace(l: FloatArray) = Path().apply { for (i in l.indices step 2) if (i == 0) moveTo(x(l[0]), l[1] * u) else lineTo(x(l[i]), l[i + 1] * u) }
         /** Everything below a line, far enough down to be shifted up. */
         fun below(l: FloatArray) = trace(l).apply { lineTo(x(l[l.size - 2]), 3f * h); lineTo(x(l[0]), 3f * h); close() }
+        /** The strip from a line to `d` below it. */
+        fun strip(l: FloatArray, d: Float) = trace(l).apply { for (i in l.size - 2 downTo 0 step 2) lineTo(x(l[i]), (l[i + 1] + d) * u); close() }
         fun gradient(y0: Float, y1: Float, n: Int, at: (Float) -> Int) =
             LinearGradient(0f, y0, 0f, y1, IntArray(n + 1) { at(it / n.toFloat()) or (0xff shl 24) }, FloatArray(n + 1) { it / n.toFloat() }, Shader.TileMode.CLAMP)
     }
