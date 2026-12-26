@@ -126,8 +126,13 @@ class SceneWallpaper : WallpaperService() {
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             super.onSurfaceChanged(holder, format, width, height)
             w = width; h = height
-            refresh()
+            // a new process has nothing drawn yet: his last picture shows meanwhile, not black
+            current(l)?.let { look ->
+                val key = savedKey(look)
+                drawer.post { if (bmp == null && anim == null) bmp = SavedPicture.read(saved, key) }
+            }
             frame()
+            refresh()
         }
 
         /** Android wants the frame on the surface before this returns. */
@@ -167,6 +172,15 @@ class SceneWallpaper : WallpaperService() {
             frame()
         }
 
+        private val saved get() = java.io.File(filesDir, "wallpaper.pic")
+        private fun savedKey(look: Look) = look.toJson() + Finish.of(l) + "|$w|$h"
+
+        /** Keeps the picture for the next process to start with (any thread). */
+        private fun save(b: Bitmap, key: String) {
+            if (isPreview) return
+            try { worker.execute { SavedPicture.write(saved, key, b) } } catch (_: java.util.concurrent.RejectedExecutionException) {} // closed
+        }
+
         override fun onComputeColors(): WallpaperColors? = colours
 
         /**
@@ -177,7 +191,12 @@ class SceneWallpaper : WallpaperService() {
         fun refresh(showing: Boolean = false) {
             if (w == 0) return
             val look = current(l) ?: return
-            val file = SceneLibrary.get(this@SceneWallpaper, look.scene) ?: return
+            if (look.scene !in SceneLibrary.NAMES) return
+            // read off the main thread, which has the first frame to show
+            val file = SceneLibrary.ready(look.scene) ?: return worker.execute {
+                SceneLibrary.get(this@SceneWallpaper, look.scene)
+                main.post { refresh(showing) }
+            }
             val zone = TimeZone.getDefault()
             val now = System.currentTimeMillis()
             val sky = look.sky(now, zone)
@@ -219,6 +238,7 @@ class SceneWallpaper : WallpaperService() {
                             bmp = pic
                             old?.recycle()
                             drawNow()
+                            save(pic, savedKey(look))
                         }
                         report(c)
                     }
@@ -301,6 +321,7 @@ class SceneWallpaper : WallpaperService() {
             anim = null
             bmp = a.back
             drawNow()
+            save(a.back, savedKey(a.look))
             val colours = homeColours(a.back, a.dark, a.look, a.fin)
             main.post { report(colours) }
         }
@@ -372,7 +393,8 @@ class SceneWallpaper : WallpaperService() {
             val pages = l.layout.pageOrder()
             val n = if (xStep > 0f) (1f / xStep).roundToInt() + 1 else pages.size.coerceAtLeast(1)
             val home = pages.indexOf(l.layout.homePage()).coerceAtLeast(0).toFloat()
-            val at = if (moves && n > 1) x * (n - 1) else home
+            // until home has said where its pages are, it is on its home page
+            val at = if (moves && n > 1 && xStep > 0f) x * (n - 1) else home
             return Placement.window(b.width, b.height, w, h, look, at - home, n).rect()
         }
 
@@ -444,6 +466,24 @@ class SceneWallpaper : WallpaperService() {
             val s = minOf(1.0, sqrt(budget / (pw * ph)))
             return (pw * s).roundToInt() to (ph * s).roundToInt()
         }
+    }
+}
+
+/** The wallpaper's last picture on disk, with what it shows (its key), for a new process to show at once. */
+object SavedPicture {
+    fun write(f: java.io.File, key: String, b: Bitmap) = try {
+        val t = java.io.File(f.path + ".new")
+        java.io.DataOutputStream(t.outputStream().buffered()).use { it.writeUTF(key); b.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        t.renameTo(f)
+    } catch (_: Exception) { // a full disk, or the picture replaced already
+        false
+    }
+
+    /** The picture, if it is the one [key] names. */
+    fun read(f: java.io.File, key: String): Bitmap? = try {
+        java.io.DataInputStream(f.inputStream().buffered()).use { if (it.readUTF() == key) android.graphics.BitmapFactory.decodeStream(it) else null }
+    } catch (_: Exception) {
+        null
     }
 }
 

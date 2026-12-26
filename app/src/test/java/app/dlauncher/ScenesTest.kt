@@ -29,6 +29,28 @@ class ScenesTest {
     private fun millis(y: Int, m: Int, d: Int, h: Int, min: Int, z: TimeZone = utc) =
         java.util.Calendar.getInstance(z).apply { clear(); set(y, m - 1, d, h, min) }.timeInMillis
 
+    /** The picture kept for the next process comes back for the same look and screen, and for no other. */
+    @Test
+    fun theLastPictureComesBack() {
+        val dir = java.nio.file.Files.createTempDirectory("pic").toFile()
+        val f = File(dir, "wallpaper.pic")
+        val sky = Sky(millis(2026, 12, 10, 12, 0, india), india)
+        val lake = scene("lake")
+        val b = Painter.paint(lake, Look.of(lake), 624, 450, false, sky)
+        assertNull(SavedPicture.read(f, "a"))
+        assertTrue(SavedPicture.write(f, "a", b))
+        val back = SavedPicture.read(f, "a")!!
+        assertNull(SavedPicture.read(f, "b"))
+        val p = pixels(b)
+        val q = pixels(back)
+        val off = p.indices.sumOf { i -> (0..2).sumOf { k -> abs((p[i] shr (8 * k) and 0xff) - (q[i] shr (8 * k) and 0xff)) } } / 3.0 / p.size
+        assertTrue("off by $off", off < 3)
+        // cut short, as by a full disk: none, rather than half a picture
+        f.writeBytes(f.readBytes().copyOf(3))
+        assertNull(SavedPicture.read(f, "a"))
+        dir.deleteRecursively()
+    }
+
     /** Every shipped scene draws in both schemes, by day and by night, the same each time. */
     @Test
     fun everySceneDrawsAndIsRepeatable() {

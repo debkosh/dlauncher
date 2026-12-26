@@ -184,6 +184,9 @@ Not offered:
   - "supports dark text" on the light scheme, so home's labels turn dark as home-quick.md says,
     unless Brightness in light and Dim together take a quarter or more off;
   - "dark theme" on the dark one.
+- **A new process starts with his last picture.** Android ends our process now and then. The last picture
+  is kept in a file (`SavedPicture`) with its look and screen size, and shows until the new one is drawn,
+  so coming home is never black. Until home has said where its pages are, the home page's part shows.
 - An app update keeps it as the wallpaper.
 
 The look is one pref, `wallpaperLook`: a JSON object with
