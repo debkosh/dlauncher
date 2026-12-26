@@ -168,6 +168,10 @@ had ended our process, and Android swapped it for its built-in picture after a f
 - `SceneWallpaper`, the old service, stays only to hand over: a phone that has it set gets the still picture
   by itself when it updates.
 
+`tools/black-flash.py emulator-5652 app-release.apk` guards this, on an emulator, in about a minute: it ends
+dlauncher six times while coming home from an app, films it, and fails on black or on a lost wallpaper.
+Run it before a release that touches the wallpaper or how home starts. CI has no emulator, so it doesn't.
+
 What home draws:
 - The picture once, into a bitmap, in the background, three screens wide at about 3.5 million pixels: about a
   tenth of a second on an emulator. A screen wider than a page of the scene, such as a tablet's, gets a
