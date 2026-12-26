@@ -141,10 +141,8 @@ outlined. Below, a sheet built from what the scene declares. The first view is s
 - **Where home sits** and **zoom:** drag the picture or the strip to move home's window across the
   three screens; pinch to zoom up to 2×.
 - **A sun or moon he colours himself** keeps his hue but always shows on the sky behind it.
-- **Set wallpaper** saves. If our scenes aren't the wallpaper yet, Android's own preview opens to
-  confirm it once (an app can't set a live wallpaper by itself). Back from that preview returns to
-  Customise, still editing; Customise closes only once it is confirmed. Back leaves the wallpaper as
-  it was.
+- **Set wallpaper** saves. If a scene isn't the wallpaper yet, it asks "Home screen" or "Home and lock
+  screens" first, and a tap outside goes back to editing. Back leaves the wallpaper as it was.
 - **Each scene remembers** its colours, palette, time and choices as he last left them, set or not
   (`wallpaperLooks`, by scene), so coming back to a scene, here or in Made for you, shows his
   version, never a fresh random one.
@@ -153,47 +151,45 @@ Not offered:
 - **The phone's accent as a colour source:** Android takes its accent from the wallpaper, so
   following it would chase our own tail.
 
-## The wallpaper service
+## A still wallpaper, with the scene alive on home
 
-`SceneWallpaper` is a live wallpaper that moves only to catch up:
-- It draws the picture once, into a bitmap, in the background, three screens wide at about
-  3.5 million pixels: about a tenth of a second on an emulator. A screen wider than a page of the
-  scene, such as a tablet's, gets a picture a little under three screens wide.
-- It slides the bitmap as pages turn: home at **Where home sits**, half a screen per page, or less
-  when many pages share the picture's travel: step = min(half a screen, travel ÷ (pages − 1)).
-- A change between light and dark (sunset, or the phone's theme) waits until home isn't showing, so
-  it never cuts in view.
-- It draws again only when something shown changes:
-  - his look;
-  - the scheme;
-  - the screen's size;
-  - the sun or moon moving a visible amount. While it shows, it checks every five minutes; while
-    hidden, never.
-- **The one movement, catching up.** While home is hidden, the sun and moon stay where he last saw
-  them (kept across restarts). When home shows again and either has moved at least 2 % of its arc,
+Up to 0.0.3 the scenes were an Android live wallpaper. It showed black until it had drawn, whenever Android
+had ended our process, and Android swapped it for its built-in picture after a force stop. So now
+(his idea, 2026-12-26):
+- **The phone's wallpaper is a still picture** (`StillPicture`), set as any photo is: the part home's own page
+  shows, as large as the screen. It is Android's from then on, whatever becomes of our process. Set asks
+  "Home screen" or "Home and lock screens"; later changes to a scene already set ask nothing.
+- **Home draws the scene itself** (`SceneView`) behind its pages, over that same picture. Until it has
+  something to draw, the still one shows.
+- **The still picture follows** once home is out of view, so he comes back to what he left: after a change of
+  look, dim, blur or scheme, or when the sun or moon has moved at least 2 % of its arc. Outside home (the
+  lock screen, for one) the scene is as he last saw it.
+- Another wallpaper is known by its id; home then draws nothing of ours.
+- `SceneWallpaper`, the old service, stays only to hand over: a phone that has it set gets the still picture
+  by itself when it updates.
+
+What home draws:
+- The picture once, into a bitmap, in the background, three screens wide at about 3.5 million pixels: about a
+  tenth of a second on an emulator. A screen wider than a page of the scene, such as a tablet's, gets a
+  picture a little under three screens wide.
+- It slides as pages turn: home at **Where home sits**, half a screen per page, or less when many pages share
+  the picture's travel: step = min(half a screen, travel ÷ (pages − 1)).
+- A change between light and dark (sunset, or the phone's theme) waits until home isn't showing, so it never
+  cuts in view.
+- It draws again only when something shown changes: his look, the scheme, the screen's size, or the sun or moon
+  moving a visible amount (checked every five minutes while home shows; while hidden, never).
+- **The one movement, catching up.** While home is hidden, the sun and moon stay where he last saw them (the
+  still picture remembers when that was). When home shows again and either has moved at least 2 % of its arc,
   they travel there over 0.9 to 3 seconds, eased:
   - from where he saw it, or rising from the left horizon (fading in) if it wasn't up then;
   - to where it is now, or setting at the right (fading out) if it isn't up now;
-  - it behind the land, as always: the picture is drawn in parts, behind and in front;
+  - behind the land, as always: the picture is drawn in parts, behind and in front;
   - its reflection moves with it, where there is water;
   - time stands still while pages slide (until 0.4 s after the last move);
   - not with Blur on, nor with the hour fixed.
   Then the parts are joined into one picture again, and nothing moves until the next time.
-  A change of scheme waiting since he last saw home happens at the same moment.
-- It reports its colours. From Android 12 it also sets its own hint:
-  - "supports dark text" on the light scheme, so home's labels turn dark as home-quick.md says,
-    unless Brightness in light and Dim together take a quarter or more off;
-  - "dark theme" on the dark one.
-- **A new process starts with his last picture.** Android ends our process now and then. The last picture
-  is kept in a file (`SavedPicture`) with its look and screen size, and shows until the new one is drawn,
-  so coming home is never black. Until home has said where its pages are, the home page's part shows.
-- An app update keeps it as the wallpaper.
-- **When the phone takes it away.** Android swaps a live wallpaper for its built-in picture when the app is
-  force-stopped, as battery cleaners do, or can't be started again in time. An app can't set a live
-  wallpaper back by itself, so at the next return home offers it: "Your phone removed the wallpaper",
-  **Put back**, which opens Android's own confirm. Back or a tap outside means no; the home button, or
-  turning back at the confirm, doesn't, and it is offered again at the next return. Another wallpaper
-  he chose himself never brings the offer.
+- Home's labels are dark on the light scheme (home-quick.md), unless Brightness in light and Dim together take
+  a quarter or more off. With our scene, home decides this itself; Android works out the lock screen's.
 
 The look is one pref, `wallpaperLook`: a JSON object with
 - the scene;

@@ -33,9 +33,9 @@ class HomeActivity : Activity() {
         window.setDecorFitsSystemWindowsCompat()
         l.darkInk = Ink.darkFor(this)
         if (android.os.Build.VERSION.SDK_INT >= 27) android.app.WallpaperManager.getInstance(this).addOnColorsChangedListener({ c, which ->
-            if (which and android.app.WallpaperManager.FLAG_SYSTEM != 0 && c != null) {
-                val dark = Ink.darkFor(c)
-                if (dark != l.darkInk) { l.darkInk = dark; inkStatusBar(); root.refresh() }
+            // our own scene says its ink itself, with each picture
+            if (which and android.app.WallpaperManager.FLAG_SYSTEM != 0 && c != null && !StillPicture.isCurrent(this)) {
+                ink(Ink.darkFor(c))
                 backdrop()
             }
         }, android.os.Handler(mainLooper))
@@ -48,20 +48,29 @@ class HomeActivity : Activity() {
             // The first catalog of this process: rank once so Frequent and recent are not empty.
             if (!ranked) { ranked = true; l.prepare { if (l.apply()) root.refresh() } }
         }
-        l.layout.onChange { root.refresh(); backdrop() }
+        l.layout.onChange { root.refresh(); root.scene.refresh(); backdrop() }
         backdrop()
     }
 
     /**
-     * Dim (settings, Home screen) for any wallpaper but our scene, which dims and blurs itself
-     * (SceneWallpaper): a black scrim in home's window. Blur stays the scene's alone: Android
+     * Dim (settings, Home screen) for any wallpaper but our scene, whose picture is dimmed and
+     * blurred already: a black scrim in home's window. Blur stays the scene's alone: Android
      * blurs only behind translucent windows, and home is not one.
      */
     fun backdrop() {
-        val wm = android.app.WallpaperManager.getInstance(this)
-        val ours = try { wm.wallpaperInfo?.packageName == packageName } catch (_: Exception) { false }
-        val dim = if (ours) 0.0 else l.layout.pref(WALLPAPER_DIM, 0.0)
+        val dim = if (root.scene.on) 0.0 else l.layout.pref(WALLPAPER_DIM, 0.0)
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.argb((dim * 255).toInt(), 0, 0, 0)))
+    }
+
+    /** Labels and the status bar in dark or light ink, as the wallpaper asks. */
+    fun ink(dark: Boolean) {
+        if (dark == l.darkInk) return
+        l.darkInk = dark; inkStatusBar(); root.refresh()
+    }
+
+    override fun onDestroy() {
+        root.scene.close()
+        super.onDestroy()
     }
 
     companion object {
@@ -73,15 +82,8 @@ class HomeActivity : Activity() {
     override fun onStart() {
         super.onStart()
         // Opened as an app while another launcher is home: a quiet offer, once per start.
-        // The phone took our wallpaper away (a force stop does): one tap to Android's own confirm puts it back.
-        when {
-            !DefaultHome.held(this) -> root.offer("Use dlauncher as your home screen?", "Set") { DefaultHome.request(this) }
-            SceneWallpaper.wasTaken(this) -> root.offer("Your phone removed the wallpaper", "Put back", { SceneWallpaper.answered(this) }) {
-                root.hideOffer(answered = false) // offered again if he turns back at Android's confirm
-                try { startActivity(Transfer.wallpaper(this)) } catch (_: Exception) { startActivity(Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) }
-            }
-            else -> root.hideOffer(answered = false)
-        }
+        if (!DefaultHome.held(this)) root.offerHome() else root.hideHomeOffer()
+        root.scene.shown()
         // App widgets: updates flow while home is started; ids no widget holds are freed.
         l.widgetHost.onProvidersChanged = { root.refresh() }
         l.widgetHost.startListening()
@@ -92,7 +94,7 @@ class HomeActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (Results.deliver(requestCode, resultCode, data)) return
-        if (requestCode == DefaultHome.REQUEST && DefaultHome.held(this)) root.hideOffer()
+        if (requestCode == DefaultHome.REQUEST && DefaultHome.held(this)) root.hideHomeOffer()
     }
 
     override fun onResume() {
@@ -106,6 +108,7 @@ class HomeActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
+        root.scene.hidden()
         l.widgetHost.stopListening()
         // Home has left the front: rank now, show it at the next return (never under his eyes).
         root.resetForReturn()
@@ -204,6 +207,8 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     private val swipe = Swipe(home)
     private var surface: Surface? = null
     val drawer = DrawerView(home)
+    /** Our scene, behind everything, when it is the wallpaper. */
+    val scene = SceneView(home)
     var insetTop = 0; private set
     var insetBottom = 0; private set
 
@@ -215,6 +220,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
 
     init {
         setBackgroundColor(Color.TRANSPARENT)
+        addView(scene, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(drawer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         drawer.visibility = INVISIBLE
         setOnApplyWindowInsetsListener { _, insets ->
@@ -233,7 +239,8 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         surface?.let { removeView(it.view) }
         val s: Surface = if (l.layout.surface == "calm") CalmView(home) else QuickView(home)
         surface = s
-        addView(s.view, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        scene.slide(0f, 1) // Quick says where its pages are; Calm has one
+        addView(s.view, 1, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         s.setInsets(insetTop, insetBottom)
         drawer.calm = l.layout.surface == "calm"
     }
@@ -309,7 +316,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     }
 
     fun homePressed() {
-        hideOffer(answered = false) // a habit, not an answer
+        hideHomeOffer()
         Actions.dismiss()
         if (drawer.visibility == VISIBLE) closeDrawer()
         surface?.home()
@@ -318,7 +325,7 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
     fun backPressed() {
         // Back closes the top layer only (principles.md §9): the popup, then the drawer, then the row.
         if (Actions.isOpen) { Actions.dismiss(); return }
-        if (offer != null) { hideOffer(); return }
+        if (offer != null) { hideHomeOffer(); return }
         // The drawer closes at once. The keyboard, when up, takes the first back by itself (the
         // system does that), so the drawer never asks for a second or third press.
         if (drawer.visibility == VISIBLE) { closeDrawer(); return }
@@ -327,20 +334,18 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         surface?.back()
     }
 
-    // An offer (to become home, or to put the wallpaper back): a small sheet at the bottom, gone with back or a tap outside.
+    // The offer to become home: a small sheet at the bottom, gone with back or a tap outside.
 
     private var offer: View? = null
-    private var onAnswer: () -> Unit = {}
 
-    fun offer(text: String, button: String, answered: () -> Unit = {}, act: () -> Unit) {
+    fun offerHome() {
         if (offer != null) return
-        onAnswer = answered
         val dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
         val fg = if (dark) Color.WHITE else 0xFF1B1B1D.toInt()
         val scrim = FrameLayout(home).apply {
             isClickable = true
-            setOnClickListener { hideOffer() }
+            setOnClickListener { hideHomeOffer() }
         }
         val card = android.widget.LinearLayout(home).apply {
             orientation = android.widget.LinearLayout.HORIZONTAL
@@ -349,13 +354,13 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
             elevation = 6 * d
             isClickable = true // taps on the card don't dismiss it
             val p = (16 * d).toInt(); setPadding((20 * d).toInt(), p, (8 * d).toInt(), p)
-            addView(TextView(home).apply { this.text = text; textSize = 15f; setTextColor(fg) },
+            addView(TextView(home).apply { text = "Use dlauncher as your home screen?"; textSize = 15f; setTextColor(fg) },
                 android.widget.LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
             addView(TextView(home).apply {
-                this.text = button; textSize = 15f; setTextColor(0xFF3A8DDE.toInt()); gravity = Gravity.CENTER
+                text = "Set"; textSize = 15f; setTextColor(0xFF3A8DDE.toInt()); gravity = Gravity.CENTER
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
-                minWidth = (64 * d).toInt(); setPadding((12 * d).toInt(), 0, (12 * d).toInt(), 0); minHeight = (48 * d).toInt()
-                setOnClickListener { act() }
+                minWidth = (64 * d).toInt(); minHeight = (48 * d).toInt()
+                setOnClickListener { DefaultHome.request(home) }
             })
         }
         scrim.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
@@ -367,11 +372,9 @@ class HomeView(val home: HomeActivity) : FrameLayout(home) {
         offer = scrim
     }
 
-    /** Closed by him ([answered]), or because it no longer holds. */
-    fun hideOffer(answered: Boolean = true) {
+    fun hideHomeOffer() {
         val o = offer ?: return
         offer = null
-        if (answered) onAnswer()
         o.animate().alpha(0f).setDuration(150).withEndAction { removeView(o) }.start()
     }
 

@@ -2,7 +2,6 @@ package app.dlauncher
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.WallpaperManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -406,19 +405,12 @@ class CustomiseActivity : Activity() {
     private fun set() {
         l.layout.setPref("wallpaperLook", look.toJson())
         SceneWallpaper.remember(l, look)
-        if (SceneWallpaper.isCurrent(this)) { finish(); return }
-        // Android's own preview confirms it; Back there returns here, still editing
-        try {
-            startActivityForResult(Transfer.wallpaper(this), CONFIRM)
-        } catch (_: Exception) {
-            startActivityForResult(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER), CONFIRM)
-        }
-    }
-
-    @Deprecated("Activity result API needs AndroidX; this app uses none")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == CONFIRM && SceneWallpaper.isCurrent(this)) finish()
+        // the wallpaper already: home and the still picture follow by themselves
+        if (StillPicture.isCurrent(this)) { finish(); return }
+        android.app.AlertDialog.Builder(this).setTitle("Set wallpaper")
+            .setItems(arrayOf("Home screen", "Home and lock screens")) { _, i ->
+                StillPicture.set(l, look, lock = i == 1) { ok -> if (ok) finish() else android.widget.Toast.makeText(this, "Couldn't set the wallpaper", android.widget.Toast.LENGTH_SHORT).show() }
+            }.show()
     }
 
     /** One of the six palettes: the scene's colours from it side by side, ringed while it is his. */
@@ -576,7 +568,6 @@ class CustomiseActivity : Activity() {
 
     companion object {
         const val SCENE = "scene"
-        private const val CONFIRM = 1
     }
 }
 

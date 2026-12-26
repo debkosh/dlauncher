@@ -120,7 +120,7 @@ On a new phone: install, import, and everything is in place.
 - **A different grid:** what doesn't fit a page moves to a new page after it.
 - **Widgets:** ours come with their settings, except Photos, whose pictures stay on the other
   phone. An app's widget keeps its place and shows after one allow tap.
-- **Wallpaper:** one of our scenes comes with its colours, and Android asks to confirm it. A
+- **Wallpaper:** one of our scenes comes with its colours, set on the home screen; the lock screen's is left alone. A
   photo is not carried: Android only lets a launcher read it with access to all files.
 - Work-profile apps stay behind.
 

@@ -1,6 +1,5 @@
 package app.dlauncher
 
-import android.app.WallpaperManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -31,7 +30,7 @@ object Transfer {
         // What this phone was still to install, the next one is too.
         val wanted = l.wanted.byKey.values.map { it.export(scores[it.pkg] ?: 0.0) }
         val cols = l.layout.columns
-        return PhoneCopy(phoneName(l), System.currentTimeMillis(), cols, l.pageCells() / cols, SceneWallpaper.isCurrent(l),
+        return PhoneCopy(phoneName(l), System.currentTimeMillis(), cols, l.pageCells() / cols, StillPicture.isCurrent(l),
             apps + wanted, l.store.everything().filter { it.datatype != PhoneCopy.WANTED })
     }
 
@@ -79,8 +78,4 @@ object Transfer {
         l.layout.reloaded()
         l.prepare { if (l.apply()) l.layout.reloaded() }
     }
-
-    /** Android's screen that sets our scene as the wallpaper: only the person can confirm one. */
-    fun wallpaper(c: Context): Intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
-        .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, SceneWallpaper.component(c))
 }

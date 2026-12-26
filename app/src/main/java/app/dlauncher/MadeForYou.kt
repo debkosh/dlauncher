@@ -38,7 +38,7 @@ object MadeForYou {
         val l = a.application as Launcher
         val p = k.p
         val saved = SceneWallpaper.current(l)
-        val ours = SceneWallpaper.isCurrent(a)
+        val ours = StillPicture.isCurrent(a)
         val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         col.addView(k.header("Made for you"))
         val perRow = 3

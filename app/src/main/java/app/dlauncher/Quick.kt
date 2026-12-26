@@ -296,6 +296,8 @@ class QuickView(private val home: HomeActivity) : FrameLayout(home), Surface {
         val token = windowToken ?: return
         val unit = if (ov > 0f) step else w
         val pos = if (unit > 0f) current - pageOffset / unit else current.toFloat()
+        val moves = wallpaperScroll && n > 1
+        home.root.scene.slide(if (moves) pos.coerceIn(0f, n - 1f) - l.layout.pageOrder().indexOf(l.layout.homePage()).coerceAtLeast(0) else 0f, if (moves) n else 1)
         val x = if (!wallpaperScroll || n <= 1) 0.5f else (pos / (n - 1)).coerceIn(0f, 1f)
         if (x == wallpaperX) return
         wallpaperX = x

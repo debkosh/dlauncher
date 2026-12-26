@@ -14,6 +14,7 @@ object Ink {
     const val DARK_LABEL = 0xFF1F1F1F.toInt()
 
     fun darkFor(context: Context): Boolean {
+        if (StillPicture.isCurrent(context)) return StillPicture.darkText(context)
         if (Build.VERSION.SDK_INT < 27) return false
         val c = try { WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM) } catch (_: Exception) { null } ?: return false
         return darkFor(c)

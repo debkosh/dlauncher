@@ -15,6 +15,8 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Our scenes are set as a still picture (wallpapers.md). -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- The auto brightness tile; the person allows it in Android's settings (tiles.md). -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
@@ -74,7 +76,7 @@
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
-        <!-- Our scenes as the wallpaper (wallpapers.md): drawn on change; the one movement is the sun and moon catching up when home shows again. -->
+        <!-- The scenes as a live wallpaper, as they were up to 0.0.3: it only hands over to the still picture (wallpapers.md). -->
         <service
             android:name=".SceneWallpaper"
             android:exported="true"

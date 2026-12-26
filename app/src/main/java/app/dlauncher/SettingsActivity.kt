@@ -517,7 +517,7 @@ class SettingsActivity : Activity() {
         val n = pages.size
         val at = pages.indexOf(l.layout.homePage()).coerceAtLeast(0)
         val strip = WallStrip(n, at)
-        val ours = SceneWallpaper.isCurrent(this)
+        val ours = StillPicture.isCurrent(this)
         val nowName = if (ours) SceneWallpaper.current(l)?.let { SceneLibrary.get(this, it.scene)?.name } else null
         val caption = k.text("Now: " + (nowName ?: "your own picture"), 13f, p.variant).apply { gravity = Gravity.CENTER; setPadding(0, k.px(8), 0, k.px(4)) }
         live += { strip.moves = pref("wallpaperScroll", true) && n > 1; strip.invalidate() }
@@ -794,8 +794,8 @@ class SettingsActivity : Activity() {
         val n = l.wanted.byKey.size
         val said = "Imported" + (from?.let { " from ${it.name}" } ?: "") + when (n) { 0 -> ""; 1 -> ". 1 app to install"; else -> ". $n apps to install" }
         imported = Imported(said, undo)
-        // Its wallpaper was one of our scenes: Android's own screen sets it here, and the message waits for him to be back.
-        if (from?.scene == true && !SceneWallpaper.isCurrent(this)) try { startActivity(Transfer.wallpaper(this)); return } catch (_: Exception) {}
+        // its wallpaper was one of our scenes: home's here too, the lock screen's left alone
+        if (from?.scene == true && !StillPicture.isCurrent(this)) SceneWallpaper.current(l)?.let { StillPicture.set(l, it, lock = false) }
         tellImported()
     }
 
