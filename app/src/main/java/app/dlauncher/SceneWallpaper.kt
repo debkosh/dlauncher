@@ -95,6 +95,8 @@ class SceneWallpaper : WallpaperService() {
         /** The time the sun and moon in the picture are placed for. */
         private var drawnAt = 0L
         @Volatile private var visible = false
+        /** Gone: a refresh still queued has no worker to draw it. */
+        private var closed = false
         private var busyFor: String? = null
         @Volatile private var x = 0.5f
         @Volatile private var xStep = 0f
@@ -113,6 +115,7 @@ class SceneWallpaper : WallpaperService() {
         }
 
         override fun onDestroy() {
+            closed = true
             l.layout.removeOnChange(onLayout)
             main.removeCallbacks(tick)
             worker.shutdownNow()
@@ -189,7 +192,7 @@ class SceneWallpaper : WallpaperService() {
          * have moved a visible way, they travel to where they are now.
          */
         fun refresh(showing: Boolean = false) {
-            if (w == 0) return
+            if (w == 0 || closed) return
             val look = current(l) ?: return
             if (look.scene !in SceneLibrary.NAMES) return
             // read off the main thread, which has the first frame to show
