@@ -112,10 +112,13 @@ class SceneWallpaper : WallpaperService() {
             super.onCreate(surfaceHolder)
             setOffsetNotificationsEnabled(true)
             l.layout.onChange(onLayout)
+            if (!isPreview) lost(this@SceneWallpaper).edit().putBoolean("ours", true).apply()
         }
 
         override fun onDestroy() {
             closed = true
+            // closed in good order: he chose another. When the phone kills us this never runs, and home offers to put it back
+            if (!isPreview && engines.none { it !== this && !it.isPreview }) lost(this@SceneWallpaper).edit().putBoolean("ours", false).apply()
             l.layout.removeOnChange(onLayout)
             main.removeCallbacks(tick)
             worker.shutdownNow()
@@ -432,6 +435,18 @@ class SceneWallpaper : WallpaperService() {
         } catch (_: Exception) {
             false
         }
+
+        private fun lost(c: Context) = c.getSharedPreferences("scene-wallpaper", MODE_PRIVATE)
+
+        /**
+         * Whether the phone took our wallpaper away: it was ours when our process last ended, and
+         * isn't now. Android does that to a live wallpaper when the app is force-stopped, as
+         * battery cleaners do, or can't be started again in time.
+         */
+        fun wasTaken(c: Context) = lost(c).getBoolean("ours", false) && !isCurrent(c)
+
+        /** He has answered the offer to put it back. */
+        fun answered(c: Context) = lost(c).edit().putBoolean("ours", false).apply()
 
         fun current(l: Launcher): Look? = Look.parse(l.layout.pref("wallpaperLook", "")) { SceneLibrary.get(l, it) }
 

@@ -188,6 +188,12 @@ Not offered:
   is kept in a file (`SavedPicture`) with its look and screen size, and shows until the new one is drawn,
   so coming home is never black. Until home has said where its pages are, the home page's part shows.
 - An app update keeps it as the wallpaper.
+- **When the phone takes it away.** Android swaps a live wallpaper for its built-in picture when the app is
+  force-stopped, as battery cleaners do, or can't be started again in time. An app can't set a live
+  wallpaper back by itself, so at the next return home offers it: "Your phone removed the wallpaper",
+  **Put back**, which opens Android's own confirm. Back or a tap outside means no; the home button, or
+  turning back at the confirm, doesn't, and it is offered again at the next return. Another wallpaper
+  he chose himself never brings the offer.
 
 The look is one pref, `wallpaperLook`: a JSON object with
 - the scene;
