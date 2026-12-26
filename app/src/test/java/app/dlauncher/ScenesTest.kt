@@ -77,8 +77,9 @@ class ScenesTest {
             val whole = pixels(f.paint(1386, 1000, c, sky))
             val out = pixels(f.paint(1386, 1000, c, sky, layer = "back"))
             for (l in Drawing.LAYERS.drop(1)) pixels(f.paint(1386, 1000, c, sky, layer = l)).forEachIndexed { i, p -> out[i] = over(out[i], p) }
-            val worst = whole.indices.maxOf { i -> (0..2).maxOf { k -> abs((whole[i] shr (8 * k) and 0xff) - (out[i] shr (8 * k) and 0xff)) } }
-            assertTrue("hour $hour: worst $worst", worst <= 3)
+            val off = whole.indices.count { i -> (0..2).any { k -> abs((whole[i] shr (8 * k) and 0xff) - (out[i] shr (8 * k) and 0xff)) > 1 } }
+            // under 400 on a Mac and on Linux; faint fills over one another gave over 5000
+            assertTrue("hour $hour: $off over 1", off < whole.size / 1000)
         }
     }
 
