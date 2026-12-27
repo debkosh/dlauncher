@@ -25,6 +25,9 @@ object StillPicture {
     /** Home, told that the wallpaper is now our scene, for when it is in view already. */
     var onSet: (() -> Unit)? = null
 
+    /** Home, handed the picture the lock screen was brought up to date with, so it opens on the same. */
+    var onRefresh: ((Pic) -> Unit)? = null
+
     /** A whole picture and what it shows: its look with dim and blur, the scheme, and the time its sun and moon are placed for. */
     class Pic(val bmp: Bitmap, val look: Look, val key: String, val dark: Boolean, val at: Long, val fin: Finish) {
         /** Home's labels are dark on the light scheme, unless it is turned down or dimmed by a quarter or more (home-quick.md). */
@@ -47,6 +50,9 @@ object StillPicture {
 
     /** Whether the lock screen has no wallpaper of its own. */
     fun lockIsHomes(c: Context) = id(c, WallpaperManager.FLAG_LOCK) < 0
+
+    /** Whether the lock screen shows our scene too. */
+    fun onLock(c: Context) = prefs(c).getBoolean("lock", false) && isCurrent(c) && lockIsHomes(c)
 
     /** When the sun and moon in the wallpaper are placed for, if it shows this look. */
     fun at(c: Context, key: String): Long? = prefs(c).takeIf { it.getString("look", null) == key }?.getLong("at", 0L)?.takeIf { it > 0 }
@@ -86,10 +92,37 @@ object StillPicture {
      * work its colours out again.
      */
     fun follow(l: Launcher, p: Pic) = worker.execute {
-        val s = prefs(l)
-        val (w, h) = screen(l)
-        if (!isCurrent(l) || (!s.getBoolean("setting", false) && at(l, p.key) != null && s.getBoolean("dark", false) == p.dark && s.getString("size", "") == "$w|$h" && !moved(p.look, at(l, p.key)!!, p.at))) return@execute
-        put(l, p, lock = s.getBoolean("lock", false) && lockIsHomes(l))
+        if (!isCurrent(l) || shows(l, p.look, p.key, p.dark, p.at)) return@execute
+        // the lock screen was brought up to date after home was last in view: that one stays
+        val at = at(l, p.key)
+        if (at != null && at > p.at && at <= System.currentTimeMillis()) return@execute
+        put(l, p, lock = onLock(l))
+    }
+
+    /** Brings the picture up to now where the lock screen shows it too, and only while the screen is off. */
+    fun refresh(l: Launcher, done: () -> Unit) = worker.execute {
+        try {
+            val look = SceneWallpaper.current(l)
+            if (look == null || LockScreen.awake(l) || !onLock(l)) return@execute
+            val now = System.currentTimeMillis()
+            if (shows(l, look, key(look, Finish.of(l)), look.dark(SceneWallpaper.phoneDark(l), look.sky(now, TimeZone.getDefault())), now)) return@execute
+            val (w, h) = screen(l)
+            val p = now(l, look, w, h)
+            // he may have woken the phone, or changed the wallpaper, while it was drawn
+            if (LockScreen.awake(l) || !onLock(l)) return@execute
+            if (put(l, p, lock = true)) main.post { onRefresh?.invoke(p) }
+        } finally {
+            done()
+        }
+    }
+
+    /** Whether the wallpaper already looks like this, but for a sun or moon that has hardly moved. */
+    private fun shows(c: Context, look: Look, key: String, dark: Boolean, at: Long): Boolean {
+        val s = prefs(c)
+        val (w, h) = screen(c)
+        val was = at(c, key) ?: return false
+        return !s.getBoolean("setting", false) && s.getBoolean("dark", false) == dark && s.getString("size", "") == "$w|$h" && !moved(look, was, at) &&
+            (look.hour != null || Sky(was, TimeZone.getDefault()).day == Sky(at, TimeZone.getDefault()).day)
     }
 
     /** Whether the sun or moon has moved a visible way (2 % of its arc) between two times. */
@@ -118,6 +151,7 @@ object StillPicture {
         if (id <= 0) { prefs(l).edit().putBoolean("setting", false).commit(); return false }
         prefs(l).edit().putBoolean("setting", false).putInt("id", id).putString("look", p.key).putLong("at", p.at).putBoolean("dark", p.dark).putBoolean("darkText", p.darkText)
             .putBoolean("lock", lock).putString("size", "$w|$h").commit()
+        LockScreen.arm(l)
         return true
     }
 }

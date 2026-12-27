@@ -46,6 +46,21 @@ class ScenesTest {
         assertTrue(!StillPicture.moved(look.copy(hour = 9.0), noon, noon + 60 * 60_000))
     }
 
+    /** The lock screen's picture is due within the hour, or as the sun rises or sets; never when nothing in it changes. */
+    @Test
+    fun theLockScreenIsKeptNearTheTime() {
+        val look = Look.of(scene("lake"))
+        val noon = millis(2026, 12, 10, 12, 0, india)
+        fun next(l: Look, at: Long, bodies: Boolean = true) = LockScreen.next(l, bodies, at, india)
+        assertEquals(noon + LockScreen.WAIT, next(look, noon))
+        val set = next(look.copy(scheme = "daynight"), noon, bodies = false)!!
+        assertTrue(Sky(set - 60_000, india).day && !Sky(set, india).day)
+        assertEquals(set, next(look, set - 20 * 60_000))
+        assertEquals(noon + LockScreen.WAIT, next(look, noon, bodies = false))
+        assertNull(next(look.copy(hour = 9.0, scheme = "light"), noon))
+        assertEquals(noon + LockScreen.WAIT, next(look.copy(hour = 9.0), noon))
+    }
+
     /** Every shipped scene draws in both schemes, by day and by night, the same each time. */
     @Test
     fun everySceneDrawsAndIsRepeatable() {

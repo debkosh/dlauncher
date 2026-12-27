@@ -23,7 +23,8 @@ import kotlin.math.roundToInt
  *
  * The one movement: when home shows again and the sun or moon has moved a visible way since he
  * last saw it, they travel to where they are now over a second or three, pausing while pages
- * slide. Nothing here with any other wallpaper.
+ * slide. Where the lock screen shows the scene too, it has been kept near the time meanwhile
+ * ([LockScreen]), and they travel from there. Nothing here with any other wallpaper.
  */
 @SuppressLint("ViewConstructor")
 class SceneView(private val home: HomeActivity) : View(home) {
@@ -90,6 +91,16 @@ class SceneView(private val home: HomeActivity) : View(home) {
 
     init { StillPicture.onSet = { if (showing) { shown(); home.backdrop() } } }
 
+    init {
+        StillPicture.onRefresh = { p ->
+            if (!showing && on && !closed) {
+                pic = p; anim = null; drawnFor = null; busyFor = null
+                home.ink(p.darkText)
+                invalidate()
+            }
+        }
+    }
+
     fun hidden() {
         showing = false
         main.removeCallbacks(tick)
@@ -107,6 +118,7 @@ class SceneView(private val home: HomeActivity) : View(home) {
         closed = true
         l.unregisterComponentCallbacks(config)
         StillPicture.onSet = null
+        StillPicture.onRefresh = null
         main.removeCallbacks(tick)
         worker.shutdownNow()
     }

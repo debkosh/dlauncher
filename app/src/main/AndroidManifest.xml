@@ -17,6 +17,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Our scenes are set as a still picture (wallpapers.md). -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- The lock screen's picture is changed just after the screen goes off (wallpapers.md). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- The auto brightness tile; the person allows it in Android's settings (tiles.md). -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
@@ -87,6 +89,8 @@
             </intent-filter>
             <meta-data android:name="android.service.wallpaper" android:resource="@xml/scene_wallpaper" />
         </service>
+        <!-- The hourly look at the lock screen's picture (wallpapers.md). -->
+        <receiver android:name=".LockScreen" android:exported="false" />
         <!-- Customising a scene: from Wallpaper settings, and from the phone's wallpaper picker. -->
         <activity
             android:name=".CustomiseActivity"

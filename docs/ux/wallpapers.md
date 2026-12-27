@@ -162,8 +162,15 @@ had ended our process, and Android swapped it for its built-in picture after a f
 - **Home draws the scene itself** (`SceneView`) behind its pages, over that same picture. Until it has
   something to draw, the still one shows.
 - **The still picture follows** once home is out of view, so he comes back to what he left: after a change of
-  look, dim, blur or scheme, or when the sun or moon has moved at least 2 % of its arc. Outside home (the
-  lock screen, for one) the scene is as he last saw it.
+  look, dim, blur or scheme, or when the sun or moon has moved at least 2 % of its arc. Outside home the
+  scene is as he last saw it, but for the lock screen.
+- **The lock screen is kept near the time** (`LockScreen`; decided 2026-12-27), where he set the scene on
+  "Home and lock screens" and it has no picture of its own since. The picture is brought up to now as the
+  screen goes off, then within every hour and just after sunrise and sunset while it stays off (asked for
+  after 35 minutes, since Android may be three quarters of the wait late): never while the
+  screen is on, so nothing jumps before his eyes. After unlocking, home opens on the lock screen's picture
+  and the sun glides the last bit. A late alarm (Doze, the phone's battery limits) means an older sky until
+  the next one; a force stop ends the alarms until home opens. No alarms when the hour and scheme are fixed.
 - Another wallpaper is known by its id; home then draws nothing of ours.
 - `SceneWallpaper`, the old service, stays only to hand over: a phone that has it set gets the still picture
   by itself when it updates.

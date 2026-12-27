@@ -53,6 +53,7 @@ class Launcher : Application() {
             catalog.load()
             catalog.register(executor)
         }
+        LockScreen.start(this)
         try {
             // A notification rather than a dialog: an update prompt must never cover home.
             updater = Amarit.start(this, Amarit.channel(BuildConfig.CHANNEL), Amarit.interval(UpdateCadence.every(BuildConfig.CHANNEL)))
