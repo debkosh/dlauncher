@@ -141,7 +141,7 @@ outlined. Below, a sheet built from what the scene declares. The first view is s
 - **Where home sits** and **zoom:** drag the picture or the strip to move home's window across the
   three screens; pinch to zoom up to 2×.
 - **A sun or moon he colours himself** keeps his hue but always shows on the sky behind it.
-- **Set wallpaper** saves. If a scene isn't the wallpaper yet, it asks "Home screen" or "Home and lock
+- **Set wallpaper** saves. Unless a scene is on both screens already, it asks "Home screen" or "Home and lock
   screens" first, and a tap outside goes back to editing. Back leaves the wallpaper as it was.
 - **Each scene remembers** its colours, palette, time and choices as he last left them, set or not
   (`wallpaperLooks`, by scene), so coming back to a scene, here or in Made for you, shows his
@@ -158,7 +158,7 @@ had ended our process, and Android swapped it for its built-in picture after a f
 (his idea, 2026-12-26):
 - **The phone's wallpaper is a still picture** (`StillPicture`), set as any photo is: the part home's own page
   shows, as large as the screen. It is Android's from then on, whatever becomes of our process. Set asks
-  "Home screen" or "Home and lock screens"; later changes to a scene already set ask nothing.
+  "Home screen" or "Home and lock screens"; later changes to a scene on both ask nothing.
 - **Home draws the scene itself** (`SceneView`) behind its pages, over that same picture. Until it has
   something to draw, the still one shows.
 - **The still picture follows** once home is out of view, so he comes back to what he left: after a change of

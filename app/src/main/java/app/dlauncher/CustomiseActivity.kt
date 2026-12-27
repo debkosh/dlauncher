@@ -402,13 +402,17 @@ class CustomiseActivity : Activity() {
         }
     }
 
-    private fun set() {
+    private fun save() {
         l.layout.setPref("wallpaperLook", look.toJson())
         SceneWallpaper.remember(l, look)
-        // the wallpaper already: home and the still picture follow by themselves
-        if (StillPicture.isCurrent(this)) { finish(); return }
+    }
+
+    private fun set() {
+        // on both screens already: home and the still picture follow by themselves
+        if (StillPicture.onLock(this)) { save(); finish(); return }
         android.app.AlertDialog.Builder(this).setTitle("Set wallpaper")
             .setItems(arrayOf("Home screen", "Home and lock screens")) { _, i ->
+                save()
                 StillPicture.set(l, look, lock = i == 1) { ok -> if (ok) finish() else android.widget.Toast.makeText(this, "Couldn't set the wallpaper", android.widget.Toast.LENGTH_SHORT).show() }
             }.show()
     }
